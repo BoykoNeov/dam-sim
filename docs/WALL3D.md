@@ -27,6 +27,12 @@ Loads and physics, all toggleable/scaled in the UI:
   deformed shape, slice-by-height, wireframe, orbit/zoom, fill+quake
   animation, 2D painter fallback without WebGL
 
+> **Figures below predate the correction release** (see RELEASE_NOTES.md):
+> thermal strain, uplift, added mass and modal vectors have since been fixed.
+> Current default (medium mesh, rock and fault on): crown 47.2 mm, von Mises
+> 4.07 MPa, tension 1.50 MPa, arch share 23%, uplift 2,915 MN, first
+> frequency 2.59 Hz. Run the lab for other cases.
+
 Default plant (120 m arch-gravity, 95% full): crown 60.6 mm
 downstream (mesh convergence 62.5 -> 60.6 -> 60.4 mm coarse to
 fine), von Mises <= 7.7 MPa, tension <= 2.4 MPa, arch share 17%,

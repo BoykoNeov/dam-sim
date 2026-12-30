@@ -3403,3 +3403,19 @@ fn wall3d_dynamics_are_consistent() {
     assert!(empty.modal_freqs_hz[0] > a.modal_freqs_hz[0] * 1.02,
         "empty {} full {}", empty.modal_freqs_hz[0], a.modal_freqs_hz[0]);
 }
+
+/// Yearly and monthly series fill all 120 display samples: no zero gaps for
+/// horizons shorter than 120 steps, and the last sample is the horizon value.
+#[test]
+fn projection_series_have_no_gaps() {
+    let p = Params::default();
+    for years in [40.0, 100.0, 150.0] {
+        let r = ageing_sim(&p, &AgeingParams { horizon_years: years, ..AgeingParams::default() });
+        assert!(r.strength_series.iter().all(|&v| v > 0.3), "gap at {years} yr");
+        assert!(r.fs_series.windows(2).all(|w| (w[1] - w[0]).abs() < 0.3));
+        assert!((r.health_series[119] - r.health_at_horizon).abs() < 1e-12);
+    }
+    let t = trial_load(&p, &TrialLoadParams::default());
+    // Arch share follows stiffness, also above the water line.
+    assert!(t.arch_share_profile[0] > 0.9, "crest share {}", t.arch_share_profile[0]);
+}

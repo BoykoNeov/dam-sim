@@ -19,22 +19,54 @@ fn hoover_params() -> Params {
     h
 }
 
-fn seasonal_range(w: &Wall3dParams, water_amp: f64,
-                  joint: f64) -> f64 {
-    let h = hoover_params();
-    let mut crowns = Vec::new();
-    for m in 0..12 {
-        let phase = m as f64 / 12.0;
-        let mut cur = coarse(w);
-        cur.fault_on = false;
-        cur.joint_factor = joint;
-        cur.thermal_delta_c = 16.0 * (6.283185307 * phase).sin();
-        cur.water_frac = 0.82 + water_amp
-            * (6.283185307 * phase + 1.2).sin();
-        crowns.push(wall3d(&h, &cur).crown_disp_mm);
+/// Temperature difference and water level of month `m` in the seasonal cycle.
+fn season(m: usize, water_amp: f64) -> (f64, f64) {
+    let phase = std::f64::consts::TAU * m as f64 / 12.0;
+    (16.0 * phase.sin(), 0.82 + water_amp * (phase + 1.2).sin())
+}
+
+fn seasonal_crown(w: &Wall3dParams, joint: f64, dt: f64, water: f64) -> f64 {
+    let mut cur = coarse(w);
+    cur.fault_on = false;
+    cur.joint_factor = joint;
+    cur.thermal_delta_c = dt;
+    cur.water_frac = water;
+    wall3d(&hoover_params(), &cur).crown_disp_mm
+}
+
+fn spread(v: impl Iterator<Item = f64>) -> f64 {
+    let (lo, hi) = v.fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(x), b.max(x)));
+    hi - lo
+}
+
+fn seasonal_range(w: &Wall3dParams, water_amp: f64, joint: f64) -> f64 {
+    spread((0..12).map(|m| {
+        let (dt, water) = season(m, water_amp);
+        seasonal_crown(w, joint, dt, water)
+    }))
+}
+
+/// Crown movement over the season for any water amplitude up to 0.10, from
+/// nine 3D solves: quadratic interpolation in temperature and water level.
+/// The full 12-month cycle for every candidate would need 156 solves.
+fn seasonal_surface(w: &Wall3dParams, joint: f64) -> impl Fn(f64) -> f64 {
+    let ts = [-16.0, 0.0, 16.0];
+    let ws = [0.72, 0.82, 0.92];
+    let mut f = [[0.0; 3]; 3];
+    for a in 0..3 {
+        for b in 0..3 { f[a][b] = seasonal_crown(w, joint, ts[a], ws[b]); }
     }
-    crowns.iter().cloned().fold(f64::MIN, f64::max)
-        - crowns.iter().cloned().fold(f64::MAX, f64::min)
+    let lagrange = |x: f64, n: [f64; 3]| [
+        (x - n[1]) * (x - n[2]) / ((n[0] - n[1]) * (n[0] - n[2])),
+        (x - n[0]) * (x - n[2]) / ((n[1] - n[0]) * (n[1] - n[2])),
+        (x - n[0]) * (x - n[1]) / ((n[2] - n[0]) * (n[2] - n[1])),
+    ];
+    move |amp| spread((0..12).map(|m| {
+        let (dt, water) = season(m, amp);
+        let (lt, lw) = (lagrange(dt, ts), lagrange(water, ws));
+        (0..3).flat_map(|a| (0..3).map(move |b| (a, b)))
+            .map(|(a, b)| lt[a] * lw[b] * f[a][b]).sum::<f64>()
+    }))
 }
 
 // 1. Water-swing calibration fit.
@@ -45,21 +77,21 @@ pub struct WaterCalResult {
     pub ratio_after: f64,
 }
 pub fn water_cal(w: &Wall3dParams) -> WaterCalResult {
-    let before = seasonal_range(w, 0.10, w.joint_factor);
-    let mut best = (f64::MAX, 0.10, w.joint_factor, before);
-    for &amp in &[0.04, 0.06, 0.08, 0.10] {
-        for &joint in &[0.55, 0.75, 0.95] {
-            let range = seasonal_range(w, amp, joint);
-            let misfit = (range - 25.0).abs();
-            if misfit < best.0 {
-                best = (misfit, amp, joint, range);
-            }
+    let mut best = (f64::MAX, 0.10, w.joint_factor);
+    for &joint in &[0.55, 0.75, 0.95] {
+        let range_at = seasonal_surface(w, joint);
+        for &amp in &[0.04, 0.06, 0.08, 0.10] {
+            let misfit = (range_at(amp) - 25.0).abs();
+            if misfit < best.0 { best = (misfit, amp, joint); }
         }
     }
+    // The reported ranges come from full 12-month cycles.
+    let before = seasonal_range(w, 0.10, w.joint_factor);
+    let after = seasonal_range(w, best.1, best.2);
     WaterCalResult {
-        range_before_mm: before, range_after_mm: best.3,
+        range_before_mm: before, range_after_mm: after,
         fitted_water_amp: best.1, fitted_joint: best.2,
-        ratio_after: best.3 / 25.0,
+        ratio_after: after / 25.0,
     }
 }
 
@@ -276,5 +308,22 @@ pub fn plugin_v2(p: &Params, w: &Wall3dParams) -> PluginResult {
     let out = (r.crown_disp_mm / 100.0).clamp(-1.0, 1.0);
     PluginResult {
         fields_exposed: 11.0, bounded_output: out, valid: 1.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The interpolated season matches full cycles at the corners of the grid.
+    #[test]
+    fn seasonal_surface_matches_full_cycle() {
+        let w = Wall3dParams::default();
+        for (amp, joint) in [(0.04, 0.55), (0.10, 0.95)] {
+            let full = seasonal_range(&w, amp, joint);
+            let fast = seasonal_surface(&w, joint)(amp);
+            println!("{amp} {joint}: {full} {fast}");
+            assert!((fast - full).abs() < 0.03 * full, "{fast} vs {full}");
+        }
     }
 }

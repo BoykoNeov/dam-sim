@@ -2163,7 +2163,7 @@ pub fn sediment_projection(p: &Params, sp: &SedimentParams) -> SedimentResult {
     let annual_inflow_mm3 = p.mean_inflow_m3s * 86400.0 * 365.0 / 1e6;
     let horizon = sp.horizon_years.clamp(10.0, 300.0);
     let mut capacity = p.storage_max_mm3;
-    let mut series = [1.0; 120];
+    let mut series = vec![];
     let (mut l80, mut l50, mut l20) = (-1.0, -1.0, -1.0);
     let mut cost = 0.0f64;
     let bulk_density = 1.3; // t/m3 deposited
@@ -2172,8 +2172,7 @@ pub fn sediment_projection(p: &Params, sp: &SedimentParams) -> SedimentResult {
     let years = horizon as usize;
     for yr in 0..=years {
         let frac = capacity / p.storage_max_mm3.max(1.0);
-        let idx = ((yr as f64 / horizon) * 119.0) as usize;
-        series[idx] = frac;
+        series.push(frac);
         if l80 < 0.0 && frac < 0.8 { l80 = yr as f64; }
         if l50 < 0.0 && frac < 0.5 { l50 = yr as f64; }
         if l20 < 0.0 && frac < 0.2 { l20 = yr as f64; }
@@ -2206,11 +2205,25 @@ pub fn sediment_projection(p: &Params, sp: &SedimentParams) -> SedimentResult {
         life_to_20pct_years: l20,
         capacity_at_horizon_frac: capacity / p.storage_max_mm3.max(1.0),
         strategy_cost_total: cost,
-        capacity_series: series,
+        capacity_series: resample_120(&series),
     }
 }
 
 // ---------- Round 4: pumped storage, market, cascade, ecology, unit commitment ----------
+
+/// Linear resampling of evenly spaced values onto the 120 display samples,
+/// so that short and long horizons both fill the whole series.
+fn resample_120(values: &[f64]) -> [f64; 120] {
+    let mut out = [0.0; 120];
+    if values.is_empty() { return out; }
+    for (i, slot) in out.iter_mut().enumerate() {
+        let x = i as f64 / 119.0 * (values.len() - 1) as f64;
+        let lo = x as usize;
+        let hi = (lo + 1).min(values.len() - 1);
+        *slot = values[lo] + (values[hi] - values[lo]) * (x - lo as f64);
+    }
+    out
+}
 
 /// Deterministic hourly price series ($/MWh): daily shape with solar duck
 /// curve (midday trough deepens with solar penetration), weekly cycle, noise.
@@ -2885,9 +2898,7 @@ pub fn construction_sim(p: &Params, cp: &ConstructionParams) -> ConstructionResu
     let base_cost = (volume * 300.0 + installed * 1000.0 * 1100.0
         + p.spill_width_m * p.height_m * 9000.0 + 25e6) * 1.18;
     let months = ((duration * 12.0).ceil() as usize).max(1);
-    let mut progress_series = [0.0; 120];
-    let mut cost_series = [0.0; 120];
-    let mut temp_series = [0.0; 120];
+    let (mut progress_series, mut cost_series, mut temp_series) = (vec![], vec![], vec![]);
     let (mut drawn, mut idc) = (0.0f64, 0.0f64);
     let r_monthly = p.discount_rate / 12.0;
     for m in 0..months {
@@ -2898,19 +2909,15 @@ pub fn construction_sim(p: &Params, cp: &ConstructionParams) -> ConstructionResu
         idc += (drawn + idc) * r_monthly; // interest capitalises
         drawn = target_drawn;
         let place_x = clamp((x * duration - foundation_years) / placement_years.max(0.01), 0.0, 1.0);
-        let idx = m * 120 / months;
-        progress_series[idx] = place_x * 100.0;
-        cost_series[idx] = (drawn + idc) / 1e9;
+        progress_series.push(place_x * 100.0);
+        cost_series.push((drawn + idc) / 1e9);
         // Seasonal placement temperature variation through the build.
         let season = 6.0 * ((m as f64 / 12.0) * std::f64::consts::TAU).sin();
-        temp_series[idx] = peak_temp + season * (1.0 - cp.cooling * 0.5);
+        temp_series.push(peak_temp + season * (1.0 - cp.cooling * 0.5));
     }
-    // Fill any unsampled tail.
-    for i in 1..120 {
-        if progress_series[i] == 0.0 && i > 0 { progress_series[i] = progress_series[i - 1]; }
-        if cost_series[i] == 0.0 && i > 0 { cost_series[i] = cost_series[i - 1]; }
-        if temp_series[i] == 0.0 && i > 0 { temp_series[i] = temp_series[i - 1]; }
-    }
+    let progress_series = resample_120(&progress_series);
+    let cost_series = resample_120(&cost_series);
+    let temp_series = resample_120(&temp_series);
     ConstructionResult {
         concrete_volume_m3: volume,
         duration_years: duration,
@@ -3025,13 +3032,6 @@ pub fn climate_sim(p: &Params, cp: &ClimateParams) -> ClimateResult {
         let m = mean(v);
         v.iter().filter(|e| **e < 0.72 * m).count() as f64
     };
-    let mut base_series = [0.0; 120];
-    let mut clim_series = [0.0; 120];
-    for i in 0..120 {
-        let idx = i * base.len() / 120;
-        base_series[i] = base[idx];
-        clim_series[i] = clim[idx];
-    }
     ClimateResult {
         mean_energy_base_gwh: mean(&base),
         mean_energy_climate_gwh: mean(&clim),
@@ -3041,8 +3041,8 @@ pub fn climate_sim(p: &Params, cp: &ClimateParams) -> ClimateResult {
         drought_years_base: drought(&base),
         drought_years_climate: drought(&clim),
         inflow_change_frac: if inflow_base > 0.0 { inflow_clim / inflow_base - 1.0 } else { 0.0 },
-        energy_base_series: base_series,
-        energy_climate_series: clim_series,
+        energy_base_series: resample_120(&base),
+        energy_climate_series: resample_120(&clim),
     }
 }
 
@@ -3084,9 +3084,7 @@ pub struct AgeingResult {
 pub fn ageing_sim(p: &Params, ap: &AgeingParams) -> AgeingResult {
     let horizon = ap.horizon_years.clamp(20.0, 150.0);
     let years = horizon as usize;
-    let mut health_series = [0.0; 120];
-    let mut fs_series = [0.0; 120];
-    let mut strength_series = [0.0; 120];
+    let (mut health_series, mut fs_series, mut strength_series) = (vec![], vec![], vec![]);
     let mut life = -1.0;
     let mut rehab_cost = 0.0;
     let mut rehab_done = false;
@@ -3133,10 +3131,9 @@ pub fn ageing_sim(p: &Params, ap: &AgeingParams) -> AgeingResult {
                 - clamp(steel_loss / 12.0, 0.0, 0.25),
             0.0, 1.0);
         if life < 0.0 && health < 0.5 { life = t; }
-        let idx = yr * 120 / (years + 1);
-        health_series[idx] = health;
-        fs_series[idx] = fs;
-        strength_series[idx] = strength_factor;
+        health_series.push(health);
+        fs_series.push(fs);
+        strength_series.push(strength_factor);
         if yr == years {
             health_h = health; strength_h = strength_factor;
             expansion_h = expansion_mm; steel_h = steel_loss; fs_h = fs;
@@ -3150,7 +3147,9 @@ pub fn ageing_sim(p: &Params, ap: &AgeingParams) -> AgeingResult {
         sliding_fs_at_horizon: fs_h,
         life_years: life,
         rehab_cost,
-        health_series, fs_series, strength_series,
+        health_series: resample_120(&health_series),
+        fs_series: resample_120(&fs_series),
+        strength_series: resample_120(&strength_series),
     }
 }
 
@@ -4316,9 +4315,19 @@ pub fn morphodynamics(p: &Params, mp: &MorphParams) -> MorphResult {
             mass_in += c_inlet * q * season_seconds;
             // March downstream per lateral row (quasi-steady advection).
             let outlet_rows = (0..ny).filter(|iy| active[(nx - 1) * ny + iy]).count().max(1) as f64;
-            for iy in 0..ny {
+            // Rows run from the centre outwards. A row that starts where the
+            // valley widens takes the concentration of the row beside it:
+            // the water there has spread sideways from the inlet channel.
+            let mut order: Vec<usize> = (0..ny).collect();
+            order.sort_by_key(|&iy| if iy >= ny / 2 { iy - ny / 2 } else { ny / 2 - 1 - iy });
+            let mut conc_field = vec![c_inlet; nx * ny];
+            for iy in order {
                 let y = -max_half_width + (iy as f64 + 0.5) * dy;
-                let mut conc = c_inlet;
+                let inner = if iy > ny / 2 { iy - 1 } else if iy + 1 < ny / 2 { iy + 1 } else { iy };
+                let first = (0..nx).find(|ix| active[ix * ny + iy]).unwrap_or(0);
+                let mut conc = if first > 0 && inner != iy {
+                    conc_field[(first - 1) * ny + inner]
+                } else { c_inlet };
                 for ix in 0..nx {
                     let idx = ix * ny + iy;
                     if !active[idx] { continue; }
@@ -4350,6 +4359,7 @@ pub fn morphodynamics(p: &Params, mp: &MorphParams) -> MorphResult {
                     // dC/dx = -(dep-ero) * width_share / (v * depth) approx
                     let d_conc = -net * dx / (v.max(0.002) * depth);
                     conc = (conc + d_conc).max(0.0);
+                    conc_field[idx] = conc;
                     if ix == nx - 1 {
                         mass_out += conc * q * season_seconds / outlet_rows;
                     }
@@ -4452,10 +4462,6 @@ pub fn trial_load(p: &Params, tp: &TrialLoadParams) -> TrialLoadResult {
         let mut max_change = 0.0f64;
         for i in 0..n {
             let zf = i as f64 / (n - 1) as f64; // 0 base, 1 crest
-            let z = zf * height;
-            let depth = (water_depth - z).max(0.0);
-            if depth <= 0.0 { continue; }
-            let pressure = RHO * G * depth;
             let t = thickness(zf);
             let k_arch = e * t / (radius * radius);
             // Cantilever stiffness from uniform-load beam deflection:
@@ -4467,7 +4473,6 @@ pub fn trial_load(p: &Params, tp: &TrialLoadParams) -> TrialLoadResult {
             let new_alpha = alpha[i] + 0.55 * (target - alpha[i]);
             max_change = max_change.max((new_alpha - alpha[i]).abs());
             alpha[i] = new_alpha;
-            let _ = pressure;
         }
         if max_change < 1e-6 { break; }
     }

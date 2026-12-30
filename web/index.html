@@ -10,56 +10,67 @@
 <header>
   <div>
     <h1>🏔️ Dam &amp; Hydropower Simulator</h1>
-    <p class="sub">Rust core → WebAssembly · every subsystem is a toggleable component with fidelity tiers — swap simple ↔ complex live, without restarting.</p>
+    <p class="sub">Rust core → WebAssembly · switch any subsystem between simple and detailed models while it runs.</p>
   </div>
+  <div id="warnings" class="warnings" aria-live="polite"></div>
   <div id="clock" class="clock">loading core…</div>
 </header>
 
 <div class="toolbar">
-  <span class="group-label">Plant</span>
-  <select id="preset">
-    <option value="alpine">Alpine arch-gravity (default)</option>
-    <option value="hoover">Hoover-like arch-gravity · 221 m</option>
-    <option value="coulee">Grand-Coulee-like gravity · 168 m</option>
-    <option value="ror">Small run-of-river Kaplan · 18 m</option>
-    <option value="pelton">High-head Pelton · 420 m</option>
-  </select>
-  <span class="group-label">Scenario</span>
-  <select id="scenario">
-    <option value="normal">Normal year</option>
-    <option value="drought">Drought</option>
-    <option value="flood">Flood season</option>
-    <option value="peak">Peak-demand dispatch</option>
-  </select>
-  <button id="playBtn">⏸ Pause</button>
-  <label>Speed
-    <select id="speed">
-      <option value="0.0417">1 h / s</option>
-      <option value="1" selected>1 day / s</option>
-      <option value="7">1 week / s</option>
-      <option value="30">1 month / s</option>
-      <option value="182">6 months / s</option>
-    </select>
-  </label>
-  <button id="stepYear">+1 year</button>
-  <button id="resetBtn">↺ Reset state</button>
-  <button id="tourBtn">🧭 Guided tour</button>
-  <button id="shareBtn">🔗 Share state</button>
-  <button id="snapBtn">💾 Snapshot</button>
-  <label class="check">📂 Import <input type="file" id="snapFile" accept=".json" style="display:none"></label>
-  <button id="reportBtn">📄 Design report</button>
-  <button id="view3dBtn">🧊 3D view</button>
-  <label class="check"><input type="checkbox" id="abToggle"> A/B: simple vs current fidelity</label>
+  <div class="tool-group">
+    <button id="playBtn" class="primary">⏸ Pause</button>
+    <label>Speed
+      <select id="speed">
+        <option value="0.0417">1 h / s</option>
+        <option value="1" selected>1 day / s</option>
+        <option value="7">1 week / s</option>
+        <option value="30">1 month / s</option>
+        <option value="182">6 months / s</option>
+      </select>
+    </label>
+    <button id="stepYear">+1 year</button>
+    <button id="resetBtn">↺ Reset state</button>
+  </div>
+  <div class="tool-group">
+    <label>Plant
+      <select id="preset">
+        <option value="alpine">Alpine arch-gravity (default)</option>
+        <option value="hoover">Hoover-like arch-gravity · 221 m</option>
+        <option value="coulee">Grand-Coulee-like gravity · 168 m</option>
+        <option value="ror">Small run-of-river Kaplan · 18 m</option>
+        <option value="pelton">High-head Pelton · 420 m</option>
+      </select>
+    </label>
+    <label>Scenario
+      <select id="scenario">
+        <option value="normal">Normal year</option>
+        <option value="drought">Drought</option>
+        <option value="flood">Flood season</option>
+        <option value="peak">Peak-demand dispatch</option>
+      </select>
+    </label>
+  </div>
+  <div class="tool-group">
+    <button id="view3dBtn">🧊 3D view</button>
+    <label class="check"><input type="checkbox" id="abToggle"> Compare with simple models</label>
+  </div>
+  <div class="tool-group">
+    <button id="tourBtn">🧭 Tour</button>
+    <button id="shareBtn">🔗 Share state</button>
+    <button id="reportBtn">📄 Report</button>
+    <button id="snapBtn">💾 Save</button>
+    <label class="file">📂 Load <input type="file" id="snapFile" accept=".json"></label>
+  </div>
 </div>
 
-<div id="warnings" class="warnings"></div>
-
-<div class="card" role="search">
-      <label for="labSearch">🔎 Find a lab</label>
-      <input id="labSearch" type="search" placeholder="Search labs… (e.g. seismic, market, validation)" aria-label="Search labs">
-      <p class="hint" id="labSearchHint">Type to filter cards. Star a card title to favourite it.</p>
-    </div>
-    <main>
+<div class="navbar">
+  <nav id="tabs" role="tablist" aria-label="Sections"></nav>
+  <div class="card search" role="search">
+    <input id="labSearch" type="search" placeholder="Search all labs (press /)" aria-label="Search labs">
+    <span class="hint" id="labSearchHint" aria-live="polite"></span>
+  </div>
+</div>
+<main>
   <section class="stage">
     <canvas id="scene" width="980" height="520"></canvas>
     <canvas id="scene3d" width="980" height="520" style="display:none;touch-action:none;cursor:grab"></canvas>
@@ -78,8 +89,7 @@
       </div>
       <div class="card">
         <h2>History</h2>
-        <canvas id="charts" width="480" height="300"></canvas>
-        <div class="legend"><span class="lg level"></span>level % <span class="lg power"></span>power MW <span class="lg inflow"></span>inflow <span class="lg outflow"></span>outflow <span class="lg safety"></span>sliding FS×20</div>
+        <canvas id="charts" width="480" height="430"></canvas>
       </div>
     </div>
     <div class="card">
@@ -91,22 +101,22 @@
     <div class="row2">
       <div class="card">
         <h2>🌊 Water-hammer lab <span class="hint">method of characteristics</span></h2>
-        <canvas id="hammerChart" width="480" height="260"></canvas>
+        <canvas id="hammerChart" width="480" height="300"></canvas>
         <div class="btnrow">
           <button id="tripBtn">⚡ Turbine trip (close)</button>
           <button id="openBtn">Load acceptance (open)</button>
           <button id="partialBtn">Partial rejection −70%</button>
         </div>
-        <p class="hint" id="hammerMetrics">Run an event — pressure envelope along the penstock (left) and head at the turbine vs time (right).</p>
+        <p class="hint" id="hammerMetrics">Run an event to see the pressure envelope along the penstock and the head at the turbine over time.</p>
       </div>
       <div class="card">
         <h2>🎛 Governor PID lab <span class="hint">droop · servo · water column</span></h2>
-        <canvas id="govChart" width="480" height="260"></canvas>
+        <canvas id="govChart" width="480" height="300"></canvas>
         <div class="btnrow">
           <button id="govBtn">▶ Run disturbance</button>
           <button id="govRejectBtn">Full load rejection</button>
         </div>
-        <p class="hint" id="govMetrics">Frequency (yellow) and gate opening (blue) after the disturbance at t=2 s. Watch the inverse response: power first moves the wrong way (water inertia).</p>
+        <p class="hint" id="govMetrics">Frequency and gate opening after the disturbance at t=2 s. Watch the inverse response: power first moves the wrong way (water inertia).</p>
       </div>
     </div>
     <div class="row2">
@@ -133,20 +143,20 @@
     <div class="row2">
       <div class="card">
         <h2>🌍 Seismic lab <span class="hint">response spectrum · Westergaard · Newmark</span></h2>
-        <canvas id="seisChart" width="480" height="260"></canvas>
+        <canvas id="seisChart" width="480" height="390"></canvas>
         <div class="btnrow"><button id="seisBtn">▶ Run earthquake</button></div>
-        <p class="hint" id="seisMetrics">Design spectrum (left, marker = dam period) and sliding-block displacement (right).</p>
+        <p class="hint" id="seisMetrics">Design spectrum with the dam's own period marked, ground motion and sliding-block displacement.</p>
       </div>
       <div class="card">
         <h2>💥 Failure-cascade lab <span class="hint">piping · gates · overtopping</span></h2>
-        <canvas id="failChart" width="480" height="260"></canvas>
+        <canvas id="failChart" width="480" height="300"></canvas>
         <div class="btnrow">
           <button id="failPipingBtn">Piping / internal erosion</button>
           <button id="failGateBtn">Gate failure in flood</button>
           <button id="failOverBtn">Overtopping erosion</button>
           <button id="failToCfdBtn">Send peak outflow → flood CFD</button>
         </div>
-        <p class="hint" id="failMetrics">Reservoir level (blue) and breach+spill outflow (red, scaled) through the cascade.</p>
+        <p class="hint" id="failMetrics">Reservoir level and breach + spill outflow through the failure.</p>
       </div>
     </div>
     <div class="row2">
@@ -166,13 +176,13 @@
     <div class="row2">
       <div class="card">
         <h2>🔋 Pumped-storage lab <span class="hint">DP-optimal arbitrage</span></h2>
-        <canvas id="pumpChart" width="480" height="260"></canvas>
+        <canvas id="pumpChart" width="480" height="390"></canvas>
         <div class="btnrow"><button id="pumpBtn">▶ Optimise week</button></div>
-        <p class="hint" id="pumpMetrics">Price (yellow), upper-reservoir storage (blue), power +gen/−pump (red, scaled) over 7 days.</p>
+        <p class="hint" id="pumpMetrics">Price, upper-reservoir storage and power over seven days.</p>
       </div>
       <div class="card">
         <h2>📈 Market lab <span class="hint">merit order · water value</span></h2>
-        <canvas id="mktChart" width="480" height="260"></canvas>
+        <canvas id="mktChart" width="480" height="300"></canvas>
         <div class="btnrow"><button id="mktBtn">▶ Simulate market year</button></div>
         <p class="hint" id="mktMetrics">Price duration curve (purple) and sampled price/hydro dispatch through the year.</p>
       </div>
@@ -185,44 +195,44 @@
           <button id="cascCoordBtn">Coordinated operation</button>
           <button id="cascIndepBtn">Independent operation</button>
         </div>
-        <p class="hint" id="cascMetrics">System inflow (green) vs cascade outlet (red) over a year with a flood event.</p>
+        <p class="hint" id="cascMetrics">System inflow and cascade outflow over a year with a flood event.</p>
       </div>
       <div class="card">
         <h2>🐟 Fish passage &amp; ecology lab <span class="hint">env-flow trade-off</span></h2>
         <canvas id="ecoChart" width="480" height="260"></canvas>
         <div class="btnrow"><button id="ecoBtn">▶ Assess ecology</button></div>
-        <p class="hint" id="ecoMetrics">Population index (green) vs energy loss (red) as environmental flow rises 0–40% of mean flow.</p>
+        <p class="hint" id="ecoMetrics">Habitat index and energy loss as environmental flow rises 0–40% of mean flow.</p>
       </div>
     </div>
     <div class="row2">
       <div class="card">
         <h2>⚙️ Unit-commitment lab <span class="hint">DP over units online</span></h2>
-        <canvas id="ucChart" width="480" height="260"></canvas>
+        <canvas id="ucChart" width="480" height="390"></canvas>
         <div class="btnrow"><button id="ucBtn">▶ Commit units (24 h)</button></div>
-        <p class="hint" id="ucMetrics">Demand (yellow) and units online (blue, scaled) — efficiency vs start costs.</p>
+        <p class="hint" id="ucMetrics">Demand, units online and efficiency: start costs against part-load losses.</p>
       </div>
     </div>
 
     <div class="row2">
       <div class="card">
         <h2>🏗 Construction lab <span class="hint">diversion · placement · hydration heat</span></h2>
-        <canvas id="conChart" width="480" height="260"></canvas>
+        <canvas id="conChart" width="480" height="390"></canvas>
         <div class="btnrow"><button id="conBtn">▶ Simulate build</button></div>
-        <p class="hint" id="conMetrics">Placement progress % (blue), cumulative cost $bn (yellow), lift peak temperature °C (red, scaled).</p>
+        <p class="hint" id="conMetrics">Placement progress, money drawn and peak concrete temperature.</p>
       </div>
       <div class="card">
         <h2>🌡 Climate-shift lab <span class="hint">50-year monthly reservoir sim</span></h2>
         <canvas id="cliChart" width="480" height="260"></canvas>
         <div class="btnrow"><button id="cliBtn">▶ Run climate scenario</button></div>
-        <p class="hint" id="cliMetrics">Annual energy: baseline (blue) vs climate-shifted (red), same weather sequence.</p>
+        <p class="hint" id="cliMetrics">Annual energy: baseline against climate-shifted, same weather sequence.</p>
       </div>
     </div>
     <div class="row2">
       <div class="card">
         <h2>🧓 Ageing-materials lab <span class="hint">AAR · freeze-thaw · corrosion</span></h2>
-        <canvas id="ageChart" width="480" height="260"></canvas>
+        <canvas id="ageChart" width="480" height="300"></canvas>
         <div class="btnrow"><button id="ageBtn">▶ Project ageing</button></div>
-        <p class="hint" id="ageMetrics">Health index (green), sliding FS (purple), strength factor (yellow) over the horizon.</p>
+        <p class="hint" id="ageMetrics">Health, strength and sliding safety over the horizon.</p>
       </div>
     </div>
 
@@ -261,7 +271,7 @@
         <h2>⚡ Grid transient-stability lab <span class="hint">3 machines · fault · CCT</span></h2>
         <canvas id="gridChart" width="480" height="260"></canvas>
         <div class="btnrow"><button id="gridBtn">▶ Apply fault</button></div>
-        <p class="hint" id="gridMetrics">Rotor angles vs centre of inertia: hydro plant (blue), thermal 1 (yellow), thermal 2 (green). Fault at 0.5 s.</p>
+        <p class="hint" id="gridMetrics">Rotor angles vs centre of inertia: the hydro plant and two thermal units. Fault at 0.5 s.</p>
       </div>
     </div>
 
@@ -270,22 +280,22 @@
         <h2>🏜 Sediment morphodynamics lab <span class="hint">2D planform · delta progradation</span></h2>
         <canvas id="morphCanvas" width="480" height="260"></canvas>
         <div class="btnrow"><button id="morphBtn">▶ Evolve bed</button></div>
-        <p class="hint" id="morphMetrics">Bed change map: inlet (left) → dam (right). Yellow/red = deposition, blue = erosion.</p>
+        <p class="hint" id="morphMetrics">Bed change from the river inlet to the dam.</p>
       </div>
     </div>
 
     <div class="row2">
       <div class="card">
         <h2>🏛 Trial-load lab <span class="hint">arch/cantilever compatibility · joints · cracking</span></h2>
-        <canvas id="trialChart" width="480" height="260"></canvas>
+        <canvas id="trialChart" width="480" height="300"></canvas>
         <div class="btnrow"><button id="trialBtn">▶ Run trial-load</button></div>
-        <p class="hint" id="trialMetrics">Arch load share (blue), arch stress (red), cantilever stress (yellow), crest → base.</p>
+        <p class="hint" id="trialMetrics">Arch load share and stresses from crest to base.</p>
       </div>
       <div class="card">
         <h2>🛡 Protection relays lab <span class="hint">IEC overcurrent · distance zones</span></h2>
         <canvas id="relayChart" width="480" height="260"></canvas>
         <div class="btnrow"><button id="relayBtn">▶ Coordinate relays</button></div>
-        <p class="hint" id="relayMetrics">Primary (red) and backup (yellow) inverse-time curves, log current axis.</p>
+        <p class="hint" id="relayMetrics">Primary and backup inverse-time curves.</p>
       </div>
     </div>
     <div class="row2">
@@ -293,12 +303,12 @@
         <h2>🌊 Catchment data import &amp; calibration <span class="hint">gauge CSV · DEM grid</span></h2>
         <canvas id="calibChart" width="480" height="260"></canvas>
         <div class="btnrow">
-          <label class="check">📂 Gauge CSV <input type="file" id="gaugeFile" accept=".csv,.txt" style="display:none"></label>
-          <label class="check">🗺 DEM CSV <input type="file" id="demFile" accept=".csv,.txt" style="display:none"></label>
+          <label class="file">📂 Gauge CSV <input type="file" id="gaugeFile" accept=".csv,.txt"></label>
+          <label class="file">🗺 DEM CSV <input type="file" id="demFile" accept=".csv,.txt"></label>
           <button id="sampleBtn">Sample gauge data</button>
           <button id="calibApplyBtn">Apply calibration</button>
         </div>
-        <p class="hint" id="calibMetrics">Import monthly flows (one value per row, or date,flow). Flow duration curve: observed (blue) vs lognormal fit (yellow).</p>
+        <p class="hint" id="calibMetrics">Import monthly flows (one value per row, or date,flow). Flow duration curve: observed against a lognormal fit.</p>
       </div>
     </div>
 
@@ -316,7 +326,7 @@
         <h2>🤖 MPC + RL operator lab <span class="hint">receding-horizon DP vs Q-learning vs rule curve</span></h2>
         <canvas id="mpcChart" width="480" height="260"></canvas>
         <div class="btnrow"><button id="mpcBtn">▶ Race the operators</button></div>
-        <p class="hint" id="mpcMetrics">Storage trajectories over the test year: rule curve (yellow), MPC (blue), RL (green).</p>
+        <p class="hint" id="mpcMetrics">Storage trajectories over the test year: rule curve, MPC and Q-learning.</p>
       </div>
     </div>
 
@@ -573,8 +583,8 @@
           <button id="eiaBtn">⬇ EIA pack (JSON)</button>
           <button id="unitsBtn">Imperial units</button>
         </div>
-        <canvas id="beyondChart" width="480" height="210"></canvas>
-        <p class="hint" id="beyondMetrics">Nexus, health/ecology, inspection, storage/markets, product depth.</p>
+        <canvas id="nexusChart" width="480" height="210"></canvas>
+        <p class="hint" id="nexusMetrics">Nexus, health/ecology, inspection, storage/markets, product depth.</p>
       </div>
     </div>
 
@@ -714,8 +724,8 @@
           <button id="signBtn">✍ Sign snapshot</button>
           <button id="encryptBtn">🔒 Encrypt snapshot</button>
           <button id="profilerBtn">⏱ Lab profiler</button>
-          <button id="a11yBtn">♿ Accessibility audit</button>
-          <button id="themeBtn">◐ Theme / density</button>
+          <button id="a11yAuditBtn">♿ Accessibility audit</button>
+          <button id="densityBtn">◐ Theme / density</button>
           <button id="focusBtn">⛶ Focus mode</button>
           <button id="presentBtn">▶ Presentation</button>
           <button id="examBtn">🎓 Exam timer</button>
@@ -1031,8 +1041,8 @@
           <button data-deep="muon">Muon tomography</button>
           <button data-deep="das">Distributed acoustic sensing</button>
         </div>
-        <canvas id="deepChart" width="480" height="240"></canvas>
-        <p class="hint" id="deepMetrics">Living coupled simulation, coupled Earth/life, complexity science, human systems, safety/formal methods.</p>
+        <canvas id="livingChart" width="480" height="240"></canvas>
+        <p class="hint" id="livingMetrics">Living coupled simulation, coupled Earth/life, complexity science, human systems, safety/formal methods.</p>
       </div>
     </div>
 
@@ -1123,8 +1133,8 @@
           <button data-beyond="misconception">Misconception diagnostics</button>
           <button data-beyond="eyeGaze">Eye-gaze access</button>
         </div>
-        <canvas id="beyondChart" width="480" height="240"></canvas>
-        <p class="hint" id="beyondMetrics">Time &amp; play, physics depth, markets/institutions, methods/visualisation, digital frontier.</p>
+        <canvas id="playChart" width="480" height="240"></canvas>
+        <p class="hint" id="playMetrics">Time &amp; play, physics depth, markets/institutions, methods/visualisation, digital frontier.</p>
       </div>
     </div>
 
@@ -1173,8 +1183,8 @@
           <button data-post="asv">ASV bathymetry</button>
           <button data-post="lc3">LC3 / biochar concrete</button>
         </div>
-        <canvas id="postChart" width="480" height="240"></canvas>
-        <p class="hint" id="postMetrics">River/ice physics, plant depth, ecology/society, methods, experience/sensing.</p>
+        <canvas id="riverChart" width="480" height="240"></canvas>
+        <p class="hint" id="riverMetrics">River/ice physics, plant depth, ecology/society, methods, experience/sensing.</p>
       </div>
     </div>
 
@@ -1215,7 +1225,7 @@
           <button id="unifiedShockBtn">💥 Inject shock into unified state</button>
         </div>
         <p class="hint">Promoted submodels — 72 continuous effects, toggle each:</p>
-        <div class="btnrow" id="submodelToggles"></div>
+        <details class="sub"><summary>Switch single submodels on or off (82)</summary><div class="btnrow" id="submodelToggles"></div></details>
         <div class="btnrow">
           <button id="submodelReadoutBtn">📟 Submodel readout</button>
           <button id="submodelAllBtn">✅ All submodels on</button>
@@ -1235,8 +1245,8 @@
           <button data-beyond="human">🤝 Human-in-the-loop</button>
           <button data-beyond="observe">📟 Observability</button>
         </div>
-        <canvas id="beyondChart" width="480" height="240"></canvas>
-        <p class="hint" id="beyondMetrics">Adaptive subcycling, implicit coupling, ensemble unified runs, adjoint sensitivities, emergent-dynamics detectors, process-model fidelity, human-in-the-loop and observability — all computed on the unified system.</p>
+        <canvas id="beyondUniChart" width="480" height="240"></canvas>
+        <p class="hint" id="beyondUniMetrics">Adaptive subcycling, implicit coupling, ensemble unified runs, adjoint sensitivities, emergent-dynamics detectors, process-model fidelity, human-in-the-loop and observability — all computed on the unified system.</p>
       </div>
     </div>
 
@@ -1271,16 +1281,18 @@
   </section>
 
   <aside class="panel">
-    <div class="card">
-      <h2>🧩 Components &amp; fidelity tiers</h2>
-      <p class="hint">Drop a tier for focus/speed, raise it for realism — mid-run, both directions. Cost is relative compute per simulated day.</p>
+    <h2 class="side-title">Inputs</h2>
+    <div id="controls"></div>
+    <details class="card ctrl-group side" open>
+      <summary>🧩 Model detail per subsystem</summary><div class="side-body">
+      <p class="hint">Lower a tier for speed, raise it for realism. Changes apply while the plant runs.</p>
       <div id="tiers"></div>
       <div id="tierCost" class="hint"></div>
       <div class="btnrow">
         <button id="allSimple">All simple</button>
         <button id="allDetailed">All detailed</button>
       </div>
-    </div>
+    </div></details>
 
     <div class="card">
       <h2>🔧 Maintenance actions</h2>
@@ -1292,12 +1304,11 @@
       <p class="hint" id="maintNote">Wear degrades efficiency and uplift drainage; neglect shows up in the readouts.</p>
     </div>
 
-    <div id="controls"></div>
   </aside>
 </main>
 
 <footer>
-  Lumped/physics-tier models, honestly labelled — not CFD/FEM yet. See README + ROADMAP in the project archive for the maths, limits, and growth paths.
+  <p>For exploration and teaching, not design sign-off. The live plant and the core labs solve reduced physical models (shallow-water flow, finite elements, water hammer, dynamic programming). Many frontier labs are screening formulas with representative constants. See the README and docs/CREDIBILITY.md for equations and limits.</p>
 </footer>
 <script src="app.js"></script>
 </body>

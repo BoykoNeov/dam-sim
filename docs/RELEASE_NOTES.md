@@ -1,3 +1,34 @@
+# Correction release after v3.0.0 (30 December 2026)
+Physics
+- 3D wall: thermal strain, uplift, added mass, massless rock and modal
+  vectors corrected; principal stresses use the closed form. Results change.
+- Gravity section: lever arms and uplift in the stability checks; plane-strain
+  out-of-plane stress in the 2D FEM; one-directional Newmark sliding.
+- Water: spill and outflow limited by available storage; dam-break solver
+  stays balanced over uneven ground and reports event-peak depth; water-hammer
+  opening and surge; Muskingum sub-reaches; sediment enters only by the river.
+- Plant: governor anti-windup, unit start costs, construction interest,
+  load-flow Newton step.
+- Ageing, construction, sedimentation and climate series fill all display
+  samples (they had zero gaps for horizons shorter than 120 steps).
+- The water-swing calibration uses about a third of the 3D solves for the same fit.
+
+Page
+- 409 lab inputs that the core reads were never sent by the page, so those
+  labs ran on zeros and ignored their sliders. All are now sent.
+- Repeated ids, functions and default inputs that disabled labs are removed.
+- Cards are grouped in tabs with search, favourites and a remembered tab;
+  charts have axes, units, legends and hover values; new valley section; the
+  3D valley no longer hides the dam and water no longer crosses it.
+- Labs run when first seen, so the page opens at once. The offline worker
+  prefers the network and drops old caches.
+
+Known limits: many frontier labs still return representative constants;
+`env_compliance_mpc` is fixed at 1.0; the 3D-wall figures in older notes
+predate this release. The FMU must be rebuilt from this source.
+Verification: 148 reference tests, 1 unit test and 2 FMU tests; 981 WASM,
+542 UI and 1,164 DOM checks.
+
 # Release Notes — v3.0.0 (30 December 2026)
 Milestone consolidation release.
 Verification: 142 Rust tests, 969 WASM checks, 542 UI checks,

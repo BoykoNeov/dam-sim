@@ -113,5 +113,14 @@ for i, dof in enumerate(free):
     u[dof] = A[i][n]
 tip_disp = sum(u[3*idx+2] for idx in tip)/len(tip)*1000
 exact = 1e6*10**3/(3*30e9*(1/12))*1000
-print(f"python hex8 tip {tip_disp:.2f} mm exact {exact:.2f} mm "
-      f"ratio {tip_disp/exact:.3f} nodes {len(nodes)}")
+ratio = abs(tip_disp)/exact
+# Fully integrated hex8 elements lock in bending. For two layers, 3/4 of the
+# bending energy is membrane action between layers and 1/4 is bending of each
+# element, stiffened by parasitic shear (G/E)(length/height)^2.
+le, he = L/nx, H/nz
+expected = 1/(0.75 + 0.25*(1 + mu/E*(le/he)**2))
+print(f"python hex8 tip {tip_disp:.2f} mm (load points down), beam theory "
+      f"{exact:.2f} mm, ratio {ratio:.3f}, expected with locking "
+      f"{expected:.3f}, nodes {len(nodes)}")
+if not (tip_disp < 0 and abs(ratio - expected) < 0.05*expected):
+    raise SystemExit("cross-check failed: deflection is not the expected one")

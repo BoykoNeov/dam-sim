@@ -649,7 +649,7 @@ Four event labs under the readouts, all computed in the Rust core:
 
 ## Verification
 
-- `cargo test`: 113 tests against analytic/textbook references — hydrostatic
+- `cargo test`: 151 tests against analytic/textbook references — hydrostatic
   force & centre of pressure, Torricelli, P=ρgQHη, spillway rating, hydraulic
   jump conjugate depth, Haaland friction (smooth/rough/laminar), sliding FS
   of a rectangular section, reservoir curves, arch ring stress, turbine
@@ -658,11 +658,14 @@ Four event labs under the readouts, all computed in the Rust core:
   thin dam correctly failing its sliding check, tier-direction checks
   (frictionless ≥ Darcy power; hill chart penalises part load), economics and
   wear behaviour, and year-long single-step stability.
-- `scripts/verify-wasm.mjs`: 924 headless checks
-- `scripts/verify-ui.mjs`: 223 checks (state codec round-trip, hostile-payload cleaning, experience wiring) driving the real WASM ABI
+- `scripts/verify-wasm.mjs`: 981 headless checks
+- `scripts/verify-ui.mjs`: 542 checks (state codec round-trip, hostile-payload cleaning, experience wiring) driving the real WASM ABI
   exactly as the UI does, plus DOM-id wiring and JS parse checks.
-- Not verified: real-browser rendering (no browser in the build environment);
-  canvas scene is plain 2D and degrades gracefully.
+- `scripts/smoke-dom.mjs`: 1,164 static checks, including repeated ids,
+  functions and default inputs, and that the page writes every lab input
+  slot the core reads.
+- The page was also opened in headless Chromium and every button pressed;
+  Firefox, Safari and real phones have not been tried.
 
 ## Honest limits
 
@@ -772,7 +775,7 @@ load share, uplift, first frequency. WebGL mesh viewer with
 per-node field colouring (von Mises, principal tension, damage,
 pore pressure, temperature, displacement), deformed shape, slice,
 wireframe, orbit/zoom, fill+quake animation. Default crown
-60.6 mm, mesh-converged; see `docs/WALL3D.md` for limits.
+47.2 mm on the medium mesh; see `docs/WALL3D.md` for limits.
 Verification v1.6.0: 128 Rust tests, 939 headless WASM checks,
 254 UI checks, 659 DOM smoke checks, 486 WASM exports,
 70-field generated ABI schema.

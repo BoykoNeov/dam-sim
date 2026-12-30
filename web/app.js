@@ -63,9 +63,9 @@ const DEFAULTS = { damType:2, height:120, crestLen:450, baseWidth:85, crestWidth
   nutrient:1, resAge:10, sensorNoise:0.015, driftRate:0.05, priceSpread:0.45,
   sedFrac:0.35, habitatVal:8, gridG:420, gridDecarb:0.04, nDams:25,
   corrRisk:0.35, roadCap:3500,
-  pga:0.25, tempDrop:14, waterLoad:0.9, turbInflow:420, sedConc:2.5,
+  jointDrop:14, waterLoad:0.9, turbInflow:420, sedConc:2.5,
   outletFrac:0.08, bladeAngle:24, sedPpm:180, converterShare:0.5,
-  residualFlux:0.7, warming:2, glacierFrac:0.12, cement:220, rccFrac:0.6,
+  residualFlux:0.7, warming:2, glacierFrac:0.12, rccFrac:0.6,
   obsMean:205, obsYears:18, trainRuns:300, volFrac:0.55, firoLead:5,
   firoSkill:0.75, attack:0.7, defence:0.6, solarCov:0.18, electrolyser:60,
   basinDams:14, ednaSamples:8, buildings:4200, buildingVal:260,
@@ -93,13 +93,24 @@ const DEFAULTS = { damType:2, height:120, crestLen:450, baseWidth:85, crestWidth
   invasivePressure:0.65, wildfireSeverity:0.6, debrisLoad:0.7,
   households:2400, inspectionCoverage:0.85, sensorDensity:1.4,
   fmeaMitigation:0.7, standardsStrictness:1.0, storageDuration:24,
-  inertiaH:4.5, waterPrice:0.22, recyclingRate:0.75, collabUsers:24,
+  synthInertia:4.5, waterPrice:0.22, recyclingRate:0.75, collabUsers:24,
   benchmarkTol:0.05,
   embSlope:2.0, embFriction:38, pmpDepth:620, droughtSeverity:1.6,
-  faultSlip:0.8, drawdownRate:1.2, windSpeed:24, spillFrac:0.7,
+  faultSlip:0.8, drawdownRate:1.2, windSpeed:24, tdgSpillFrac:0.7,
   unitDischarge:85, gateOpening:0.35, targetFs:1.5, lineLength:85,
   interestRate:0.065, maintBudget:1.0, transferDistance:140, hurst:0.78,
-  trainingYears:600, deepYears:5000, shockSeverity:0.6 };
+  trainingYears:600, deepYears:5000, shockSeverity:0.6,
+  // Labs whose ABI slots start at 870 (see LAB_KEYS)
+  tailingsSat:0.85, surgeHeight:4.5, burrowDensity:1.2, mcSigma:0.18, cfeTarget:0.9,
+  userLat:40.4, userLon:-3.7, learnerLevel:1, climateDelta:2, ensoIndex:1.4, shaftRpm:600,
+  crackDensity:1, surplusFrac:0.18, budgetM:900, loadMw:260, lineLimit:180, bodLoad:18,
+  formCov:0.15, coverMm:60, xfmrLoad:0.95, trustLevel:0.65, xfmrAge:35, reservoirFrac:0.85,
+  rainfallMm:80, stormLevel:3.2, bloomDensity:1.2, irrigationYears:40, grievance:0.6,
+  intervalUncertainty:0.2, nonlinearity:0.7, sulfateMgL:2400, pshaMagnitude:6.5,
+  nightShifts:7, workforce:4000, pdLevel:1.8, batterySoc:90, solarWind:18, gsi:65,
+  urbanisation:1.2, levelRange:12, storageFrac:0.3, evidenceQuality:0.8, closureFlow:900,
+  altitudeM:1800, reactorMw:600, couplingStrength:0.7, fillRate:1.2, chainSedimentRate:1.6,
+  delayYears:8, eventInterval:6 };
 let P = { ...DEFAULTS };
 let T = { hydrology:2, structure:2, hydrodynamics:2, turbine:1, electrical:1, management:1, maintenance:1, economics:2 };
 
@@ -133,7 +144,10 @@ let particles = [];
 
 const $ = id => document.getElementById(id);
 const fmt = (x, d=1) => !isFinite(x) ? "—" : x.toLocaleString("en-GB",{minimumFractionDigits:d,maximumFractionDigits:d});
-const money = x => Math.abs(x) >= 1e9 ? "$" + fmt(x/1e9,2) + "bn" : Math.abs(x) >= 1e6 ? "$" + fmt(x/1e6,1) + "m" : "$" + fmt(x,0);
+const money = x => {
+  const a = Math.abs(x), sign = x < 0 ? "−$" : "$";
+  return a >= 1e9 ? sign + fmt(a / 1e9, 2) + "bn" : a >= 1e6 ? sign + fmt(a / 1e6, 1) + "m" : sign + fmt(a, 0);
+};
 
 // ---------- WASM ----------
 let wasm = null;
@@ -160,6 +174,80 @@ async function loadWasm() {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   wasm = instance.exports;
 }
+// ---------- Frontier-lab ABI inputs ----------
+// Input slots 711..869 in ABI order; null slots come from a <select>.
+const LAB_SEQ = [
+  "foundFlex", "spillQ", "partLoad", "winterTemp", "coldSnap", "nutrient", "resAge",
+  "sensorNoise", "driftRate", "priceSpread", "sedFrac", "habitatVal", "gridG", "gridDecarb",
+  "nDams", "corrRisk", "roadCap", "pga", "jointDrop", "waterLoad", "turbInflow", "sedConc",
+  "outletFrac", "bladeAngle", "sedPpm", "converterShare", "residualFlux", "warming",
+  "glacierFrac", "cement", "rccFrac", "obsMean", "obsYears", "trainRuns", "volFrac",
+  "firoLead", "firoSkill", "attack", "defence", "solarCov", "electrolyser", "basinDams",
+  "ednaSamples", "buildings", "buildingVal", "bimMonth", "productivity", null, "severity",
+  "slideVol", "slideVel", "lakeVol", "breachH", "excitation", "compoundCorr", "basinKm2",
+  "tidalRange", "tidalMw", "screwDia", "screwFlow", null, "valleySeed", "valleySites",
+  "scarcity", "downstreamNeed", "trust", "uncertainty", "gevShape", "annealIters",
+  "agentRounds", "inspBudget", "cultureYears", "releaseVel", "sphSeconds", "physicsWeight",
+  "faultContrast", "tomoNoise", "genDesigns", "cavernSpan", "cavernDepth", "rqd",
+  "tunnelDia", "rockCover", "floodFrac", "swimSpeed", "healingDose", "sensorSpacing",
+  "triggerFrac", "coverM", "carbonPrice", "bioPrice", "attrWarming", "crestHead",
+  "magnification", "beaverDams", "sandDepth", "urbanKm2", "seaRise", "geoTemp", "dcLoad",
+  "livingNutrient", "livingYears", "karstIntensity", "karstCover", "pfWarming", "laharVol",
+  "impactMt", "hardening", "siteDensity", "significance", "annualBenefit", "benefitShare",
+  "coGovernance", "envCommit", "demandGrowth", "volatility", "envFlowFrac", "pulseDays",
+  "irrigationFrac", "marRate", "seedingGain", "evapSuppression", "fisheryEffort",
+  "visitorsK", "salinity", "diseaseFactor", "invasivePressure", "wildfireSeverity",
+  "debrisLoad", "households", "inspectionCoverage", "sensorDensity", "fmeaMitigation",
+  "standardsStrictness", "storageDuration", "synthInertia", "waterPrice", "recyclingRate",
+  "collabUsers", "benchmarkTol", "embSlope", "embFriction", "pmpDepth", "droughtSeverity",
+  "faultSlip", "drawdownRate", "windSpeed", "tdgSpillFrac", "unitDischarge", "gateOpening",
+  "targetFs", "lineLength", "interestRate", "maintBudget", "transferDistance", "hurst",
+  "trainingYears", "deepYears", "shockSeverity"];
+// Slots from 870 up that have a slider or are quoted in a result text.
+const LAB_KEYS = {
+  870:"tailingsSat", 871:"surgeHeight", 872:"burrowDensity", 879:"mcSigma", 883:"cfeTarget",
+  890:"userLat", 891:"userLon", 892:"learnerLevel", 897:"climateDelta", 903:"ensoIndex",
+  904:"shaftRpm", 906:"crackDensity", 910:"surplusFrac", 912:"budgetM", 914:"loadMw",
+  915:"lineLimit", 917:"bodLoad", 918:"formCov", 919:"coverMm", 923:"xfmrLoad",
+  934:"trustLevel", 938:"xfmrAge", 939:"reservoirFrac", 941:"rainfallMm", 946:"stormLevel",
+  948:"bloomDensity", 952:"irrigationYears", 953:"grievance", 956:"intervalUncertainty",
+  959:"nonlinearity", 962:"sulfateMgL", 964:"pshaMagnitude", 967:"nightShifts",
+  970:"workforce", 976:"pdLevel", 977:"batterySoc", 978:"solarWind", 979:"gsi",
+  985:"urbanisation", 988:"levelRange", 989:"storageFrac", 990:"evidenceQuality",
+  992:"closureFlow", 1000:"altitudeM", 1006:"reactorMw", 1024:"couplingStrength",
+  1028:"fillRate", 1029:"chainSedimentRate", 1035:"delayYears", 1039:"eventInterval" };
+// Slots without a control: representative values, same as scripts/verify-wasm.mjs.
+const LAB_FIXED = {
+  873:1, 874:4, 875:1.2, 876:900, 877:6, 878:140, 880:85000, 881:1, 882:1, 884:10, 885:0.7,
+  886:7, 887:6, 888:40, 889:1, 893:1, 894:120, 895:20, 896:0.025, 898:24, 899:400, 900:260,
+  901:1.5, 902:2.2, 905:1.6, 907:0.2, 908:8, 909:0.8, 911:80, 913:0.4, 916:0.25, 920:1,
+  921:1.2, 922:300, 924:0.7, 925:80, 926:0.6, 927:38, 928:5, 929:120, 930:40, 931:0.45,
+  932:0.4, 933:0.6, 935:0.4, 936:0.7, 937:1.2, 940:0.7, 942:9, 943:0.4, 944:8, 945:1.1,
+  947:0.12, 949:2.5, 950:60, 951:0.3, 954:0.7, 955:2000, 957:0.1, 958:1.4, 960:0.5, 961:0.8,
+  963:0.7, 965:1.2, 966:60, 968:0.7, 969:30, 971:40000, 972:250000, 973:0.7, 974:3, 975:30,
+  980:5, 981:45, 982:6, 983:420, 984:4000, 986:120, 987:2.5, 991:400000, 993:0.7, 994:7,
+  995:0.5, 996:800, 997:1.5, 998:0.08, 1001:0.5, 1004:4000, 1005:0.02, 1007:22, 1008:800,
+  1009:1, 1011:800, 1013:0.4, 1014:1.2, 1015:320, 1016:0.75, 1025:7.2, 1026:10, 1027:0.035,
+  1030:2.5, 1031:7.4, 1032:18, 1033:24, 1034:1.2, 1036:0.7, 1037:90, 1038:0.7, 1040:80,
+  1041:100, 1042:0.85, 1043:2.2, 1044:0.4, 1045:0.8, 1046:0.8, 1047:0.8, 1048:3.9,
+  1049:0.85, 1050:0.85, 1051:0.35, 1052:45, 1053:0.7, 1054:0.65, 1055:5000, 1056:0.7,
+  1057:0.88, 1058:90, 1059:0.8, 1060:0.9, 1061:0.5, 1062:0.7, 1063:3000, 1064:2, 1065:800,
+  1066:4, 1067:240, 1068:0.02, 1069:200, 1070:500000, 1071:40, 1072:500000, 1073:60,
+  1074:0.6, 1075:0.35, 1076:5, 1077:34, 1078:18, 1079:0.9, 1080:55, 1081:0.1, 1082:0.5,
+  1083:0.08, 1084:95, 1085:0.65, 1086:120000, 1087:900, 1088:2, 1089:0.7, 1090:12,
+  1091:0.02, 1092:0.95, 1093:0.8, 1094:1.4, 1095:0.35, 1096:120, 1097:180, 1098:3,
+  1099:0.28, 1100:12, 1101:18, 1102:55, 1103:0.6, 1104:900, 1105:4, 1106:40, 1107:0.7,
+  1108:2000000, 1109:6, 1110:4096, 1111:25, 1112:0.8, 1113:2, 1114:0.45, 1115:1, 1116:0.5,
+  1117:0.7, 1118:5000, 1119:0.4, 1120:0.02, 1121:1, 1122:0.8, 1123:2.5, 1141:10, 1142:0.45,
+  1217:1, 1218:0.4, 1219:5, 1220:0.15, 1221:5, 1222:0.4 };
+function writeLabInputs(mem, inp) {
+  LAB_SEQ.forEach((key, i) => { if (key) mem[inp + 711 + i] = P[key]; });
+  mem[inp + 758] = parseInt($("failureMode").value) || 0;
+  mem[inp + 771] = parseInt($("planetBody").value) || 0;
+  for (const slot in LAB_KEYS) mem[inp + Number(slot)] = P[LAB_KEYS[slot]];
+  for (const slot in LAB_FIXED) mem[inp + Number(slot)] = LAB_FIXED[slot];
+}
+
 function writeInputs(dtDays, tiers, state) {
   const mem = new Float64Array(wasm.memory.buffer);
   const inp = wasm.dam_input_ptr() / 8;
@@ -207,6 +295,7 @@ function writeInputs(dtDays, tiers, state) {
   mem[inp + 706] = P.forecastSkill;
   mem[inp + 707] = P.par; mem[inp + 708] = P.townDist;
   mem[inp + 709] = P.warningH; mem[inp + 710] = P.erosionSusc;
+  writeLabInputs(mem, inp);
   // Unified solver inputs: coupled state, feedback toggles,
   // submodel state (82) + toggle mask (low bits 0-52, high 53-81)
   const coupled = window.__coupled12 ||
@@ -286,9 +375,13 @@ function stepSim(dtDays) {
     window.__snapshots.push({ day: S[1], state: [...S] });
     if (window.__snapshots.length > 80) window.__snapshots.shift();
   }
+  // Sample by simulated time so the chart covers the same span at any frame
+  // rate, and slider changes while paused do not add duplicate points.
+  const lastPoint = history[history.length - 1];
+  if (lastPoint && S[1] - lastPoint.t < Math.max(speed / 20, 0.01)) return;
   history.push({ t: S[1], level: out[OUT.levelFrac] * 100, power: out[OUT.power],
     inflow: out[OUT.inflow], outflow: out[OUT.qTurb] + out[OUT.qSpill] + out[OUT.qEnv],
-    sliding: Math.min(out[OUT.sliding], 5) * 20 });
+    spill: out[OUT.qSpill], sliding: Math.min(out[OUT.sliding], 5) });
   if (history.length > 600) history.shift();
 }
 
@@ -468,15 +561,14 @@ const GROUPS = [
     ["roadCap","Evacuation road cap (/h)",500,15000,100],
   ]],
   ["🚀 Beyond-frontier", [
-    ["pga","Seismic PGA (g)",0.02,0.8,0.01],
-    ["tempDrop","Joint temp drop (°C)",0,30,1],
+    ["jointDrop","Joint temp drop (°C)",0,30,1],
     ["sedConc","Turbidity sediment (kg/m³)",0.1,12,0.1],
     ["bladeAngle","Blade angle (°)",10,40,1],
     ["sedPpm","Sediment (ppm)",0,1200,10],
     ["converterShare","Converter share",0,1,0.05],
     ["warming","Warming (°C)",0,5,0.25],
     ["glacierFrac","Glacier area fraction",0,0.5,0.02],
-    ["cement","Cement (kg/m³)",80,400,10],
+    
     ["rccFrac","RCC fraction",0,1,0.05],
     ["obsMean","Observed mean inflow",20,900,5],
     ["volFrac","Topology volume fraction",0.25,0.9,0.05],
@@ -604,41 +696,410 @@ const GROUPS = [
   ]],
 ];
 function buildControls() {
-  const host = $("controls"); host.innerHTML = "";
+  const host = $("controls");
+  const open = new Set(host.children.length
+    ? [...host.querySelectorAll("details[open]")].map(d => d.dataset.group)
+    : []);
+  host.innerHTML = "";
   for (const [title, items] of GROUPS) {
-    const card = document.createElement("div"); card.className = "card ctrl-group";
-    card.innerHTML = `<h2>${title}</h2>`;
+    const card = document.createElement("details"); card.className = "card ctrl-group";
+    card.dataset.group = title; card.open = open.has(title);
+    card.innerHTML = `<summary>${title}</summary>`;
     for (const it of items) {
       const [key, label] = it;
       const div = document.createElement("div"); div.className = "ctrl";
       if (it[2] === "select") {
-        div.innerHTML = `<label>${label}</label><span class="val"></span>
-          <select data-key="${key}">${it[3].map(([v,n]) => `<option value="${v}">${n}</option>`).join("")}</select>`;
+        div.innerHTML = `<label for="ctl-${key}">${label}</label><span class="val"></span>
+          <select id="ctl-${key}" data-key="${key}">${it[3].map(([v,n]) => `<option value="${v}">${n}</option>`).join("")}</select>`;
         const sel = div.querySelector("select"); sel.value = P[key];
         sel.onchange = () => { P[key] = +sel.value; refresh(0); };
       } else {
         const [, , min, max, stepv] = it;
-        div.innerHTML = `<label>${label}</label><span class="val" id="val-${key}"></span>
-          <input type="range" data-key="${key}" min="${min}" max="${max}" step="${stepv}">`;
+        div.innerHTML = `<label for="ctl-${key}">${label}</label><span class="val" id="val-${key}"></span>
+          <input type="range" id="ctl-${key}" data-key="${key}" min="${min}" max="${max}" step="${stepv}">`;
         const inp = div.querySelector("input"); inp.value = P[key];
-        inp.oninput = () => { P[key] = +inp.value; $("val-" + key).textContent = fmt(P[key], stepv < 0.1 ? 2 : stepv < 1 ? 1 : 0); refresh(0); };
+        inp.oninput = () => { P[key] = +inp.value; $("val-" + key).textContent = fmt(P[key], stepv < 0.1 ? 2 : stepv < 1 ? 1 : 0); refreshSoon(); };
         div.querySelector(".val").textContent = fmt(P[key], stepv < 0.1 ? 2 : stepv < 1 ? 1 : 0);
       }
       card.appendChild(div);
     }
     host.appendChild(card);
   }
+  if (window.__applyTabs) window.__applyTabs();
 }
 function buildTiers() {
   const host = $("tiers"); host.innerHTML = "";
   for (const [key, label, desc] of TIERS) {
     const row = document.createElement("div"); row.className = "tier-row";
-    row.innerHTML = `<label>${label}<span class="desc">${desc}</span></label>
-      <select data-tier="${key}">${TIER_NAMES.map((n,i) => `<option value="${i}">${n}</option>`).join("")}</select>`;
+    row.innerHTML = `<label for="tier-${key}">${label}<span class="desc">${desc}</span></label>
+      <select id="tier-${key}" data-tier="${key}">${TIER_NAMES.map((n,i) => `<option value="${i}">${n}</option>`).join("")}</select>`;
     const sel = row.querySelector("select"); sel.value = T[key];
     sel.onchange = () => { T[key] = +sel.value; refresh(0); };
     host.appendChild(row);
   }
+}
+
+// ---------- Canvas helpers ----------
+// Categorical colours in fixed order, checked for colour-vision separation on
+// the dark chart surface. Older call sites pass earlier hex values; HUES maps
+// those onto the same set so one meaning keeps one colour.
+const C = { blue: "#338ced", orange: "#e76624", aqua: "#00a888",
+  yellow: "#d28e05", violet: "#9887ef", grey: "#8fa3b5" };
+const SERIES_ORDER = [C.blue, C.orange, C.aqua, C.yellow, C.violet];
+const HUES = { "#3fb6d9": C.blue, "#e5b567": C.yellow, "#e5a13d": C.yellow,
+  "#4cc38a": C.aqua, "#e56b6b": C.orange, "#b48ce0": C.violet,
+  "#b58ce5": C.violet, "#93a7b8": C.grey, "#8fa3b5": C.grey, "#bfe3ff": C.blue,
+  "#7fd4a8": C.aqua };
+const INK = { text: "#dbe7f0", muted: "#93a7b8", grid: "#1f3142", axis: "#3a4f63",
+  surface: "#101c28", limit: "#c9d6e2" };
+const CHART_FONT = "11px system-ui, sans-serif";
+
+function originalSize(c) {
+  if (!c.dataset.w) { c.dataset.w = c.width; c.dataset.h = c.height; }
+  return [+c.dataset.w, +c.dataset.h];
+}
+// Free-form drawings keep their design size as the coordinate system and get a
+// backing store that matches the screen, so they are sharp on any display.
+function prep(c) {
+  delete c.dataset.empty;
+  const [W, H] = originalSize(c);
+  const css = c.clientWidth || W;
+  const k = Math.max(1, Math.min(css / W * (window.devicePixelRatio || 1), 3));
+  const bw = Math.round(W * k), bh = Math.round(H * k);
+  if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
+  c.__redraw = null; c.__plots = null; c.__bars = null;
+  const x = c.getContext("2d");
+  x.setTransform(k, 0, 0, k, 0, 0);
+  x.globalAlpha = 1; x.lineWidth = 1; x.setLineDash([]); x.textAlign = "left";
+  x.clearRect(0, 0, W, H);
+  return { x, W, H };
+}
+// Charts use real CSS pixels, so text keeps its size on narrow screens.
+function prepFluid(c, minH) {
+  delete c.dataset.empty;
+  const [w0, h0] = originalSize(c);
+  const W = c.clientWidth || w0;
+  const H = Math.round(Math.max(minH || 190, Math.min(h0 * W / w0, h0 * 1.15)));
+  const k = Math.min(window.devicePixelRatio || 1, 3);
+  const bw = Math.round(W * k), bh = Math.round(H * k);
+  if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
+  c.__cssW = c.clientWidth;
+  const x = c.getContext("2d");
+  x.setTransform(k, 0, 0, k, 0, 0);
+  x.globalAlpha = 1; x.lineWidth = 1; x.setLineDash([]); x.textAlign = "left";
+  x.clearRect(0, 0, W, H);
+  return { x, W, H };
+}
+// Redraw a chart when its card is first shown or its width changes.
+const chartResize = typeof ResizeObserver === "undefined" ? null
+  : new ResizeObserver(entries => {
+    for (const { target: c } of entries)
+      if (c.__redraw && c.clientWidth && c.clientWidth !== c.__cssW) c.__redraw();
+  });
+function rememberChart(c, redraw) {
+  c.__redraw = redraw;
+  if (chartResize && !c.__observed) { c.__observed = true; chartResize.observe(c); }
+}
+
+function niceTicks(lo, hi, count) {
+  const raw = (hi - lo) / Math.max(count, 1);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const inRange = s => Math.floor(hi / s + 1e-9) - Math.ceil(lo / s - 1e-9) + 1;
+  const steps = [0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10].map(m => m * mag);
+  let at = steps.findIndex(s => s >= raw * 0.999);
+  if (at < 0) at = steps.length - 1;
+  while (at > 0 && inRange(steps[at]) < 2) at--; // one label is no scale
+  const step = steps[at];
+  const ticks = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step)
+    ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  return { ticks, step };
+}
+function tickText(v, step) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return `${+(v / 1e6).toFixed(2)}M`;
+  if (a >= 1e4) return `${+(v / 1e3).toFixed(1)}k`;
+  const dec = step >= 1 && Number.isInteger(+step.toFixed(6)) ? 0
+    : Math.min(6, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9))
+      + (Math.abs(step / 10 ** Math.floor(Math.log10(step)) - 2.5) < 1e-6 ? 1 : 0));
+  return v.toFixed(dec);
+}
+function valueText(v) {
+  if (!isFinite(v)) return "—";
+  const a = Math.abs(v);
+  return a >= 1000 ? Math.round(v).toLocaleString("en-US")
+    : a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 0.1 || a === 0 ? v.toFixed(2)
+    : a >= 0.001 ? v.toFixed(4) : v.toExponential(1);
+}
+// x ranges that the chart titles state in words.
+const TITLE_X = [
+  [/through (the )?year|by month/, [0, 12], "month"], [/over a day|over 24 h/, [0, 24], "hour"],
+  [/over 6 h/, [0, 6], "hour"], [/, 20 s/, [0, 20], "s"],
+  [/over (\d+) ?(years?|yr)/, null, "year"],
+];
+function titleRange(title) {
+  for (const [re, range, unit] of TITLE_X) {
+    const m = (title || "").match(re);
+    if (m) return { x: range || [0, +m[1]], xlabel: unit };
+  }
+  return {};
+}
+// Draw one line panel into the rectangle x0, y0, w, h.
+function linePanel(x, box, series, opts, hoverT) {
+  const { x0, y0, w, h } = box;
+  opts = { ...titleRange(opts.label), ...opts };
+  const drawn = series.map((s, i) => ({ ...s,
+    color: HUES[s.color] || s.color || SERIES_ORDER[i % SERIES_ORDER.length],
+    data: Array.from(s.data) }));
+  const all = drawn.flatMap(s => s.data).filter(Number.isFinite);
+  if (opts.hline !== undefined) all.push(opts.hline);
+  const log = !!opts.log;
+  const tf = log ? v => Math.log10(Math.max(v, 1e-12)) : v => v;
+  let lo = opts.lo !== undefined ? tf(opts.lo) : Math.min(...all.map(tf));
+  let hi = opts.hi !== undefined ? tf(opts.hi) : Math.max(...all.map(tf));
+  if (!isFinite(lo) || !isFinite(hi)) { lo = 0; hi = 1; }
+  if (hi - lo < 1e-9) { const p = Math.abs(hi) * 0.1 || 1; hi += p; if (opts.lo === undefined) lo -= p; }
+  if (!log) {
+    if (opts.hi === undefined) hi += (hi - lo) * 0.06;
+    if (opts.lo === undefined) lo -= (hi - lo) * 0.06;
+  }
+  x.font = CHART_FONT; x.textBaseline = "alphabetic"; x.textAlign = "left";
+  // Title, then a legend row when there is more than one series.
+  let top = y0 + 14;
+  if (opts.label) {
+    x.fillStyle = INK.text;
+    let title = opts.label;
+    while (title.length > 8 && x.measureText(title).width > w - 8) title = title.slice(0, -2);
+    x.fillText(title === opts.label ? title : title.trimEnd() + "…", x0 + 4, top);
+    top += 8;
+  }
+  const named = drawn.filter(s => s.name);
+  if (named.length > 1 || (named.length === 1 && drawn.length > 1)) {
+    let lx = x0 + 4; top += 12;
+    for (const s of named) {
+      const width = 22 + x.measureText(s.name).width + 12;
+      if (lx + width > x0 + w && lx > x0 + 4) { lx = x0 + 4; top += 14; }
+      x.strokeStyle = s.color; x.lineWidth = 2; x.setLineDash(s.dash || []);
+      x.beginPath(); x.moveTo(lx, top - 4); x.lineTo(lx + 14, top - 4); x.stroke();
+      x.setLineDash([]); x.fillStyle = INK.muted; x.fillText(s.name, lx + 19, top);
+      lx += width;
+    }
+    top += 8;
+  }
+  const hasX = Array.isArray(opts.x);
+  const bottom = y0 + h - (hasX ? 28 : 8);
+  let yt;
+  if (log) {
+    const t = [];
+    for (let e = Math.ceil(lo - 1e-9); e <= hi + 1e-9; e++) t.push(e);
+    yt = { ticks: t, step: 1 };
+  } else yt = niceTicks(lo, hi, Math.max(3, Math.min(5, Math.floor((bottom - top) / 34))));
+  const texts = yt.ticks.map(v => log ? valueText(10 ** v) : tickText(v, yt.step));
+  const left = x0 + Math.max(...texts.map(t => x.measureText(t).width), 12) + 12;
+  const right = x0 + w - 12;
+  const Y = v => bottom - (tf(v) - lo) / (hi - lo) * (bottom - top);
+  x.lineWidth = 1; x.textAlign = "right"; x.fillStyle = INK.muted;
+  yt.ticks.forEach((v, i) => {
+    const y = Math.round(Y(log ? 10 ** v : v)) + 0.5;
+    x.strokeStyle = v === 0 ? INK.axis : INK.grid;
+    x.beginPath(); x.moveTo(left, y); x.lineTo(right, y); x.stroke();
+    x.fillText(texts[i], left - 6, y + 4);
+  });
+  const xr = hasX ? opts.x : [0, 1];
+  const X = t => left + t * (right - left);
+  if (hasX) {
+    const ticks = opts.xticks || (() => {
+      const n = niceTicks(xr[0], xr[1], Math.max(2, Math.min(7, Math.floor((right - left) / 62))));
+      return n.ticks.map(v => [v, tickText(v, n.step)]);
+    })();
+    x.fillStyle = INK.muted;
+    const unit = opts.xlabel || "";
+    const unitW = unit ? x.measureText(unit).width + 10 : 0;
+    ticks.forEach(([v, t]) => {
+      const px = X((v - xr[0]) / (xr[1] - xr[0]));
+      const half = x.measureText(t).width / 2;
+      x.strokeStyle = INK.axis; x.beginPath(); x.moveTo(px, bottom); x.lineTo(px, bottom + 4); x.stroke();
+      if (px + half > right - unitW + 8) return;
+      x.textAlign = "center"; x.fillText(t, px, bottom + 17);
+    });
+    x.textAlign = "right"; x.fillText(unit, right + 6, bottom + 17);
+  }
+  if (opts.hline !== undefined) {
+    const y = Y(opts.hline);
+    x.strokeStyle = INK.limit; x.setLineDash([4, 4]);
+    x.beginPath(); x.moveTo(left, y); x.lineTo(right, y); x.stroke(); x.setLineDash([]);
+    if (opts.hlabel) {
+      x.textAlign = "right"; x.fillStyle = INK.muted; x.fillText(opts.hlabel, right, y - 5);
+    }
+  }
+  if (opts.vline !== undefined && hasX) {
+    const px = X((opts.vline - xr[0]) / (xr[1] - xr[0]));
+    x.strokeStyle = INK.limit; x.setLineDash([4, 4]);
+    x.beginPath(); x.moveTo(px, top); x.lineTo(px, bottom); x.stroke(); x.setLineDash([]);
+    x.textAlign = px > (left + right) / 2 ? "right" : "left"; x.fillStyle = INK.muted;
+    x.fillText(opts.vlabel || "", px + (px > (left + right) / 2 ? -5 : 5), top + 10);
+  }
+  x.save(); x.beginPath(); x.rect(left - 2, top - 3, right - left + 4, bottom - top + 6); x.clip();
+  x.lineJoin = "round"; x.lineCap = "round";
+  for (const s of drawn) {
+    x.strokeStyle = s.color; x.lineWidth = 2; x.setLineDash(s.dash || []);
+    x.beginPath();
+    let pen = false;
+    s.data.forEach((v, i) => {
+      if (!Number.isFinite(v)) { pen = false; return; }
+      const px = X(s.data.length > 1 ? i / (s.data.length - 1) : 0.5), py = Y(v);
+      pen ? x.lineTo(px, py) : x.moveTo(px, py); pen = true;
+    });
+    x.stroke(); x.setLineDash([]);
+  }
+  if (hoverT !== undefined) {
+    x.strokeStyle = INK.axis; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(X(hoverT), top); x.lineTo(X(hoverT), bottom); x.stroke();
+    for (const s of drawn) {
+      const i = Math.round(hoverT * (s.data.length - 1)), v = s.data[i];
+      if (!Number.isFinite(v)) continue;
+      const px = X(s.data.length > 1 ? i / (s.data.length - 1) : 0.5);
+      x.fillStyle = INK.surface; x.beginPath(); x.arc(px, Y(v), 5.5, 0, 7); x.fill();
+      x.fillStyle = s.color; x.beginPath(); x.arc(px, Y(v), 4, 0, 7); x.fill();
+    }
+  }
+  x.restore(); x.lineWidth = 1; x.textAlign = "left";
+  return { left, right, y0, h, series: drawn, x: hasX ? xr : null,
+    xlabel: opts.xlabel || "", xfmt: opts.xfmt, label: opts.label || "" };
+}
+function plotLines(c, series, opts = {}) { plotPanels(c, [{ series, ...opts }]); }
+// Small multiples: quantities with different units get their own axis.
+function plotPanels(c, panels, layout = {}) {
+  const draw = hover => {
+    const cols = (c.clientWidth || originalSize(c)[0]) < 420 ? 1 : layout.cols || 1;
+    const rows = Math.ceil(panels.length / cols);
+    const { x, W, H } = prepFluid(c, rows > 1 ? rows * 118 : 190);
+    const gap = 8, pw = (W - gap * (cols - 1)) / cols, ph = (H - 4) / rows;
+    c.__bars = null;
+    c.__plots = panels.map((p, i) => linePanel(x, {
+      x0: (i % cols) * (pw + gap), y0: Math.floor(i / cols) * ph, w: pw, h: ph },
+      p.series, p, hover && (layout.linked || hover.i === i) ? hover.t : undefined));
+  };
+  draw();
+  rememberChart(c, () => draw());
+  c.__draw = draw;
+  attachHover(c);
+}
+let chartTip = null;
+function showTip(html, cx, cy) {
+  if (!chartTip) {
+    chartTip = document.createElement("div");
+    chartTip.id = "chartTip"; chartTip.setAttribute("role", "status");
+    document.body.appendChild(chartTip);
+  }
+  chartTip.innerHTML = html; chartTip.style.display = "block";
+  const r = chartTip.getBoundingClientRect();
+  chartTip.style.left = Math.max(6, Math.min(cx + 14, innerWidth - r.width - 6)) + "px";
+  chartTip.style.top = Math.max(6, cy - r.height - 12) + "px";
+}
+function hideTip() { if (chartTip) chartTip.style.display = "none"; }
+function attachHover(c) {
+  if (c.__hoverOn) return;
+  c.__hoverOn = true;
+  c.addEventListener("pointermove", e => {
+    const r = c.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (c.__bars) {
+      const hit = c.__bars.find(b => px >= b.x0 && px < b.x1);
+      if (hit) showTip(`<b>${escapeHtml(hit.label)}</b> ${valueText(hit.value)}`, e.clientX, e.clientY);
+      else hideTip();
+      return;
+    }
+    if (!c.__redraw || !c.__plots) { hideTip(); return; }
+    const i = c.__plots.findIndex(p => py >= p.y0 && py < p.y0 + p.h
+      && px >= p.left - 8 && px <= p.right + 8);
+    if (i < 0) { c.__draw(); hideTip(); return; }
+    const p = c.__plots[i];
+    const t = Math.max(0, Math.min(1, (px - p.left) / (p.right - p.left)));
+    c.__draw({ i, t });
+    const at = p.x ? p.x[0] + t * (p.x[1] - p.x[0]) : null;
+    const head = at === null ? "" : `<div class="tip-x">${p.xfmt ? escapeHtml(p.xfmt(at))
+      : `${valueText(at)} ${escapeHtml(p.xlabel)}`}</div>`;
+    showTip(head + p.series.map(s => {
+      const v = s.data[Math.round(t * (s.data.length - 1))];
+      return `<div><i style="background:${s.color}"></i>${escapeHtml(s.name || p.label || "value")} <b>${valueText(v)}</b></div>`;
+    }).join(""), e.clientX, e.clientY);
+  });
+  c.addEventListener("pointerleave", () => { hideTip(); if (c.__redraw && c.__plots) c.__draw(); });
+}
+
+// One measure across categories: one colour, value labels, zero baseline.
+function plotBars(c, values, labels, title) {
+  values = Array.from(values);
+  const draw = () => {
+    const { x, W, H } = prepFluid(c);
+    x.font = CHART_FONT;
+    const hi = Math.max(...values, 0), lo = Math.min(...values, 0);
+    const span = (hi - lo) || 1, top = title ? 40 : 24, bottom = H - 34;
+    const pad = lo < 0 ? 14 : 0;
+    const Y = v => bottom - pad - (v - lo) / span * (bottom - pad - top);
+    const bw = (W - 16) / values.length, inner = Math.min(bw - 4, 56);
+    c.__bars = []; c.__plots = null;
+    values.forEach((v, i) => {
+      const cx = 8 + (i + 0.5) * bw, y = Y(v), z = Y(0);
+      x.fillStyle = C.blue; x.beginPath();
+      const r = Math.min(4, inner / 2, Math.abs(z - y));
+      x.roundRect(cx - inner / 2, Math.min(y, z), inner, Math.max(Math.abs(z - y), 1),
+        v >= 0 ? [r, r, 0, 0] : [0, 0, r, r]);
+      x.fill();
+      x.textAlign = "center"; x.fillStyle = INK.text;
+      const vt = valueText(v);
+      if (x.measureText(vt).width < bw + 2) x.fillText(vt, cx, v >= 0 ? y - 5 : y + 13);
+      x.fillStyle = INK.muted;
+      const full = labels && labels[i] !== undefined ? String(labels[i]) : "";
+      const lines = [""];
+      for (const word of full.split(/\s+/)) {
+        const next = lines[lines.length - 1] ? lines[lines.length - 1] + " " + word : word;
+        if (x.measureText(next).width <= bw - 4 || !lines[lines.length - 1]) lines[lines.length - 1] = next;
+        else lines.push(word);
+      }
+      lines.slice(0, 2).forEach((line, k) => {
+        while (line.length > 2 && x.measureText(line).width > bw - 2) line = line.slice(0, -1);
+        x.fillText(line, cx, bottom + 15 + k * 13);
+      });
+      c.__bars.push({ x0: 8 + i * bw, x1: 8 + (i + 1) * bw, value: v, label: full });
+    });
+    x.strokeStyle = INK.axis; x.beginPath(); x.moveTo(4, Y(0) + 0.5); x.lineTo(W - 4, Y(0) + 0.5); x.stroke();
+    x.textAlign = "left";
+    if (title) { x.fillStyle = INK.text; x.fillText(title, 6, 14); }
+  };
+  draw(); rememberChart(c, draw); attachHover(c);
+}
+
+// Colour ramps: one hue for magnitude, two hues round a neutral for signed.
+const RAMPS = {
+  blue: [[19, 42, 60], [28, 92, 156], [51, 140, 237], [187, 219, 255]],
+  heat: [[34, 40, 48], [134, 62, 24], [231, 102, 36], [255, 208, 176]],
+  signed: [[120, 180, 245], [51, 140, 237], [58, 70, 82], [231, 102, 36], [255, 178, 132]],
+};
+function ramp(name, t) {
+  const stops = RAMPS[name];
+  const p = Math.max(0, Math.min(1, isFinite(t) ? t : 0)) * (stops.length - 1);
+  const i = Math.min(Math.floor(p), stops.length - 2), f = p - i;
+  return `rgb(${stops[i].map((a, k) => Math.round(a + (stops[i + 1][k] - a) * f)).join(",")})`;
+}
+function colourBar(x, name, x0, y0, w, lo, hi, unit) {
+  for (let i = 0; i < 48; i++) {
+    x.fillStyle = ramp(name, i / 47); x.fillRect(x0 + i * w / 48, y0, w / 48 + 0.6, 8);
+  }
+  x.font = CHART_FONT; x.fillStyle = INK.muted; x.textAlign = "right";
+  x.fillText(lo, x0 - 6, y0 + 8); x.textAlign = "left";
+  x.fillText(`${hi} ${unit}`, x0 + w + 6, y0 + 8);
+}
+function plotHeat(c, values, w, h, title) {
+  const { x, W, H } = prep(c);
+  const cw = W / w, ch = (H - 26) / h;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    x.fillStyle = ramp("blue", values[j * w + i] || 0);
+    x.fillRect(i * cw, 26 + j * ch, cw + 0.5, ch + 0.5);
+  }
+  if (title) { x.fillStyle = INK.text; x.font = CHART_FONT; x.fillText(title, 6, 15); }
+  colourBar(x, "blue", W - 130, 7, 90, "0", "1", "");
 }
 
 // ---------- Readouts & warnings ----------
@@ -655,7 +1116,7 @@ function renderReadouts() {
     .map(([,t,bad]) => `<span class="warn-chip${bad ? " bad" : ""}">${t}</span>`).join("");
   const ro = (k, v, u="", cls="", passport=null) =>
     `<div class="ro ${cls}"${passport === null ? "" :
-      ` data-passport="${passport}" title="Click for credibility passport" style="cursor:pointer"`}>` +
+      ` data-passport="${passport}" role="button" tabindex="0" title="Trace this number"`}>` +
     `<div class="k">${k}</div><div class="v">${v} <span class="u">${u}</span></div></div>`;
   const fsCls = x => x < 1.5 ? "bad" : x < 2 ? "warn" : "good";
   $("readouts").innerHTML = [
@@ -693,170 +1154,306 @@ function renderReadouts() {
   } else ab.hidden = true;
 }
 
-// ---------- Scene rendering (2.5D valley) ----------
+// ---------- Scene: live section along the valley ----------
 function drawScene() {
-  const c = $("scene"), x = c.getContext("2d"), W = c.width, H = c.height, o = out;
-  const sky = x.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#87b5d6"); sky.addColorStop(0.55,"#cfe3ee"); sky.addColorStop(1,"#e8e2d2");
-  x.fillStyle = sky; x.fillRect(0,0,W,H);
-  const horizon = H * 0.30, damX = W * 0.52, baseY = H * 0.86;
-  const damH = H * 0.52, damTopY = baseY - damH;
-  const crestHalf = 30 + Math.min(P.crestLen, 1600) / 1600 * 190;
-  // far mountains
-  x.fillStyle = "#7d94a6";
-  x.beginPath(); x.moveTo(0,horizon+40);
-  [[0.12,0.10],[0.26,0.22],[0.40,0.08],[0.58,0.20],[0.74,0.06],[0.88,0.18],[1,0.10]].forEach(([fx,fy]) => x.lineTo(W*fx, H*fy + 60));
-  x.lineTo(W,horizon+40); x.closePath(); x.fill();
-  // valley walls
-  const wall = (side) => {
-    x.fillStyle = side < 0 ? "#5d7263" : "#4e6355";
-    x.beginPath();
-    x.moveTo(damX + side * crestHalf, damTopY - 30);
-    x.lineTo(damX + side * W * 0.52, H * 0.18);
-    x.lineTo(damX + side * W * 0.52, H);
-    x.lineTo(damX + side * (crestHalf * 0.35), baseY + 30);
-    x.closePath(); x.fill();
-  };
-  wall(-1); wall(1);
-  // reservoir (upstream, left/back of dam face)
-  const lvl = Math.min(o[OUT.levelFrac], 1.05);
-  const waterY = baseY - damH * lvl;
-  x.fillStyle = "rgba(43,124,176,0.88)";
-  x.beginPath();
-  x.moveTo(0, Math.max(waterY, horizon));
-  x.lineTo(damX - crestHalf * 0.92, waterY);
-  x.lineTo(damX - crestHalf * 0.30, baseY);
-  x.lineTo(0, baseY); x.closePath(); x.fill();
-  x.strokeStyle = "rgba(255,255,255,0.7)"; x.beginPath();
-  x.moveTo(0, Math.max(waterY, horizon)); x.lineTo(damX - crestHalf * 0.92, waterY); x.stroke();
-  // dam body: curved face for arch types
-  const arch = P.damType !== 0;
-  const bulge = arch ? 26 : 0;
-  const grad = x.createLinearGradient(damX - crestHalf, 0, damX + crestHalf, 0);
-  grad.addColorStop(0,"#b9bec2"); grad.addColorStop(0.5,"#d7dbde"); grad.addColorStop(1,"#9aa1a6");
-  x.fillStyle = grad;
-  x.beginPath();
-  x.moveTo(damX - crestHalf, damTopY);
-  x.quadraticCurveTo(damX, damTopY + bulge * 0.4, damX + crestHalf, damTopY);
-  x.lineTo(damX + crestHalf * 0.34, baseY);
-  x.quadraticCurveTo(damX, baseY + bulge, damX - crestHalf * 0.34, baseY);
-  x.closePath(); x.fill();
-  x.strokeStyle = "#6d757b"; x.stroke();
-  // crest road + spillway gates
-  x.strokeStyle = "#555"; x.lineWidth = 3;
-  x.beginPath(); x.moveTo(damX - crestHalf, damTopY); x.quadraticCurveTo(damX, damTopY + bulge*0.4, damX + crestHalf, damTopY); x.stroke();
-  x.lineWidth = 1;
-  const gates = 5;
-  for (let i = 0; i < gates; i++) {
-    const gx = damX + (i - (gates-1)/2) * crestHalf * 0.28;
-    x.fillStyle = o[OUT.qSpill] > 1 ? "#3fb6d9" : "#7c8891";
-    x.fillRect(gx - 9, damTopY + 6, 18, 16);
-  }
-  // spill jet
-  if (o[OUT.qSpill] > 0.5 || o[OUT.qOver] > 0.5) {
-    x.strokeStyle = "rgba(120,200,240,0.85)"; x.lineWidth = Math.min(2 + o[OUT.qSpill] / 60, 14);
-    x.beginPath(); x.moveTo(damX, damTopY + 14);
-    x.quadraticCurveTo(damX + 40, baseY - damH * 0.45, damX + 90, baseY + 6); x.stroke(); x.lineWidth = 1;
-  }
-  // powerhouse + downstream river
-  x.fillStyle = "#8a6f4d"; x.fillRect(damX + 40, baseY - 34, 120, 34);
-  x.fillStyle = "#6e583c"; x.fillRect(damX + 34, baseY - 42, 132, 10);
-  x.fillStyle = "#fff"; x.font = "12px system-ui";
-  x.fillText(`${fmt(o[OUT.power],0)} MW`, damX + 62, baseY - 14);
-  x.fillStyle = "rgba(43,124,176,0.8)";
-  x.beginPath(); x.moveTo(damX + 20, baseY + 4); x.lineTo(W, baseY + 26); x.lineTo(W, H); x.lineTo(damX - 60, H); x.closePath(); x.fill();
-  // flow particles downstream, speed ∝ turbine+spill flow
-  const flow = o[OUT.qTurb] + o[OUT.qSpill];
-  if (flow > 1 && particles.length < 90 && Math.random() < 0.7)
-    particles.push({ x: damX + 60 + Math.random()*80, y: baseY + 8 + Math.random()*14, v: 0.6 + flow / 220 });
-  x.fillStyle = "rgba(255,255,255,0.85)";
-  particles = particles.filter(p => p.x < W);
-  for (const p of particles) { p.x += p.v * 2.2; x.beginPath(); x.arc(p.x, p.y, 2.2, 0, 7); x.fill(); }
-  // labels
-  x.fillStyle = "#17303f"; x.font = "600 14px system-ui";
-  x.fillText(`Reservoir ${fmt(o[OUT.level],0)} m`, 18, Math.max(waterY - 10, 24));
-  x.fillText(`${["Gravity","Arch","Arch-gravity"][P.damType]} dam · ${P.height} m`, damX - crestHalf, damTopY - 12);
-  x.fillText(`Inflow ${fmt(o[OUT.inflow],0)} m³/s`, 18, 26);
-  if (o[OUT.qSpill] > 0.5) x.fillText(`Spill ${fmt(o[OUT.qSpill],0)} m³/s`, damX + 110, damTopY + 30);
-}
-
-// ---------- Cross-section ----------
-function drawSection() {
-  const c = $("section"), x = c.getContext("2d"), W = c.width, H = c.height, o = out;
-  x.clearRect(0,0,W,H);
-  const baseY = H - 42, topY = 34, damH = baseY - topY;
-  const scaleX = (W * 0.42) / Math.max(P.baseWidth, 20);
-  const heelX = W * 0.40, toeX = heelX + P.baseWidth * scaleX;
-  const crestW = Math.max(P.crestWidth * scaleX, 6);
-  const lvlY = baseY - damH * Math.min(o[OUT.levelFrac], 1.05);
-  // foundation
-  x.fillStyle = "#4a4238"; x.fillRect(0, baseY, W, H - baseY);
-  // upstream water + pressure triangle
-  x.fillStyle = "rgba(43,124,176,0.75)"; x.fillRect(0, lvlY, heelX, baseY - lvlY);
-  x.fillStyle = "rgba(229,107,107,0.55)";
-  x.beginPath(); x.moveTo(heelX, lvlY); x.lineTo(heelX, baseY);
-  x.lineTo(heelX - Math.min(o[OUT.fHydro] * 1.6, 110), baseY); x.closePath(); x.fill();
-  x.fillStyle = "#e8f0f6"; x.font = "12px system-ui";
-  x.fillText(`p = ρgh`, 8, lvlY + 14);
-  x.fillText(`F ${fmt(o[OUT.fHydro],1)} MN/m`, 8, baseY - 6);
-  // dam profile
+  const c = $("scene"), o = out;
+  originalSize(c);
+  // Logical width follows the screen so labels stay readable on phones.
+  c.dataset.w = Math.round(Math.max(430, Math.min(c.clientWidth || 980, 1200)));
+  c.dataset.h = Math.round(Math.max(290, Math.min(c.dataset.w * 0.46, 480)));
+  const { x, W, H } = prep(c);
+  const small = W < 640, day = S[1] % 365;
+  const groundY = H * 0.80, damPx = H * 0.56, topY = groundY - damPx;
+  const m = damPx / P.height;                       // pixels per metre, both axes
   const thin = P.damType === 1 ? 0.45 : P.damType === 2 ? 0.75 : 1;
-  const toe2 = heelX + (toeX - heelX) * thin;
-  const grad = x.createLinearGradient(0, topY, 0, baseY);
-  const heat = Math.min(o[OUT.maxStress] / Math.max(P.strength, 1), 1);
-  grad.addColorStop(0, "#c9ced2"); grad.addColorStop(1, `rgb(${180+heat*70|0},${150-heat*70|0},${140-heat*60|0})`);
-  x.fillStyle = grad;
-  x.beginPath(); x.moveTo(heelX, topY); x.lineTo(heelX + crestW, topY);
-  x.lineTo(toe2, baseY); x.lineTo(heelX, baseY); x.closePath(); x.fill();
-  x.strokeStyle = "#778"; x.stroke();
-  // uplift diagram under base
-  if (o[OUT.uplift] > 0.05) {
-    x.fillStyle = "rgba(63,182,217,0.6)";
-    const uh = Math.min(o[OUT.uplift] * 1.2, 34);
-    x.beginPath(); x.moveTo(heelX, baseY); x.lineTo(toe2, baseY);
-    x.lineTo(toe2, baseY + uh * 0.25); x.lineTo(heelX, baseY + uh); x.closePath(); x.fill();
-    x.fillStyle = "#9fd8ee"; x.fillText(`uplift ${fmt(o[OUT.uplift],1)} MN/m`, heelX, baseY + uh + 14);
+  const heelX = W * 0.42;
+  const base = Math.max(14, Math.min(P.baseWidth * thin * m, W * 0.24));
+  const crest = Math.max(7, Math.min(P.crestWidth * m, base * 0.6));
+  const toeX = heelX + base;
+  const levelY = groundY - damPx * Math.max(0, Math.min(o[OUT.levelFrac], 1.05));
+  const tailY = groundY - Math.max(4, Math.min(P.tailwater * m, damPx * 0.5));
+
+  // Sky, then two mountain ranges; snow line follows the snowpack state.
+  const sky = x.createLinearGradient(0, 0, 0, groundY);
+  sky.addColorStop(0, "#1d3a55"); sky.addColorStop(0.65, "#4d7796"); sky.addColorStop(1, "#8fb0bf");
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  const snow = Math.min(1, Math.max(0, S[8] / 150));
+  const range = (pts, colour, baseY, capped) => {
+    x.fillStyle = colour; x.beginPath(); x.moveTo(0, baseY);
+    pts.forEach(([fx, fy]) => x.lineTo(W * fx, H * fy));
+    x.lineTo(W, baseY); x.closePath(); x.fill();
+    if (!capped || snow < 0.03) return;
+    x.save(); x.clip(); x.fillStyle = "rgba(240,246,250,0.85)";
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0);
+    const line = H * (0.13 + 0.22 * snow);
+    for (let i = 24; i >= 0; i--) x.lineTo(W * i / 24, line + (i % 2 ? 9 : -5));
+    x.closePath(); x.fill(); x.restore();
+  };
+  range([[0,0.30],[0.09,0.17],[0.18,0.28],[0.30,0.12],[0.42,0.30],[0.55,0.16],[0.68,0.29],
+    [0.80,0.10],[0.91,0.26],[1,0.18]], "#3b566b", groundY, true);
+  range([[0,0.46],[0.14,0.36],[0.30,0.47],[0.48,0.38],[0.63,0.50],[0.78,0.40],[1,0.52]],
+    "#2e4a4d", groundY, false);
+
+  // Reservoir with depth shading, sediment wedge and bed.
+  const water = x.createLinearGradient(0, topY, 0, groundY);
+  water.addColorStop(0, "#3d9ad6"); water.addColorStop(1, "#123f68");
+  x.fillStyle = water; x.fillRect(0, levelY, heelX + 2, groundY - levelY);
+  x.strokeStyle = "rgba(225,240,250,0.8)"; x.beginPath();
+  for (let px = 0; px <= heelX; px += 6)
+    x.lineTo(px, levelY + Math.sin(px / 17 + sceneClock * 1.6) * 1.2);
+  x.stroke();
+  const silt = Math.min(1, S[9] / Math.max(P.storage, 1)) * damPx;
+  if (silt > 0.5) {
+    x.fillStyle = "#8a7350"; x.beginPath(); x.moveTo(0, groundY);
+    x.lineTo(0, groundY - Math.max(2, silt * 1.6)); x.lineTo(heelX, groundY - silt * 0.6);
+    x.lineTo(heelX, groundY); x.closePath(); x.fill();
   }
-  // penstock + turbine + tailwater
-  x.strokeStyle = "#3fb6d9"; x.lineWidth = Math.max(2, Math.min(P.penDiam, 8));
-  x.beginPath(); x.moveTo(heelX + 4, lvlY + (baseY - lvlY) * 0.55);
-  x.lineTo(toe2 + 46, baseY - 16); x.stroke(); x.lineWidth = 1;
-  x.strokeStyle = "#e5b567"; x.lineWidth = 2;
-  x.beginPath(); x.arc(toe2 + 58, baseY - 16, 13, 0, 7); x.stroke();
-  const ang = performance.now() / (o[OUT.qTurb] > 1 ? 90 : 1e9);
-  for (let i = 0; i < 3; i++) {
-    x.beginPath(); x.moveTo(toe2 + 58, baseY - 16);
-    x.lineTo(toe2 + 58 + 12 * Math.cos(ang + i * 2.1), baseY - 16 + 12 * Math.sin(ang + i * 2.1)); x.stroke();
+  x.fillStyle = "#2b2a28"; x.fillRect(0, groundY, W, H - groundY);
+  x.fillStyle = "#37352f"; x.fillRect(0, groundY, W, 5);
+
+  // Tailwater
+  const river = x.createLinearGradient(0, tailY, 0, groundY);
+  river.addColorStop(0, "#3d9ad6"); river.addColorStop(1, "#1c5684");
+  x.fillStyle = river; x.fillRect(toeX, tailY, W - toeX, groundY - tailY);
+
+  // Dam section in true proportion (height and thickness share one scale).
+  const concrete = x.createLinearGradient(heelX, 0, toeX, 0);
+  concrete.addColorStop(0, "#c6ced4"); concrete.addColorStop(1, "#88939b");
+  x.fillStyle = concrete; x.beginPath();
+  x.moveTo(heelX, topY); x.lineTo(heelX + crest, topY);
+  if (P.damType === 1) x.quadraticCurveTo(heelX + crest * 1.1, groundY - damPx * 0.45, toeX, groundY);
+  else { x.lineTo(heelX + crest, topY + damPx * 0.12); x.lineTo(toeX, groundY); }
+  x.lineTo(heelX, groundY); x.closePath(); x.fill();
+  x.strokeStyle = "#5e6a72"; x.stroke();
+
+  // Spill over the crest and down the face; width grows with discharge.
+  const qs = o[OUT.qSpill] + o[OUT.qOver];
+  if (qs > 0.5) {
+    const lw = Math.min(3 + Math.sqrt(qs) / 6, 14);
+    x.strokeStyle = "rgba(205,232,250,0.92)"; x.lineWidth = lw; x.lineCap = "round";
+    x.beginPath(); x.moveTo(heelX - 3, Math.min(levelY, topY + damPx * 0.12));
+    x.lineTo(heelX + crest, topY + 2); x.lineTo(toeX + 4, groundY - lw / 2 - 2); x.stroke();
+    x.fillStyle = "rgba(235,246,253,0.75)";
+    for (let i = 0; i < 9; i++) {
+      x.beginPath(); x.arc(toeX + 6 + i * 7 + Math.sin(sceneClock * 5 + i) * 3, tailY - 1,
+        3 + (i * 7 % 5), 0, 7); x.fill();
+    }
+    x.lineCap = "butt"; x.lineWidth = 1;
+  }
+
+  // Penstock, powerhouse, runner and line.
+  const houseX = Math.min(toeX + W * 0.07, W * 0.76), houseW = small ? 74 : 96, houseH = small ? 34 : 42;
+  const intakeY = Math.min(groundY - damPx * 0.30, groundY - 12);
+  const running = o[OUT.qTurb] > 0.5;
+  const pen = Math.max(4, Math.min(P.penDiam * m * 1.3, 12));
+  const runnerX = houseX + 20, runnerY = groundY - 9;
+  x.strokeStyle = running ? "#7cc4f2" : "#51616d"; x.lineWidth = pen; x.lineJoin = "round";
+  x.beginPath(); x.moveTo(heelX - 1, intakeY); x.lineTo(heelX + 10, intakeY);
+  x.lineTo(toeX - 2, runnerY); x.lineTo(runnerX, runnerY); x.stroke(); x.lineWidth = 1;
+  x.fillStyle = "#3a4854"; x.fillRect(houseX, groundY - houseH, houseW, houseH);
+  x.fillStyle = "#25313b"; x.fillRect(houseX - 4, groundY - houseH - 6, houseW + 8, 7);
+  x.fillStyle = "#1b2731"; x.beginPath(); x.arc(runnerX, runnerY, 11, 0, 7); x.fill();
+  x.strokeStyle = running ? "#d28e05" : "#64727d"; x.lineWidth = 2;
+  x.beginPath(); x.arc(runnerX, runnerY, 9, 0, 7); x.stroke();
+  for (let i = 0; i < 5; i++) {
+    const a = runnerAngle + i * Math.PI * 2 / 5;
+    x.beginPath(); x.moveTo(runnerX, runnerY);
+    x.lineTo(runnerX + 8 * Math.cos(a), runnerY + 8 * Math.sin(a)); x.stroke();
   }
   x.lineWidth = 1;
-  const twY = baseY - damH * (P.tailwater / P.height);
-  x.fillStyle = "rgba(43,124,176,0.6)"; x.fillRect(toe2 + 74, twY, W - toe2 - 74, baseY - twY);
-  x.fillStyle = "#e8f0f6";
-  x.fillText(`net head ${fmt(o[OUT.netHead],1)} m`, toe2 + 30, topY + 6);
-  x.fillText(`σmax ${fmt(o[OUT.maxStress],2)} MPa`, heelX + crestW + 8, topY + 22);
-  x.fillText(`FS slide ${fmt(Math.min(o[OUT.sliding],99),2)} · over ${fmt(Math.min(o[OUT.overturning],99),2)}`, heelX + crestW + 8, topY + 40);
-}
+  x.font = `600 ${small ? 12 : 14}px system-ui, sans-serif`; x.fillStyle = "#fff"; x.textAlign = "right";
+  x.fillText(`${fmt(o[OUT.power], 0)} MW`, houseX + houseW - 7, groundY - houseH / 2 + 1);
+  x.textAlign = "left";
+  const pylon = px => {
+    const py = groundY - houseH - 62;
+    x.strokeStyle = "#1c2a36"; x.lineWidth = 1.5; x.beginPath();
+    x.moveTo(px - 8, tailY); x.lineTo(px, py); x.lineTo(px + 8, tailY);
+    x.moveTo(px - 11, py + 13); x.lineTo(px + 11, py + 13); x.stroke(); x.lineWidth = 1;
+    return [px, py + 13];
+  };
+  const p1 = pylon(houseX + houseW + (W - houseX - houseW) * 0.35);
+  const p2 = pylon(houseX + houseW + (W - houseX - houseW) * 0.82);
+  x.strokeStyle = running ? "#f0c869" : "#23313d"; x.beginPath();
+  x.moveTo(houseX + houseW, groundY - houseH);
+  x.quadraticCurveTo((houseX + houseW + p1[0]) / 2, p1[1] + 18, p1[0], p1[1]);
+  x.quadraticCurveTo((p1[0] + p2[0]) / 2, p1[1] + 20, p2[0], p2[1]);
+  x.quadraticCurveTo((p2[0] + W) / 2, p2[1] + 12, W, p2[1] + 4); x.stroke();
 
-// ---------- Charts ----------
-function drawCharts() {
-  const c = $("charts"), x = c.getContext("2d"), W = c.width, H = c.height;
-  x.clearRect(0,0,W,H);
-  x.strokeStyle = "#26394c";
-  for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(0, H*i/4); x.lineTo(W, H*i/4); x.stroke(); }
-  if (history.length < 2) { x.fillStyle = "#93a7b8"; x.fillText("collecting…", 12, 20); return; }
-  const series = [["level","#3fb6d9"],["power","#e5b567"],["inflow","#4cc38a"],["outflow","#e56b6b"],["sliding","#b48ce0"]];
-  for (const [key, col] of series) {
-    const max = Math.max(...history.map(h => h[key]), 1) * 1.1;
-    x.strokeStyle = col; x.lineWidth = 1.6; x.beginPath();
-    history.forEach((h, i) => {
-      const px = i / (history.length - 1) * (W - 8) + 4, py = H - 8 - (h[key] / max) * (H - 24);
-      i ? x.lineTo(px, py) : x.moveTo(px, py);
-    });
+  // Flow markers move with simulated release; they stand still when paused.
+  x.fillStyle = "rgba(255,255,255,0.75)";
+  for (const p of particles) {
+    x.fillRect(toeX + 8 + p.x * (W - toeX), tailY + 3 + p.y * Math.max(groundY - tailY - 7, 1), 9, 1.6);
+  }
+  // Rain while inflow is well above the long-term mean.
+  const wet = Math.min(1, Math.max(0, o[OUT.inflow] / Math.max(P.meanInflow, 1) - 1.3));
+  if (wet > 0) {
+    x.strokeStyle = `rgba(210,228,240,${0.2 + wet * 0.35})`; x.beginPath();
+    for (let i = 0; i < 50 + wet * 90; i++) {
+      const rx = (i * 97.3 + sceneClock * 60) % heelX, ry = (i * 53.7 + sceneClock * 420) % Math.max(levelY, 40);
+      x.moveTo(rx, ry); x.lineTo(rx - 2, ry + 8);
+    }
     x.stroke();
   }
+
+  // Level gauge at the upstream face.
+  x.font = `${small ? 10 : 11}px system-ui, sans-serif`;
+  const gx = heelX - 9;
+  x.strokeStyle = "rgba(255,255,255,0.75)"; x.beginPath(); x.moveTo(gx, topY); x.lineTo(gx, groundY); x.stroke();
+  const { ticks } = niceTicks(0, P.height, small ? 4 : 6);
+  x.fillStyle = "#eef5fa"; x.textAlign = "right";
+  for (const t of ticks) {
+    const y = groundY - t * m;
+    x.beginPath(); x.moveTo(gx - 5, y); x.lineTo(gx, y); x.stroke();
+    if (Math.abs(y - levelY) > 13) x.fillText(`${fmt(t, 0)}`, gx - 8, y + 4);
+  }
+  const marks = [[P.spillFrac, "spill crest"], [P.target, "target"]];
+  marks.forEach(([frac, name], i) => {
+    const y = groundY - damPx * frac;
+    x.strokeStyle = "rgba(255,255,255,0.5)"; x.setLineDash([4, 4]);
+    x.beginPath(); x.moveTo(heelX - W * 0.2, y); x.lineTo(gx - 26, y); x.stroke(); x.setLineDash([]);
+    x.fillStyle = "#eef5fa"; x.textAlign = "left";
+    x.fillText(name, heelX - W * 0.2, y + (i ? 12 : -4));
+  });
+  const tag = (text, px, py, align) => {
+    x.font = `600 ${small ? 11 : 13}px system-ui, sans-serif`;
+    const w = x.measureText(text).width + 14;
+    const left = align === "right" ? px - w : align === "center" ? px - w / 2 : px;
+    x.fillStyle = "rgba(13,22,32,0.82)"; x.beginPath(); x.roundRect(left, py - 14, w, 20, 5); x.fill();
+    x.fillStyle = "#eef5fa"; x.textAlign = "left"; x.fillText(text, left + 7, py);
+  };
+  tag(`${fmt(o[OUT.level], 1)} m · ${fmt(o[OUT.levelFrac] * 100, 0)}%`, 12,
+    Math.min(levelY + 24, groundY - 8));
+  tag(`Inflow ${fmt(o[OUT.inflow], 0)} m³/s →`, 12, 26);
+  const kind = ["Gravity", "Arch", "Arch-gravity"][P.damType];
+  tag(`${kind} dam · ${fmt(P.height, 0)} m`, heelX + crest / 2, topY - 16, "center");
+  tag(`${dateLabel(day)}, year ${Math.floor(S[1] / 365) + 1}`, W - 12, 26, "right");
+  const released = [`Turbines ${fmt(o[OUT.qTurb], 0)}`];
+  if (qs > 0.5) released.push(`spill ${fmt(qs, 0)}`);
+  if (o[OUT.qEnv] > 0.5) released.push(`environment ${fmt(o[OUT.qEnv], 0)}`);
+  tag(released.join(" · ") + " m³/s", W - 12, H - 12, "right");
+  x.textAlign = "left";
+}
+function dateLabel(day) {
+  const names = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const len = [31,28,31,30,31,30,31,31,30,31,30,31];
+  let d = Math.floor(day), i = 0;
+  while (i < 11 && d >= len[i]) d -= len[i++];
+  return `${d + 1} ${names[i]}`;
+}
+let sceneClock = 0, runnerAngle = 0;
+function advanceScene(dt) {
+  sceneClock += dt;
+  const flow = out[OUT.qTurb] + out[OUT.qSpill] + out[OUT.qEnv];
+  if (out[OUT.qTurb] > 0.5) runnerAngle += dt * (2 + 5 * out[OUT.guideUsed]);
+  if (flow > 1 && particles.length < 70)
+    particles.push({ x: 0, y: Math.random(), v: 0.10 + Math.min(flow / 4000, 0.35) });
+  for (const p of particles) p.x += p.v * dt;
+  particles = particles.filter(p => p.x < 1);
+}
+const stillScene = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- Cross-section: loads and stress ----------
+function drawSection() {
+  const { x, W, H } = prep($("section")), o = out;
+  const baseY = H - 58, topY = 30, damH = baseY - topY;
+  // One scale for height and thickness, so slender dams look slender.
+  const thin = P.damType === 1 ? 0.45 : P.damType === 2 ? 0.75 : 1;
+  const m = Math.min(damH / P.height, W * 0.36 / Math.max(P.baseWidth * thin, 1));
+  const top = baseY - P.height * m, heelX = W * 0.36, toeX = heelX + P.baseWidth * thin * m;
+  const crestW = Math.max(P.crestWidth * m, 4);
+  const lvl = baseY - Math.min(o[OUT.level], P.height * 1.05) * m;
+  x.font = CHART_FONT;
+  x.fillStyle = "#2b2a28"; x.fillRect(0, baseY, W, H - baseY);
+  x.fillStyle = "rgba(51,140,237,0.35)"; x.fillRect(0, lvl, heelX, baseY - lvl);
+  // Water pressure: arrows grow linearly with depth and share one scale.
+  const pMax = o[OUT.level] * 0.00981, arrow = Math.min(heelX * 0.55, 90);
+  x.strokeStyle = C.blue; x.fillStyle = C.blue; x.lineWidth = 1.6;
+  for (let i = 1; i <= 6; i++) {
+    const y = lvl + (baseY - lvl) * i / 6 - 2, len = arrow * i / 6 * Math.min(o[OUT.level] / Math.max(P.height, 1), 1);
+    x.beginPath(); x.moveTo(heelX - len - 6, y); x.lineTo(heelX - 6, y); x.stroke();
+    x.beginPath(); x.moveTo(heelX - 1, y); x.lineTo(heelX - 8, y - 3.5); x.lineTo(heelX - 8, y + 3.5); x.fill();
+  }
   x.lineWidth = 1;
+  // Dam body, shaded by stress as a share of strength.
+  const use = Math.min(o[OUT.maxStress] / Math.max(P.strength, 1), 1);
+  const body = x.createLinearGradient(0, top, 0, baseY);
+  body.addColorStop(0, "#aab6bf"); body.addColorStop(1, use > 0.5 ? "#c06a45" : use > 0.25 ? "#b89a7c" : "#93a0a9");
+  x.fillStyle = body; x.beginPath(); x.moveTo(heelX, top); x.lineTo(heelX + crestW, top);
+  x.lineTo(toeX, baseY); x.lineTo(heelX, baseY); x.closePath(); x.fill();
+  // Tailwater
+  const tw = Math.min(P.tailwater, P.height) * m;
+  x.fillStyle = "rgba(51,140,237,0.35)";
+  const faceAt = y => heelX + crestW + (toeX - heelX - crestW) * (1 - y / (P.height * m));
+  x.beginPath(); x.moveTo(faceAt(tw), baseY - tw); x.lineTo(W, baseY - tw); x.lineTo(W, baseY);
+  x.lineTo(toeX, baseY); x.closePath(); x.fill();
+  // Uplift under the base and vertical stress at heel and toe.
+  if (o[OUT.uplift] > 0.05) {
+    const u = Math.min(6 + o[OUT.uplift] * 0.9, 24);
+    x.fillStyle = "rgba(152,135,239,0.75)"; x.beginPath(); x.moveTo(heelX, baseY + 1);
+    x.lineTo(toeX, baseY + 1); x.lineTo(toeX, baseY + 1 + u * 0.3); x.lineTo(heelX, baseY + 1 + u); x.closePath(); x.fill();
+  }
+  x.fillStyle = INK.text;
+  x.fillText(`water ${fmt(o[OUT.level], 0)} m`, 8, lvl - 6 < 12 ? lvl + 14 : lvl - 6);
+  x.fillText(`push ${fmt(o[OUT.fHydro], 1)} MN/m`, 8, baseY + 16);
+  x.fillText(`max pressure ${fmt(pMax, 2)} MPa`, 8, baseY + 31);
+  x.fillText(`uplift ${fmt(o[OUT.uplift], 1)} MN/m`, heelX, baseY + 42);
+  const lx = Math.max(heelX + crestW + 14, W * 0.62);
+  const vals = o[OUT.sigMax] >= o[OUT.sigMin] ? [o[OUT.sigMax], o[OUT.sigMin]] : [o[OUT.sigMin], o[OUT.sigMax]];
+  const rows = [["Sliding safety", fmt(Math.min(o[OUT.sliding], 99), 2)],
+    ["Overturning safety", fmt(Math.min(o[OUT.overturning], 99), 2)],
+    ["Peak stress", `${fmt(o[OUT.maxStress], 2)} MPa`],
+    ["Base stress range", `${fmt(vals[1], 2)} to ${fmt(vals[0], 2)}`],
+    ["Net head", `${fmt(o[OUT.netHead], 1)} m`]];
+  rows.forEach(([k, v], i) => {
+    x.fillStyle = INK.muted; x.fillText(k, lx, 26 + i * 17);
+    x.textAlign = "right"; x.fillStyle = INK.text; x.fillText(v, W - 10, 26 + i * 17); x.textAlign = "left";
+  });
 }
 
-function refresh(dt) { stepSim(dt); renderReadouts(); drawScene(); drawSection(); drawCharts(); updateSurveillance(); }
+// ---------- History ----------
+function drawCharts() {
+  const c = $("charts");
+  if (history.length < 2) {
+    const { x } = prepFluid(c, 380);
+    x.fillStyle = INK.muted; x.font = CHART_FONT; x.fillText("Collecting history…", 12, 20);
+    return;
+  }
+  // Resample on an even time grid: points are stored at irregular spacing
+  // whenever the playback speed changes.
+  const t0 = history[0].t, t1 = history[history.length - 1].t, n = Math.min(history.length, 240);
+  const pick = key => {
+    let j = 0; const r = [];
+    for (let i = 0; i < n; i++) {
+      const t = t0 + (t1 - t0) * i / (n - 1);
+      while (j < history.length - 2 && history[j + 1].t < t) j++;
+      const a = history[j], b = history[Math.min(j + 1, history.length - 1)];
+      const f = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 0;
+      r.push(a[key] + (b[key] - a[key]) * f);
+    }
+    return r;
+  };
+  const years = t1 - t0 > 1000, k = years ? 365 : 1;
+  const base = { x: [t0 / k, t1 / k], xlabel: years ? "year" : "day" };
+  plotPanels(c, [
+    { ...base, label: "Reservoir level, % of height", series: [{ data: pick("level"), color: C.blue }] },
+    { ...base, label: "Power, MW", lo: 0, series: [{ data: pick("power"), color: C.yellow }] },
+    { ...base, label: "Flow, m³/s", lo: 0, series: [
+      { data: pick("inflow"), color: C.aqua, name: "inflow" },
+      { data: pick("outflow"), color: C.orange, name: "total outflow" }] },
+    { ...base, label: "Sliding safety factor (capped at 5)", series: [{ data: pick("sliding"), color: C.violet }],
+      hline: 1.5, hlabel: "1.5 minimum" },
+  ], { linked: true });
+}
+
+let refreshQueued = false;
+function refreshSoon() {
+  if (refreshQueued) return;
+  refreshQueued = true;
+  requestAnimationFrame(() => { refreshQueued = false; refresh(0); });
+}
+function refresh(dt) {
+  stepSim(dt); renderReadouts(); drawScene(); drawSection(); drawCharts(); updateSurveillance();
+}
 
 // ---------- Round 2 labs (all maths in Rust core) ----------
 function labCall(exportName, setInputs) {
@@ -867,73 +1464,6 @@ function labCall(exportName, setInputs) {
   const mem2 = new Float64Array(wasm.memory.buffer); // labs allocate; buffer may detach
   return Array.from(mem2.slice(outp, outp + 8192));
 }
-function plotLines(c, series, opts = {}) {
-  const x = c.getContext("2d"), W = c.width, H = c.height;
-  x.clearRect(0, 0, W, H);
-  const all = series.flatMap(s => s.data);
-  let lo = opts.lo !== undefined ? opts.lo : Math.min(...all);
-  let hi = opts.hi !== undefined ? opts.hi : Math.max(...all);
-  if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
-  const pad = (hi - lo) * 0.08; hi += pad; lo -= pad;
-  x.strokeStyle = "#26394c";
-  for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(0, H*i/4); x.lineTo(W, H*i/4); x.stroke(); }
-  if (opts.hline !== undefined) {
-    const y = H - (opts.hline - lo) / (hi - lo) * H;
-    x.strokeStyle = "#e56b6b"; x.setLineDash([5,4]);
-    x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); x.setLineDash([]);
-  }
-  for (const s of series) {
-    x.strokeStyle = s.color; x.lineWidth = 1.8; x.beginPath();
-    s.data.forEach((v, i) => {
-      const px = i / (s.data.length - 1) * (W - 10) + 5;
-      const py = H - 6 - (v - lo) / (hi - lo) * (H - 18);
-      i ? x.lineTo(px, py) : x.moveTo(px, py);
-    });
-    x.stroke();
-  }
-  x.lineWidth = 1; x.fillStyle = "#93a7b8"; x.font = "11px system-ui";
-  x.fillText(fmt(hi, opts.dec ?? 0), 6, 13);
-  x.fillText(fmt(lo, opts.dec ?? 0), 6, H - 5);
-  if (opts.label) x.fillText(opts.label, W - x.measureText(opts.label).width - 6, 13);
-}
-
-function plotBars(c, values, labels, title) {
-  const x = c.getContext("2d"), W = c.width, H = c.height;
-  x.clearRect(0, 0, W, H);
-  const hi = Math.max(...values, 1e-9) * 1.12;
-  const bw = (W - 20) / values.length;
-  const colours = ["#4cc38a", "#3fb6d9", "#e5b567", "#e56b6b", "#b48ce0", "#8fa3b5"];
-  values.forEach((v, i) => {
-    const h = (H - 52) * v / hi;
-    x.fillStyle = colours[i % colours.length];
-    x.fillRect(10 + i * bw + 3, H - 30 - h, bw - 6, h);
-    x.fillStyle = "#93a7b8"; x.font = "10px system-ui";
-    const lab = labels && labels[i] ? String(labels[i]) : "";
-    x.fillText(lab.slice(0, 11), 10 + i * bw + 3, H - 16);
-    x.fillText(fmt(v, v < 10 ? 2 : 0), 10 + i * bw + 3, H - 36 - h);
-  });
-  if (title) {
-    x.fillStyle = "#93a7b8"; x.font = "11px system-ui";
-    x.fillText(title, W - x.measureText(title).width - 6, 13);
-  }
-}
-function plotHeat(c, values, w, h, title) {
-  const x = c.getContext("2d"), W = c.width, H = c.height;
-  x.clearRect(0, 0, W, H);
-  const cw = W / w, ch = (H - 18) / h;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const v = values[j * w + i] || 0;
-    const r = Math.round(16 + v * 60), g = Math.round(34 + v * 150),
-      b = Math.round(46 + v * 190);
-    x.fillStyle = `rgb(${r},${g},${b})`;
-    x.fillRect(i * cw, 18 + j * ch, cw + 1, ch + 1);
-  }
-  if (title) {
-    x.fillStyle = "#93a7b8"; x.font = "11px system-ui";
-    x.fillText(title, 6, 13);
-  }
-}
-
 function runHammer(kind) {
   if (!out) return;
   const qNow = Math.max(out[OUT.qTurb], P.ratedFlow * 0.55);
@@ -941,19 +1471,14 @@ function runHammer(kind) {
   const b = labCall("dam_transient", (mem, inp) => {
     mem[inp + 63] = q0; mem[inp + 64] = q1; mem[inp + 65] = Math.max(out[OUT.grossHead], 5);
   });
-  const c = $("hammerChart"), x = c.getContext("2d");
-  // Left half: envelope profile; right half: valve head vs time.
-  const half = document.createElement("canvas"); half.width = 240; half.height = 260;
-  plotLines(half, [
-    { data: b.slice(140, 165), color: "#e56b6b" },
-    { data: b.slice(170, 195), color: "#3fb6d9" },
-  ], { hline: b[126], label: "envelope m" });
-  x.clearRect(0, 0, c.width, c.height);
-  x.drawImage(half, 0, 0);
-  const half2 = document.createElement("canvas"); half2.width = 240; half2.height = 260;
-  plotLines(half2, [{ data: b.slice(200, 320), color: "#e5b567" }],
-    { hline: b[126], label: `valve head · ${fmt(b[130],0)} s` });
-  x.drawImage(half2, 240, 0);
+  plotPanels($("hammerChart"), [
+    { label: "Pressure head along the penstock, m", x: [0, P.penLen], xlabel: "m from intake",
+      hline: b[126], hlabel: "steady", series: [
+        { data: b.slice(140, 165), color: C.orange, name: "highest" },
+        { data: b.slice(170, 195), color: C.blue, name: "lowest" }] },
+    { label: "Head at the turbine valve, m", x: [0, b[130]], xlabel: "s",
+      hline: b[126], hlabel: "steady", series: [{ data: b.slice(200, 320), color: C.yellow }] },
+  ], { cols: 1 });
   const margin = b[127] * 100;
   $("hammerMetrics").innerHTML =
     `Wave speed <b>${fmt(b[120],0)} m/s</b> · period 2L/a = <b>${fmt(b[125],2)} s</b> · ` +
@@ -975,11 +1500,12 @@ function runGovernor(reject) {
     mem[inp + 77] = out[OUT.installed];
   });
   const freq = b.slice(140, 260), gate = b.slice(270, 390);
-  const c = $("govChart");
-  plotLines(c, [
-    { data: freq, color: "#e5b567" },
-    { data: gate.map(g => 49.2 + g * 1.6), color: "#3fb6d9" },
-  ], { hline: 50, dec: 1, label: "Hz · gate (scaled)" });
+  plotPanels($("govChart"), [
+    { label: "Grid frequency, Hz", x: [0, 60], xlabel: "s", hline: 50,
+      series: [{ data: freq, color: C.yellow }] },
+    { label: "Gate opening, %", x: [0, 60], xlabel: "s",
+      series: [{ data: gate.map(g => g * 100), color: C.blue }] },
+  ], { linked: true });
   $("govMetrics").innerHTML =
     `Tw (water starting time) <b>${fmt(b[126],2)} s</b> · nadir <b>${fmt(b[120],2)} Hz</b> · ` +
     `peak <b>${fmt(b[121],2)} Hz</b> · steady <b>${fmt(b[123],2)} Hz</b> (droop offset) · ` +
@@ -997,26 +1523,27 @@ function runSwe(mode, inflowOverride) {
   const NX = 56, NY = 36;
   const depth = b.slice(140, 140 + NX * NY);
   const terrain = b.slice(140 + NX * NY, 140 + 2 * NX * NY);
-  const c = $("sweChart"), x = c.getContext("2d");
-  const cw = c.width / NX, ch = c.height / NY;
+  const c = $("sweChart"), { x, W, H } = prep(c);
+  const top = 24, cw = W / NX, ch = (H - top) / NY;
   const maxD = Math.max(b[120], 0.5);
+  const zLo = Math.min(...terrain), zHi = Math.max(...terrain);
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
     const d = depth[j * NX + i], z = terrain[j * NX + i];
-    if (d > 0.08) {
-      const f = Math.min(d / maxD, 1);
-      x.fillStyle = `rgb(${20 + 30*(1-f)|0},${90 + 60*(1-f)|0},${170 + 60*f|0})`;
-    } else {
-      const f = Math.min(Math.max((z - 5) / 110, 0), 1);
-      x.fillStyle = `rgb(${70 + 90*f|0},${95 + 40*f|0},${60 + 30*f|0})`;
+    if (d > 0.08) x.fillStyle = ramp("blue", 0.25 + 0.75 * d / maxD);
+    else {
+      const g = 38 + 52 * (z - zLo) / Math.max(zHi - zLo, 1) | 0; // terrain in grey
+      x.fillStyle = `rgb(${g + 6},${g + 6},${g})`;
     }
     // Flip y so north is up.
-    x.fillRect(i * cw, (NY - 1 - j) * ch, cw + 0.5, ch + 0.5);
+    x.fillRect(i * cw, top + (NY - 1 - j) * ch, cw + 0.5, ch + 0.5);
   }
-  x.fillStyle = "#fff"; x.font = "600 12px system-ui";
-  x.fillText(mode === 1 ? "dam (removed at t=0) →" : "dam / spillway →", 8, 16);
-  x.fillText("downstream →", c.width - 105, 16);
+  x.font = CHART_FONT; x.fillStyle = INK.text;
+  x.fillText("Peak water depth", 6, 15);
+  colourBar(x, "blue", W - 150, 7, 90, "0", fmt(maxD, 1), "m");
+  x.fillStyle = "#fff"; x.fillText(mode === 1 ? "dam, removed at t = 0 →" : "dam and spillway →", 8, top + 14);
+  x.textAlign = "right"; x.fillText("downstream →", W - 8, top + 14); x.textAlign = "left";
   $("sweMetrics").innerHTML =
-    `${mode === 1 ? "Dam-break" : `Spill flood at ${fmt(inflow,0)} m³/s`} after ${fmt(dur,0)} s: ` +
+    `${mode === 1 ? "Dam-break" : `Spill flood at ${fmt(inflow,0)} m³/s`} within ${fmt(dur,0)} s: ` +
     `max depth <b>${fmt(b[120],1)} m</b> · inundated (&gt;0.3 m) <b>${fmt(b[121],2)} km²</b> · ` +
     `front <b>${fmt(b[122],0)} m</b> from dam · max velocity <b>${fmt(b[124],1)} m/s</b> · ${fmt(b[125],0)} timesteps.`;
 }
@@ -1036,8 +1563,8 @@ function runFem() {
     `(lumped tier: base ${fmt(out[OUT.sigMax],2)}/${fmt(out[OUT.sigMin],2)} MPa).`;
 }
 function drawFem(b) {
-  const c = $("femChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
+  const c = $("femChart"), { x, W, H } = prep(c);
+  
   const nn = b[130], ne = b[131];
   let o = 140;
   const nxArr = b.slice(o, o + nn); o += nn;
@@ -1051,21 +1578,19 @@ function drawFem(b) {
   const maxX = Math.max(...nxArr), maxY = Math.max(...nyArr);
   const maxDisp = Math.max(...dxArr.map((v,i) => Math.hypot(v, dyArr[i])), 1e-6);
   const exaggerate = (maxY * 0.06) / maxDisp;
-  const sx = v => 70 + v / maxX * (c.width - 120);
-  const sy = v => c.height - 26 - v / maxY * (c.height - 52);
+  const sx = v => 70 + v / maxX * (W - 120);
+  const sy = v => H - 26 - v / maxY * (H - 66);
   // upstream water
   const lvlY = sy(Math.min(out[OUT.level], maxY));
   x.fillStyle = "rgba(43,124,176,0.55)";
-  x.fillRect(0, lvlY, 70, c.height - 26 - lvlY);
+  x.fillRect(0, lvlY, 70, H - 26 - lvlY);
   x.fillStyle = "#9fd8ee"; x.font = "11px system-ui";
   x.fillText(`water ${fmt(out[OUT.level],0)} m`, 4, lvlY - 4);
   const vals = femColourMode === 0 ? vm : pmax;
   const vmax = Math.max(...vals.map(Math.abs), 0.1);
   for (let e = 0; e < ne; e++) {
     const v = vals[e] / vmax;
-    x.fillStyle = femColourMode === 0
-      ? `rgb(${40 + 215*v|0},${90 + 60*(1-v)|0},${200 - 170*v|0})`
-      : (v >= 0 ? `rgb(${120 + 135*v|0},70,60)` : `rgb(60,90,${140 - 110*v|0})`);
+    x.fillStyle = femColourMode === 0 ? ramp("heat", v) : ramp("signed", 0.5 + v / 2);
     x.beginPath();
     elems[e].forEach((nd, k) => {
       const px = sx(nxArr[nd] + dxArr[nd] * exaggerate);
@@ -1075,8 +1600,10 @@ function drawFem(b) {
     x.closePath(); x.fill();
   }
   x.fillStyle = "#e8f0f6"; x.font = "11px system-ui";
-  x.fillText(femColourMode === 0 ? `von Mises 0–${fmt(vmax,1)} MPa` : `principal max −${fmt(vmax,1)}…+${fmt(vmax,1)} MPa (red=tension)`, 74, 14);
-  x.fillText("deformation exaggerated", c.width - 150, c.height - 8);
+  x.fillText(femColourMode === 0 ? "von Mises stress" : "Largest principal stress (+ tension)", 6, 15);
+  if (femColourMode === 0) colourBar(x, "heat", W - 160, 7, 90, "0", fmt(vmax, 1), "MPa");
+  else colourBar(x, "signed", W - 165, 7, 90, `−${fmt(vmax, 1)}`, `+${fmt(vmax, 1)}`, "MPa");
+  x.textAlign = "right"; x.fillText(`deformation ×${fmt(exaggerate, 0)}`, W - 6, H - 8); x.textAlign = "left";
 }
 
 
@@ -1084,20 +1611,15 @@ function drawFem(b) {
 function runSeismic() {
   if (!out) return;
   const b = labCall("dam_seismic", (mem, inp) => { mem[inp + 84] = out[OUT.level]; });
-  const c = $("seisChart"), x = c.getContext("2d");
-  const half = document.createElement("canvas"); half.width = 240; half.height = 260;
-  plotLines(half, [{ data: b.slice(140, 200), color: "#b48ce0" }], { dec: 2, label: "Sa/g vs T" });
-  // marker at dam period (T axis 0.02..3 s linear)
-  const hx = half.getContext("2d");
-  const mx = 5 + (b[120] - 0.02) / 2.98 * 230;
-  hx.strokeStyle = "#e5b567"; hx.beginPath(); hx.moveTo(mx, 0); hx.lineTo(mx, 260); hx.stroke();
-  x.clearRect(0, 0, c.width, c.height); x.drawImage(half, 0, 0);
-  const half2 = document.createElement("canvas"); half2.width = 240; half2.height = 260;
-  plotLines(half2, [
-    { data: b.slice(340, 460), color: "#e56b6b" },
-    { data: b.slice(210, 330).map(v => v * Math.max(b[128], 10)), color: "#93a7b8" },
-  ], { label: "Newmark disp mm" });
-  x.drawImage(half2, 240, 0);
+  plotPanels($("seisChart"), [
+    { label: "Spectral acceleration, g", lo: 0, x: [0.02, 3], xlabel: "period, s",
+      vline: b[120], vlabel: `dam T₁ ${fmt(b[120], 2)} s`,
+      series: [{ data: b.slice(140, 200), color: C.violet }] },
+    { label: "Ground acceleration, g", x: [0, 20], xlabel: "s",
+      series: [{ data: b.slice(210, 330), color: C.grey }] },
+    { label: "Sliding displacement (Newmark), mm", lo: 0, x: [0, 20], xlabel: "s",
+      series: [{ data: b.slice(340, 460), color: C.orange }] },
+  ]);
   const dmg = ["none", "minor", "moderate", "SEVERE"][b[129]] || "?";
   $("seisMetrics").innerHTML =
     `T₁ = <b>${fmt(b[120],2)} s</b> · Sa = <b>${fmt(b[121],2)} g</b> · crest accel ≈ <b>${fmt(b[122],2)} g</b> · ` +
@@ -1115,11 +1637,12 @@ function runFailure(mode) {
   });
   lastFailurePeak = b[122];
   const level = b.slice(140, 260), outflow = b.slice(270, 390);
-  const omax = Math.max(...outflow, 1);
-  plotLines($("failChart"), [
-    { data: level, color: "#3fb6d9" },
-    { data: outflow.map(v => v / omax), color: "#e56b6b" },
-  ], { lo: 0, dec: 2, label: `level frac · outflow/${fmt(omax,0)} m³/s` });
+  plotPanels($("failChart"), [
+    { label: "Reservoir level, % of height", lo: 0, x: [0, P.failDays], xlabel: "day",
+      series: [{ data: level.map(v => v * 100), color: C.blue }] },
+    { label: "Breach + spill outflow, m³/s", lo: 0, x: [0, P.failDays], xlabel: "day",
+      series: [{ data: outflow, color: C.orange }] },
+  ], { linked: true });
   const names = ["Piping", "Gate failure in flood", "Overtopping erosion"];
   $("failMetrics").innerHTML =
     `<b>${names[mode]}:</b> ${b[120] ? `<b style="color:#e56b6b">FAILED</b> after <b>${fmt(b[121],1)} h</b>` : "survived the window"} · ` +
@@ -1158,7 +1681,7 @@ function runSediment() {
   if (!out) return;
   const b = labCall("dam_sediment", () => {});
   plotLines($("sedChart"), [{ data: b.slice(140, 260).map(v => v * 100), color: "#e5b567" }],
-    { lo: 0, hi: 100, label: `capacity % · ${fmt(P.horizon,0)} yr` });
+    { lo: 0, hi: 100, label: "Remaining storage capacity, %", x: [0, P.horizon], xlabel: "year" });
   const life = v => v < 0 ? `&gt;${fmt(P.horizon,0)} yr` : `${fmt(v,0)} yr`;
   $("sedMetrics").innerHTML =
     `Trap efficiency <b>${fmt(b[120]*100,0)}%</b> · deposit <b>${fmt(b[121],2)} Mm³/yr</b> · ` +
@@ -1178,12 +1701,12 @@ function runPumped() {
   if (!out) return;
   const b = labCall("dam_pumped", setInstalledHead);
   const price = b.slice(140, 308), storage = b.slice(320, 488), power = b.slice(500, 668);
-  const pmax = Math.max(...price), smax = Math.max(...storage, 1);
-  plotLines($("pumpChart"), [
-    { data: price.map(v => v / pmax), color: "#e5b567" },
-    { data: storage.map(v => v / smax), color: "#3fb6d9" },
-    { data: power.map(v => 0.5 + v / 700), color: "#e56b6b" },
-  ], { lo: 0, hi: 1, dec: 1, label: "7 days, normalised" });
+  plotPanels($("pumpChart"), [
+    { label: "Market price, $/MWh", x: [0, 7], xlabel: "day", series: [{ data: price, color: C.yellow }] },
+    { label: "Upper storage, Mm³", lo: 0, x: [0, 7], xlabel: "day", series: [{ data: storage, color: C.blue }] },
+    { label: "Power, MW (+ generating, − pumping)", x: [0, 7], xlabel: "day", hline: 0,
+      series: [{ data: power, color: C.orange }] },
+  ], { linked: true });
   $("pumpMetrics").innerHTML =
     `DP-optimal revenue <b>${money(b[120])}/week</b> vs threshold heuristic <b>${money(b[121])}</b> · ` +
     `round-trip η <b>${fmt(b[122]*100,0)}%</b> · <b>${fmt(b[123],1)}</b> full cycles · ` +
@@ -1193,10 +1716,12 @@ function runPumped() {
 function runMarket() {
   if (!out) return;
   const b = labCall("dam_market", setInstalledHead);
-  plotLines($("mktChart"), [
-    { data: b.slice(140, 260), color: "#b48ce0" },
-    { data: b.slice(270, 390), color: "#e5b567" },
-  ], { dec: 0, label: "$/MWh duration + sampled" });
+  plotPanels($("mktChart"), [
+    { label: "Price duration curve, $/MWh", x: [0, 100], xlabel: "% of hours",
+      series: [{ data: b.slice(140, 260), color: C.violet }] },
+    { label: "Sampled hourly price over the year, $/MWh", x: [0, 365], xlabel: "day",
+      series: [{ data: b.slice(270, 390), color: C.yellow }] },
+  ]);
   $("mktMetrics").innerHTML =
     `Average price <b>$${fmt(b[120],0)}/MWh</b> · hydro capture price <b>$${fmt(b[121],0)}/MWh</b> · ` +
     `optimised revenue <b>${money(b[122])}/yr</b> vs baseload <b>${money(b[123])}</b> · ` +
@@ -1207,9 +1732,9 @@ function runCascade(coordinated) {
   if (!out) return;
   const b = labCall("dam_cascade", (mem, inp) => { mem[inp + 111] = coordinated ? 1 : 0; });
   plotLines($("cascChart"), [
-    { data: b.slice(140, 260), color: "#4cc38a" },
-    { data: b.slice(270, 390), color: "#e56b6b" },
-  ], { dec: 0, label: "m³/s over year" });
+    { data: b.slice(140, 260), color: C.aqua, name: "inflow at the top dam" },
+    { data: b.slice(270, 390), color: C.orange, name: "outflow from the last dam" },
+  ], { lo: 0, label: "Flow, m³/s", x: [0, 365], xlabel: "day" });
   $("cascMetrics").innerHTML =
     `<b>${coordinated ? "Coordinated" : "Independent"}:</b> total energy <b>${fmt(b[120],0)} GWh/yr</b> ` +
     `(${fmt(b[121],0)} + ${fmt(b[122],0)} + ${fmt(b[123],0)}) · spill <b>${fmt(b[124],0)} Mm³</b> · ` +
@@ -1220,9 +1745,10 @@ function runEcology() {
   if (!out) return;
   const b = labCall("dam_ecology", setInstalledHead);
   plotLines($("ecoChart"), [
-    { data: b.slice(140, 181), color: "#4cc38a" },
-    { data: b.slice(190, 231), color: "#e56b6b" },
-  ], { lo: 0, dec: 2, label: "env flow 0–40% of mean" });
+    { data: b.slice(140, 181), color: C.aqua, name: "habitat index" },
+    { data: b.slice(190, 231), color: C.orange, name: "energy lost" },
+  ], { lo: 0, label: "Share, 0–1, against environmental flow", x: [0, 40], xlabel: "% of mean flow",
+    vline: Math.min(40, P.envFlow / Math.max(P.meanInflow, 1) * 100), vlabel: "current" });
   const tennant = ["poor", "fair", "good", "excellent", "outstanding"][b[120]] || "?";
   $("ecoMetrics").innerHTML =
     `Current env flow: Tennant class <b>${tennant}</b> · habitat index <b>${fmt(b[121],2)}</b> · ` +
@@ -1234,12 +1760,13 @@ function runEcology() {
 function runCommitment() {
   if (!out) return;
   const b = labCall("dam_commitment", setInstalledHead);
-  const dmax = Math.max(...b.slice(140, 164), 1);
-  plotLines($("ucChart"), [
-    { data: b.slice(140, 164).map(v => v / dmax), color: "#e5b567" },
-    { data: b.slice(170, 194).map(v => v / Math.max(P.units, 1)), color: "#3fb6d9" },
-    { data: b.slice(200, 224), color: "#4cc38a" },
-  ], { lo: 0, hi: 1, dec: 1, label: "24 h normalised" });
+  plotPanels($("ucChart"), [
+    { label: "Demand, MW", lo: 0, x: [0, 23], xlabel: "hour", series: [{ data: b.slice(140, 164), color: C.yellow }] },
+    { label: `Units running (of ${fmt(P.units, 0)})`, lo: 0, x: [0, 23], xlabel: "hour",
+      series: [{ data: b.slice(170, 194), color: C.blue }] },
+    { label: "Turbine efficiency, %", x: [0, 23], xlabel: "hour",
+      series: [{ data: b.slice(200, 224).map(v => v * 100), color: C.aqua }] },
+  ], { linked: true });
   $("ucMetrics").innerHTML =
     `Optimal commitment cost <b>${money(b[120])}/day</b> vs all-units-online <b>${money(b[121])}</b> · ` +
     `<b>${fmt(b[122],0)}</b> starts · average efficiency <b>${fmt(b[123]*100,1)}%</b>` +
@@ -1251,11 +1778,12 @@ function runCommitment() {
 function runConstruction() {
   if (!out) return;
   const b = labCall("dam_construction", () => {});
-  plotLines($("conChart"), [
-    { data: b.slice(140, 260), color: "#3fb6d9" },
-    { data: b.slice(270, 390).map(v => v * 60), color: "#e5b567" },
-    { data: b.slice(400, 520), color: "#e56b6b" },
-  ], { dec: 0, label: "% · $bn×60 · °C" });
+  const build = { x: [0, b[121]], xlabel: "year" };
+  plotPanels($("conChart"), [
+    { ...build, label: "Concrete placed, %", lo: 0, hi: 100, series: [{ data: b.slice(140, 260), color: C.blue }] },
+    { ...build, label: "Money drawn incl. interest, $bn", lo: 0, series: [{ data: b.slice(270, 390), color: C.yellow }] },
+    { ...build, label: "Peak concrete temperature, °C", series: [{ data: b.slice(400, 520), color: C.orange }] },
+  ], { linked: true });
   $("conMetrics").innerHTML =
     `Concrete <b>${fmt(b[120]/1e6,2)} Mm³</b> · build <b>${fmt(b[121],1)} yr</b>, first power <b>${fmt(b[122],1)} yr</b> · ` +
     `total cost <b>${money(b[123])}</b> (interest during construction ${fmt(b[124]*100,0)}%) · ` +
@@ -1266,9 +1794,9 @@ function runClimate() {
   if (!out) return;
   const b = labCall("dam_climate", () => {});
   plotLines($("cliChart"), [
-    { data: b.slice(140, 260), color: "#3fb6d9" },
-    { data: b.slice(270, 390), color: "#e56b6b" },
-  ], { dec: 0, label: "GWh/yr" });
+    { data: b.slice(140, 260), color: C.blue, name: "today's climate" },
+    { data: b.slice(270, 390), color: C.orange, name: "changed climate" },
+  ], { label: "Annual energy, GWh", x: [0, P.cliHorizon], xlabel: "year" });
   const dE = (b[121] / b[120] - 1) * 100;
   $("cliMetrics").innerHTML =
     `Mean energy <b>${fmt(b[120],0)} → ${fmt(b[121],0)} GWh/yr (${dE >= 0 ? "+" : ""}${fmt(dE,1)}%)</b> · ` +
@@ -1279,11 +1807,14 @@ function runClimate() {
 function runAgeing() {
   if (!out) return;
   const b = labCall("dam_ageing", () => {});
-  plotLines($("ageChart"), [
-    { data: b.slice(140, 260), color: "#4cc38a" },
-    { data: b.slice(270, 390).map(v => v / 3), color: "#b48ce0" },
-    { data: b.slice(400, 520), color: "#e5b567" },
-  ], { lo: 0, dec: 2, label: `health · FS/3 · strength · ${fmt(P.ageHorizon,0)} yr` });
+  const life = { x: [0, P.ageHorizon], xlabel: "year" };
+  plotPanels($("ageChart"), [
+    { ...life, label: "Fraction of the as-built value", lo: 0, series: [
+      { data: b.slice(140, 260), color: C.aqua, name: "health" },
+      { data: b.slice(400, 520), color: C.yellow, name: "strength" }] },
+    { ...life, label: "Sliding safety factor", hline: 1.5, hlabel: "1.5 minimum",
+      series: [{ data: b.slice(270, 390), color: C.violet }] },
+  ], { linked: true });
   $("ageMetrics").innerHTML =
     `At ${fmt(P.ageHorizon,0)} yr: health <b>${fmt(b[120]*100,0)}%</b> · strength factor <b>${fmt(b[121],2)}</b> · ` +
     `AAR expansion <b>${fmt(b[122],0)} mm</b> · steel loss <b>${fmt(b[123],1)} mm</b> · ` +
@@ -1299,10 +1830,10 @@ function runStochastic() {
   if (!out) return;
   const b = labCall("dam_stochastic", () => {});
   plotLines($("stochChart"), [
-    { data: b.slice(180, 192), color: "#4cc38a" },
-    { data: b.slice(160, 172), color: "#3fb6d9" },
-    { data: b.slice(140, 152), color: "#e56b6b" },
-  ], { lo: 0, hi: 100, dec: 0, label: "storage % by month P90/P50/P10" });
+    { data: b.slice(180, 192), color: C.aqua, name: "P90 (wet)" },
+    { data: b.slice(160, 172), color: C.blue, name: "median" },
+    { data: b.slice(140, 152), color: C.orange, name: "P10 (dry)" },
+  ], { lo: 0, hi: 100, label: "Storage, %", x: [1, 12], xlabel: "month" });
   $("stochMetrics").innerHTML =
     `${fmt(P.traces,0)} traces × ${fmt(P.stochYears,0)} yr · mean energy <b>${fmt(b[120],0)} GWh/yr</b> · ` +
     `firm P90 <b>${fmt(b[121],0)}</b> / P95 <b>${fmt(b[122],0)} GWh</b> · ` +
@@ -1327,28 +1858,32 @@ function runOptimise() {
       storage: b.slice(280, 344), rated: b.slice(350, 414),
       env: b.slice(420, 484), npv: b.slice(490, 554),
       safety: b.slice(560, 624), eco: b.slice(630, 694) };
-    const c = $("optChart"), x = c.getContext("2d"), W = c.width, H = c.height;
-    x.fillStyle = "#101820"; x.fillRect(0, 0, W, H);
+    const c = $("optChart"), { x, W, H } = prep(c);
     const npvs = lastPareto.npv.slice(0, n), safs = lastPareto.safety.slice(0, n);
-    const xlo = Math.min(...npvs), xhi = Math.max(...npvs);
-    const ylo = Math.min(...safs), yhi = Math.max(...safs);
-    x.strokeStyle = "#33414f"; x.strokeRect(36, 10, W - 46, H - 42);
-    x.fillStyle = "#8fa3b5"; x.font = "10px sans-serif";
-    x.fillText(`NPV $${fmt(xlo,1)}bn`, 36, H - 18);
-    x.fillText(`$${fmt(xhi,1)}bn`, W - 80, H - 18);
-    x.fillText(`FS ${fmt(yhi,1)}`, 2, 18);
-    x.fillText(`FS ${fmt(ylo,1)}`, 2, H - 34);
-    for (let i = 0; i < n; i++) {
-      const px = 36 + (npvs[i] - xlo) / Math.max(xhi - xlo, 1e-9) * (W - 46);
-      const py = 10 + (1 - (safs[i] - ylo) / Math.max(yhi - ylo, 1e-9)) * (H - 42);
-      const eco = lastPareto.eco[i];
-      x.fillStyle = `rgb(${Math.round(230 - eco * 150)},${Math.round(90 + eco * 140)},90)`;
-      x.beginPath(); x.arc(px, py, i === lastPareto.knee ? 6 : 4, 0, 7); x.fill();
-      if (i === lastPareto.knee) {
-        x.strokeStyle = "#fff"; x.lineWidth = 2;
-        x.beginPath(); x.arc(px, py, 9, 0, 7); x.stroke(); x.lineWidth = 1;
-      }
+    const ecos = lastPareto.eco.slice(0, n);
+    const grow = (a, p) => { const lo = Math.min(...a), hi = Math.max(...a), d = (hi - lo || 1) * p; return [lo - d, hi + d]; };
+    const [xlo, xhi] = grow(npvs, 0.06), [ylo, yhi] = grow(safs, 0.08);
+    const [elo, ehi] = [Math.min(...ecos), Math.max(...ecos)];
+    const X = v => 44 + (v - xlo) / (xhi - xlo) * (W - 60), Y = v => H - 34 - (v - ylo) / (yhi - ylo) * (H - 66);
+    x.font = CHART_FONT; x.fillStyle = INK.text; x.fillText("Sliding safety against NPV", 6, 15);
+    colourBar(x, "blue", W - 190, 7, 80, `ecology ${fmt(elo, 2)}`, fmt(ehi, 2), "");
+    const xt = niceTicks(xlo, xhi, 5), yt = niceTicks(ylo, yhi, 5);
+    x.fillStyle = INK.muted;
+    for (const v of yt.ticks) {
+      x.strokeStyle = INK.grid; x.beginPath(); x.moveTo(44, Y(v)); x.lineTo(W - 16, Y(v)); x.stroke();
+      x.textAlign = "right"; x.fillText(tickText(v, yt.step), 38, Y(v) + 4);
     }
+    x.textAlign = "center";
+    for (const v of xt.ticks) x.fillText(tickText(v, xt.step), X(v), H - 18);
+    x.textAlign = "right"; x.fillText("NPV, $bn", W - 16, H - 4); x.textAlign = "left";
+    for (let i = 0; i < n; i++) {
+      x.fillStyle = INK.surface; x.beginPath(); x.arc(X(npvs[i]), Y(safs[i]), 6, 0, 7); x.fill();
+      x.fillStyle = ramp("blue", 0.3 + 0.7 * (ecos[i] - elo) / Math.max(ehi - elo, 1e-9));
+      x.beginPath(); x.arc(X(npvs[i]), Y(safs[i]), 4.5, 0, 7); x.fill();
+    }
+    const kx = X(npvs[lastPareto.knee]), ky = Y(safs[lastPareto.knee]);
+    x.strokeStyle = C.yellow; x.lineWidth = 2; x.beginPath(); x.arc(kx, ky, 9, 0, 7); x.stroke(); x.lineWidth = 1;
+    x.fillStyle = INK.text; x.fillText("knee", kx + (kx > W - 60 ? -40 : 13), ky + 4);
     const k = lastPareto.knee;
     $("optMetrics").innerHTML =
       `Pareto front <b>${fmt(n,0)} designs</b> from ${fmt(b[125],0)} evaluations · ` +
@@ -1377,22 +1912,22 @@ function applyKnee() {
 function runFem3d() {
   if (!out) return;
   const b = labCall("dam_fem3d", () => {});
-  const c = $("fem3dCanvas"), x = c.getContext("2d"), W = c.width, H = c.height;
+  const c = $("fem3dCanvas"), { x, W, H } = prep(c);
   const slice = b.slice(140, 236);
   const vmax = Math.max(...slice, 0.1);
-  const cw = (W - 50) / 16, ch = (H - 44) / 6;
-  x.fillStyle = "#101820"; x.fillRect(0, 0, W, H);
+  const cw = (W - 50) / 16, ch = (H - 58) / 6;
   for (let j = 0; j < 6; j++) for (let i = 0; i < 16; i++) {
     const v = slice[j * 16 + i] / vmax;
-    const hue = 220 - v * 220;
-    x.fillStyle = `hsl(${hue},75%,${28 + v * 30}%)`;
-    x.fillRect(36 + i * cw, 8 + (5 - j) * ch, cw - 1, ch - 1);
+    x.fillStyle = ramp("heat", v);
+    x.fillRect(36 + i * cw, 24 + (5 - j) * ch, cw - 1, ch - 1);
   }
   x.fillStyle = "#8fa3b5"; x.font = "10px sans-serif";
   x.fillText("abutment", 36, H - 20);
   x.fillText("crown", W / 2 - 14, H - 20);
   x.fillText("abutment", W - 84, H - 20);
-  x.fillText(`von Mises 0–${fmt(vmax,1)} MPa · crest ↑`, 36, H - 6);
+  x.fillText("crest", 4, 36); x.fillText("base", 4, H - 38);
+  x.fillStyle = INK.text; x.fillText("Von Mises stress, upstream view", 6, 15);
+  colourBar(x, "heat", W - 160, 7, 90, "0", fmt(vmax, 1), "MPa");
   $("fem3dMetrics").innerHTML =
     `${fmt(b[129],0)} nodes · ${fmt(b[130],0)} hex elements · CG ${fmt(b[131],0)} iterations · ` +
     `equilibrium error ${fmt(b[132]*100,2)}%. Crown displacement <b>${fmt(b[121],1)} mm</b> downstream ` +
@@ -1409,10 +1944,10 @@ function runGrid() {
   const b = labCall("dam_grid", () => {});
   const clampDeg = a => a.map(v => Math.max(-200, Math.min(200, v)));
   plotLines($("gridChart"), [
-    { data: clampDeg(b.slice(140, 380)), color: "#3fb6d9" },
-    { data: clampDeg(b.slice(390, 630)), color: "#e5b567" },
-    { data: clampDeg(b.slice(640, 880)), color: "#4cc38a" },
-  ], { dec: 0, label: "rotor angle ° rel. COI · 10 s" });
+    { data: clampDeg(b.slice(140, 380)), color: C.blue, name: "hydro plant" },
+    { data: clampDeg(b.slice(390, 630)), color: C.yellow, name: "thermal 1" },
+    { data: clampDeg(b.slice(640, 880)), color: C.aqua, name: "thermal 2" },
+  ], { label: "Rotor angle against the system centre, degrees", x: [0, 10], xlabel: "s" });
   const stable = b[120] > 0.5;
   $("gridMetrics").innerHTML =
     (stable ? '<b style="color:#4cc38a">STABLE</b>' : '<b style="color:#e56b6b">UNSTABLE — pole slipping</b>') +
@@ -1427,22 +1962,20 @@ function runGrid() {
 function runMorph() {
   if (!out) return;
   const b = labCall("dam_morph", () => {});
-  const c = $("morphCanvas"), x = c.getContext("2d"), W = c.width, H = c.height;
+  const c = $("morphCanvas"), { x, W, H } = prep(c);
   const grid = b.slice(140, 1292);
   const vmax = Math.max(...grid.map(Math.abs), 0.1);
-  const cw = (W - 44) / 48, ch = (H - 40) / 24;
-  x.fillStyle = "#101820"; x.fillRect(0, 0, W, H);
+  const cw = (W - 44) / 48, ch = (H - 44) / 24;
   for (let ix = 0; ix < 48; ix++) for (let iy = 0; iy < 24; iy++) {
     const v = grid[ix * 24 + iy] / vmax;
-    x.fillStyle = v >= 0
-      ? `hsl(${55 - v * 55},85%,${22 + v * 38}%)`
-      : `hsl(210,80%,${30 - v * 25}%)`;
-    x.fillRect(30 + ix * cw, 6 + iy * ch, cw - 0.5, ch - 0.5);
+    x.fillStyle = ramp("signed", 0.5 + v / 2);
+    x.fillRect(30 + ix * cw, 24 + iy * ch, cw + 0.3, ch + 0.3);
   }
   x.fillStyle = "#8fa3b5"; x.font = "10px sans-serif";
-  x.fillText("inlet", 30, H - 18);
-  x.fillText("dam →", W - 62, H - 18);
-  x.fillText(`bed change −${fmt(vmax,0)}…+${fmt(vmax,0)} m over ${fmt(P.morphYears,0)} yr`, 30, H - 5);
+  x.fillText("← river inlet", 30, H - 5);
+  x.fillText("dam →", W - 50, H - 5);
+  x.fillStyle = INK.text; x.fillText(`Bed change over ${fmt(P.morphYears,0)} yr`, 6, 15);
+  colourBar(x, "signed", W - 165, 7, 90, `−${fmt(vmax,1)}`, `+${fmt(vmax,1)}`, "m");
   $("morphMetrics").innerHTML =
     `Deposited <b>${fmt(b[120],0)} Mm³</b> in ${fmt(P.morphYears,0)} yr · capacity loss <b>${fmt(b[121]*100,1)}%</b> · ` +
     `trap efficiency <b>${fmt(b[122]*100,0)}%</b> · exported ${fmt(b[126]*100,0)}% · ` +
@@ -1455,11 +1988,14 @@ function runMorph() {
 function runTrialLoad() {
   if (!out) return;
   const b = labCall("dam_trial_load", () => {});
-  plotLines($("trialChart"), [
-    { data: b.slice(140, 164), color: "#3fb6d9" },
-    { data: b.slice(170, 194).map(v => v / 6), color: "#e56b6b" },
-    { data: b.slice(200, 224).map(v => v / 6), color: "#e5b567" },
-  ], { lo: 0, dec: 2, label: "share · stress/6 MPa · crest→base" });
+  const down = { x: [0, 100], xlabel: "% of height below crest" };
+  plotPanels($("trialChart"), [
+    { ...down, label: "Share of water load carried by the arch, %", lo: 0, hi: 100,
+      series: [{ data: b.slice(140, 164).map(v => v * 100), color: C.blue }] },
+    { ...down, label: "Stress, MPa", lo: 0, series: [
+      { data: b.slice(170, 194), color: C.orange, name: "arch" },
+      { data: b.slice(200, 224), color: C.yellow, name: "cantilever" }] },
+  ], { linked: true });
   $("trialMetrics").innerHTML =
     `Compatibility converged in ${fmt(b[126],0)} iterations · mean arch load share <b>${fmt(b[120]*100,0)}%</b> ` +
     `(near-crest rings carry almost everything; cantilevers take over toward the foundation) · ` +
@@ -1470,11 +2006,13 @@ function runTrialLoad() {
 function runRelays() {
   if (!out) return;
   const b = labCall("dam_relays", () => {});
-  const logMs = a => a.map(v => Math.log10(Math.max(v, 10)));
+  const iLo = Math.log10(b[140]), iHi = Math.log10(b[199]);
   plotLines($("relayChart"), [
-    { data: logMs(b.slice(210, 270)), color: "#e56b6b" },
-    { data: logMs(b.slice(280, 340)), color: "#e5b567" },
-  ], { dec: 1, label: "log10 trip ms vs current (log sweep)" });
+    { data: b.slice(210, 270), color: C.orange, name: "primary relay" },
+    { data: b.slice(280, 340), color: C.yellow, name: "backup relay" },
+  ], { log: true, label: "Trip time, ms (log scale)", x: [iLo, iHi], xlabel: "current, pu (log scale)",
+    xfmt: v => `${valueText(10 ** v)} pu`,
+    xticks: [1, 2, 5, 10, 20, 50, 100].filter(v => v >= b[140] && v <= b[199]).map(v => [Math.log10(v), String(v)]) });
   $("relayMetrics").innerHTML =
     `Fault current <b>${fmt(b[120],1)} pu</b> at ${fmt(P.faultLoc*100,0)}% of line · ` +
     `distance zone <b>${fmt(b[124],0)}</b> trips in ${fmt(b[125],0)} ms · ` +
@@ -1493,9 +2031,9 @@ function runCalibration(series, label) {
   });
   lastCalibration = { mean: b[121], cv: b[122], phi: b[123], seasonality: b[124] };
   plotLines($("calibChart"), [
-    { data: b.slice(160, 200), color: "#3fb6d9" },
-    { data: b.slice(210, 250), color: "#e5b567" },
-  ], { dec: 0, label: "flow duration curve m³/s" });
+    { data: b.slice(160, 200), color: C.blue, name: "observed" },
+    { data: b.slice(210, 250), color: C.yellow, name: "fitted lognormal" },
+  ], { lo: 0, label: "Flow duration curve, m³/s", x: [0, 100], xlabel: "% of time exceeded" });
   const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   $("calibMetrics").innerHTML =
     `<b>${label}</b>: ${fmt(b[120],0)} monthly values · mean flow <b>${fmt(b[121],1)} m³/s</b> · ` +
@@ -1556,16 +2094,14 @@ function importDem(text) {
 function runNonlinearFem() {
   if (!out) return;
   const b = labCall("dam_nonlinear_fem", () => {});
-  const c = $("nlfemCanvas"), x = c.getContext("2d"), W = c.width, H = c.height;
+  const c = $("nlfemCanvas"), { x, W, H } = prep(c);
   const map = b.slice(140, 392);
-  x.fillStyle = "#101820"; x.fillRect(0, 0, W, H);
-  const cw = (W - 130) / 14, ch = (H - 44) / 18;
+  const cw = (W - 150) / 14, ch = (H - 58) / 18;
   for (let j = 0; j < 18; j++) for (let i = 0; i < 14; i++) {
     const v = map[j * 14 + i];
-    x.fillStyle = `hsl(${220 - v * 220},75%,${26 + v * 30}%)`;
-    // Section narrows toward crest: offset rows to suggest the profile.
-    const offset = (j / 17) * (W - 130) * 0.45;
-    x.fillRect(30 + offset + i * cw * (1 - j / 17 * 0.45), 6 + (17 - j) * ch,
+    x.fillStyle = ramp("heat", v);
+    // Section narrows toward the crest; the upstream face is vertical.
+    x.fillRect(30 + i * cw * (1 - j / 17 * 0.45), 24 + (17 - j) * ch,
       cw * (1 - j / 17 * 0.45) - 0.5, ch - 0.5);
   }
   // Load-displacement curve inset
@@ -1575,13 +2111,15 @@ function runNonlinearFem() {
   x.strokeStyle = "#e5b567"; x.lineWidth = 2; x.beginPath();
   lam.forEach((l, i) => {
     const px = W - 105 + Math.abs(disp[i]) / dmax * 80;
-    const py = H - 44 - l / Math.max(P.overload, 0.1) * (H - 70);
+    const py = H - 36 - l / Math.max(P.overload, 0.1) * (H - 86);
     i ? x.lineTo(px, py) : x.moveTo(px, py);
   });
   x.stroke(); x.lineWidth = 1;
   x.fillStyle = "#8fa3b5"; x.font = "10px sans-serif";
-  x.fillText("heel", 30, H - 18); x.fillText("toe", W - 150, H - 18);
-  x.fillText("λ vs crest disp →", W - 112, 16);
+  x.fillText("heel", 30, H - 18); x.fillText("toe", W - 140, H - 18);
+  x.fillText("load factor", W - 105, 38); x.fillText("crest movement →", W - 105, H - 18);
+  x.fillStyle = INK.text; x.fillText("Damage, 0 intact to 1 cracked", 6, 15);
+  colourBar(x, "heat", W - 130, 7, 90, "0", "1", "");
   $("nlfemMetrics").innerHTML =
     `At ${fmt(P.overload,1)}× water load: cracked fraction <b>${fmt(b[120]*100,0)}%</b> · ` +
     `max damage <b>${fmt(b[121],2)}</b> · crest displacement <b>${fmt(b[122],0)} mm</b> ` +
@@ -1597,10 +2135,10 @@ function runMpcRl() {
   if (!out) return;
   const b = labCall("dam_mpc_rl", () => {});
   plotLines($("mpcChart"), [
-    { data: b.slice(140, 260), color: "#e5b567" },
-    { data: b.slice(270, 390), color: "#3fb6d9" },
-    { data: b.slice(400, 520), color: "#4cc38a" },
-  ], { lo: 0, hi: 100, dec: 0, label: "storage % over test year" });
+    { data: b.slice(140, 260), color: C.yellow, name: "rule curve" },
+    { data: b.slice(270, 390), color: C.blue, name: "MPC" },
+    { data: b.slice(400, 520), color: C.aqua, name: "Q-learning" },
+  ], { lo: 0, hi: 100, label: "Storage over the test year, %", x: [0, 365], xlabel: "day" });
   const gain = (x) => `${x >= b[120] ? "+" : ""}${fmt((x / b[120] - 1) * 100, 1)}%`;
   $("mpcMetrics").innerHTML =
     `Rule curve <b>${money(b[120])}</b> · MPC (${fmt(P.mpcHorizon,0)}-day horizon) <b>${money(b[121])}</b> (${gain(b[121])}) · ` +
@@ -1614,21 +2152,27 @@ function runMpcRl() {
 function runQra() {
   if (!out) return;
   const b = labCall("dam_qra", () => {});
-  const c = $("qraChart"), x = c.getContext("2d"), W = c.width, H = c.height;
-  x.fillStyle = "#101820"; x.fillRect(0, 0, W, H);
+  const c = $("qraChart"), { x, W, H } = prep(c);
   // Log-log axes: N 1..10000, F 1e-7..1e-2
   const px = n => 44 + Math.log10(Math.max(n, 1)) / 4 * (W - 60);
-  const py = f => 12 + (Math.log10(Math.max(f, 1e-7)) + 7) / 5 * -1 * (H - 52) + (H - 52);
-  x.strokeStyle = "#33414f"; x.strokeRect(44, 12, W - 60, H - 52);
-  x.fillStyle = "#8fa3b5"; x.font = "10px sans-serif";
-  x.fillText("N fatalities →", W - 110, H - 22);
-  x.fillText("F /yr", 4, 20);
+  const py = f => H - 40 - (Math.log10(Math.max(f, 1e-7)) + 7) / 5 * (H - 64);
+  x.font = CHART_FONT; x.fillStyle = INK.muted;
+  for (let e = -7; e <= -2; e++) {
+    x.strokeStyle = INK.grid; x.beginPath(); x.moveTo(44, py(10 ** e)); x.lineTo(W - 16, py(10 ** e)); x.stroke();
+    if (e > -7) x.fillText(`1e${e}`, 8, py(10 ** e) + 4);
+  }
+  for (let e = 0; e <= 4; e++) {
+    x.strokeStyle = INK.grid; x.beginPath(); x.moveTo(px(10 ** e), 24); x.lineTo(px(10 ** e), H - 40); x.stroke();
+    x.textAlign = e ? "center" : "left"; x.fillText((10 ** e).toLocaleString("en-US"), px(10 ** e), H - 24);
+  }
+  x.textAlign = "right"; x.fillText("fatalities N (log)", W - 16, H - 8); x.textAlign = "left";
+  x.fillStyle = INK.text; x.fillText("Chance per year of N or more fatalities (log)", 6, 14);
   // Tolerability lines F=1e-3/N (intolerable) and 1e-5/N (broadly acceptable)
-  for (const [k, col, label] of [[1e-3, "#e56b6b", "intolerable"], [1e-5, "#4cc38a", "broadly acceptable"]]) {
+  for (const [k, col, label] of [[1e-3, C.orange, "intolerable above"], [1e-5, C.aqua, "broadly acceptable below"]]) {
     x.strokeStyle = col; x.setLineDash([5, 4]); x.beginPath();
     x.moveTo(px(1), py(k)); x.lineTo(px(10000), py(k / 10000)); x.stroke();
     x.setLineDash([]); x.fillStyle = col;
-    x.fillText(label, px(30), py(k / 30) - 4);
+    x.fillStyle = INK.text; x.fillText(label, px(20), py(k / 20) - 5);
   }
   const fnN = b.slice(160, 168), fnF = b.slice(170, 178);
   x.strokeStyle = "#e5b567"; x.lineWidth = 2.5; x.beginPath();
@@ -1653,9 +2197,9 @@ function runFsi() {
   if (!out) return;
   const b = labCall("dam_fsi", () => {});
   plotLines($("fsiChart"), [
-    { data: b.slice(210, 270), color: "#8fa3b5" },
-    { data: b.slice(280, 340), color: "#e56b6b" },
-  ], { lo: 0, label: "amplification vs freq (grey incompressible, red compressible)" });
+    { data: b.slice(210, 270), color: C.grey, name: "incompressible water" },
+    { data: b.slice(280, 340), color: C.orange, name: "compressible water" },
+  ], { lo: 0, label: "Crest amplification", x: [b[140], b[199]], xlabel: "frequency, Hz" });
   $("fsiMetrics").innerHTML =
     `Dry period <b>${fmt(b[120],2)} s</b> → wet (added mass + foundation) <b>${fmt(b[121],2)} s</b>. ` +
     `Reservoir quarter-wave resonance <b>${fmt(b[122],2)} Hz</b>; peak amplification ` +
@@ -1665,10 +2209,12 @@ function runFsi() {
 function runSpillwayHyd() {
   if (!out) return;
   const b = labCall("dam_spillway_hyd", () => {});
-  plotLines($("spillChart"), [
-    { data: b.slice(140, 180), color: "#3fb6d9" },
-    { data: b.slice(190, 230).map(v => v * 40), color: "#e56b6b" },
-  ], { lo: 0, label: "chute velocity m/s (blue), cavitation index×40 (red)" });
+  const chute = { x: [0, 100], xlabel: "% of drop" };
+  plotPanels($("spillChart"), [
+    { ...chute, label: "Chute velocity, m/s", lo: 0, series: [{ data: b.slice(140, 180), color: C.blue }] },
+    { ...chute, label: "Cavitation index (log scale)", log: true, hline: 0.25, hlabel: "damage below 0.25",
+      series: [{ data: b.slice(190, 230), color: C.orange }] },
+  ], { linked: true });
   $("spillMetrics").innerHTML =
     `Chute velocity <b>${fmt(b[120],0)} m/s</b>, aeration inception at <b>${fmt(b[121],0)} m</b>, ` +
     `mean air concentration <b>${fmt(b[122]*100,0)}%</b>, min cavitation index <b>${fmt(b[123],2)}</b> ` +
@@ -1680,7 +2226,7 @@ function runIce() {
   if (!out) return;
   const b = labCall("dam_ice", () => {});
   plotLines($("iceChart"), [{ data: b.slice(140, 180), color: "#bfe3ff" }],
-    { lo: 0, dec: 2, label: "ice thickness m through winter" });
+    { lo: 0, label: "Ice thickness, m", x: [0, 100], xlabel: "% of winter" });
   $("iceMetrics").innerHTML =
     `Ice thickness <b>${fmt(b[120],2)} m</b>, thermal thrust <b>${fmt(b[121],0)} kN/m</b> ` +
     `(${fmt(b[122]*100,1)}% of hydrostatic — decisive for low dams, minor here). ` +
@@ -1691,7 +2237,7 @@ function runWaterQuality() {
   if (!out) return;
   const b = labCall("dam_water_quality", () => {});
   plotLines($("wqChart"), [{ data: b.slice(140, 170), color: "#4cc38a" }],
-    { lo: 0, dec: 0, label: "temperature °C surface → bottom" });
+    { lo: 0, label: "Water temperature, °C", x: [0, P.height * 0.95], xlabel: "depth, m" });
   const trophic = b[125] < 40 ? "oligotrophic" : b[125] < 50 ? "mesotrophic"
     : b[125] < 70 ? "eutrophic" : "hypereutrophic";
   $("wqMetrics").innerHTML =
@@ -1704,10 +2250,10 @@ function runDigitalTwin() {
   if (!out) return;
   const b = labCall("dam_digital_twin", () => {});
   plotLines($("twinChart"), [
-    { data: b.slice(140, 260), color: "#4cc38a" },
-    { data: b.slice(270, 390), color: "#e56b6b" },
-    { data: b.slice(400, 520), color: "#3fb6d9" },
-  ], { dec: 0, label: "level % — truth (green), raw sensor (red), twin estimate (blue)" });
+    { data: b.slice(270, 390), color: C.orange, name: "raw sensor" },
+    { data: b.slice(140, 260), color: C.aqua, name: "truth" },
+    { data: b.slice(400, 520), color: C.blue, name: "twin estimate" },
+  ], { label: "Reservoir level, %", x: [0, 365], xlabel: "day" });
   $("twinMetrics").innerHTML =
     `Sensor drift injected day 220. Raw RMSE <b>${fmt(b[120],1)}%</b> vs twin ` +
     `<b>${fmt(b[121],1)}%</b>; CUSUM detected drift in ` +
@@ -1831,16 +2377,20 @@ async function tryXR() {
     el.textContent = "WebXR check failed: " + e.message;
   }
 }
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, ch =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+}
 function addNote() {
   const text = $("noteInput").value.trim();
   if (!text) return;
   designNotes.push(text);
   $("noteInput").value = "";
-  $("notesList").innerHTML = designNotes.map(n => `<li>📌 ${n}</li>`).join("");
+  $("notesList").innerHTML = designNotes.map(n => `<li>📌 ${escapeHtml(n)}</li>`).join("");
   const url = new URL(location.href);
   url.hash = (url.hash.replace(/&notes=[^&]*/, "") || "#") +
     "&notes=" + encodeURIComponent(designNotes.join(" | "));
-  history.replaceState(null, "", url);
+  window.history.replaceState(null, "", url);
   $("experienceMetrics").textContent = "Annotation saved into the share link hash — send the link for design review.";
 }
 function saveDesign() {
@@ -1917,9 +2467,9 @@ async function fetchClimate() {
 // ---------- Beyond-frontier labs ----------
 const BEYOND = {
   coupled: ["dam_coupled_seismic", b => {
-    plotLines($("beyondChart"), [{ data: b.slice(140, 260), color: "#e56b6b" },
-      { data: b.slice(270, 390).map(v => v * 40), color: "#e5b567" }],
-      { label: "crest displacement mm (red), damage×40 (yellow), 20 s" });
+    plotPanels($("beyondChart"), [
+      { label: "Crest displacement, mm", x: [0, 20], xlabel: "s", series: [{ data: b.slice(140, 260), color: C.orange }] },
+      { label: "Damage, 0–1", lo: 0, x: [0, 20], xlabel: "s", series: [{ data: b.slice(270, 390), color: C.yellow }] }], { linked: true });
     return `Coupled seismic transient at ${fmt(P.pga,2)}g: peak displacement <b>${fmt(b[120],0)} mm</b>, ` +
       `residual ${fmt(b[121],0)} mm, damage <b>${fmt(b[122],2)}</b>, peak crest accel ${fmt(b[123],2)}g. ` +
       `FSI added mass and stiffness-degrading cracking in one time integration.`;
@@ -1971,8 +2521,8 @@ const BEYOND = {
     `${fmt(P.trainRuns,0)} training runs, then 200,000 Monte Carlo evaluations ` +
     `(${fmt(b[125],0)}× speedup): NPV mean <b>${money(b[122])}</b>, P10 ${money(b[123])}, P90 ${money(b[124])}.`],
   topology: ["dam_topology", b => {
-    const c = $("beyondChart"), x = c.getContext("2d");
-    x.fillStyle = "#101820"; x.fillRect(0, 0, c.width, c.height);
+    const c = $("beyondChart"), { x, W, H } = prep(c);
+    x.fillStyle = "#101820"; x.fillRect(0, 0, W, H);
     const map = b.slice(140, 332);
     for (let j = 0; j < 12; j++) for (let i = 0; i < 16; i++) {
       const v = map[j * 16 + i];
@@ -1986,9 +2536,8 @@ const BEYOND = {
       `corner is nearly empty — it was never working. Compliance ratio ${fmt(b[121],2)}.`;
   }],
   firo: ["dam_firo", b => {
-    plotLines($("beyondChart"), [{ data: b.slice(140, 200), color: "#e5b567" },
-      { data: b.slice(210, 270), color: "#3fb6d9" }],
-      { lo: 0, hi: 100, dec: 0, label: "storage % — static pool (yellow) vs FIRO (blue)" });
+    plotLines($("beyondChart"), [{ data: b.slice(140, 200), color: C.yellow, name: "static pool" }, { data: b.slice(210, 270), color: C.blue, name: "FIRO" }],
+      { lo: 0, hi: 100, label: "Storage, %", x: [0, 100], xlabel: "% of season" });
     return `FIRO supply <b>${fmt(b[121],0)} GWh</b> vs static ${fmt(b[120],0)} GWh ` +
       `(incl. terminal storage value), flood spill ${fmt(b[123],0)} vs ${fmt(b[122],0)} Mm³. ` +
       `Forecast-informed operation buys supply without buying flood risk.`;
@@ -2014,17 +2563,16 @@ const BEYOND = {
       `because annual probability is tiny even though consequence is not.`;
   }],
   bim: ["dam_bim", b => {
-    plotLines($("beyondChart"), [{ data: b.slice(140, 170), color: "#8fa3b5" },
-      { data: b.slice(180, 210), color: "#4cc38a" }],
-      { lo: 0, hi: 100, dec: 0, label: "progress % — planned (grey) vs drone-observed (green)" });
+    plotLines($("beyondChart"), [{ data: b.slice(140, 170), color: C.grey, name: "planned" }, { data: b.slice(180, 210), color: C.aqua, name: "observed by drone" }],
+      { lo: 0, hi: 100, label: "Construction progress, %" });
     return `4D BIM at month ${fmt(P.bimMonth,0)}: planned ${fmt(b[120]*100,0)}% vs actual ` +
       `<b>${fmt(b[121]*100,0)}%</b>, schedule variance ${fmt(b[122],0)} days, ` +
       `cost variance ${money(b[123])}.`;
   }],
 };
-function runBeyond(key) {
+function runBeyondCore(key) {
   if (!out) return;
-  const [fn, render] = BEYOND2[key];
+  const [fn, render] = BEYOND[key];
   const b = labCall(fn, () => {});
   $("beyondMetrics").innerHTML = render(b);
 }
@@ -2216,7 +2764,7 @@ const DEEP = {
       `more often than concrete does.`;
   }],
 };
-function runDeep(key) {
+function runDeepCore(key) {
   if (!out) return;
   const [fn, render] = DEEP[key];
   const b = labCall(fn, () => {});
@@ -2257,7 +2805,7 @@ function runSph() {
   $("sphMetrics").textContent = "Running SPH in Rust core…";
   setTimeout(() => {
     const b = labCall("dam_sph", () => {});
-    const c = $("sphCanvas"), x = c.getContext("2d"), W = c.width, H = c.height;
+    const c = $("sphCanvas"), { x, W, H } = prep(c);
     x.fillStyle = "#0d1620"; x.fillRect(0, 0, W, H);
     // Dam profile
     const px = v => 150 + v * 210;
@@ -2287,7 +2835,7 @@ function runSph() {
 }
 const FINAL = {
   pinn: ["dam_pinn", b => {
-    const c = $("finalChart"), x = c.getContext("2d");
+    const c = $("finalChart"), { x, W, H } = prep(c);
     for (let j = 0; j < 12; j++) for (let i = 0; i < 16; i++) {
       const v = b[140 + j * 16 + i];
       x.fillStyle = `hsl(${230 - v * 130},75%,${24 + v * 26}%)`;
@@ -2298,7 +2846,7 @@ const FINAL = {
       `vs reference ${fmt(b[123],2)} MPa. A neural net that knows the PDE, not just the data.`;
   }],
   tomography: ["dam_tomography", b => {
-    const c = $("finalChart"), x = c.getContext("2d");
+    const c = $("finalChart"), { x, W, H } = prep(c);
     for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) {
       const v = b[140 + j * 12 + i];
       x.fillStyle = `hsl(${210 - (v - 2200) / 22},70%,42%)`;
@@ -2537,9 +3085,8 @@ function reproducibilityCapsule() {
 // ---------- Post-final labs ----------
 const POST = {
   crest: ["dam_crest", b => {
-    plotLines($("postChart"), [{ data: b.slice(140, 164), color: "#4cc38a" },
-      { data: b.slice(170, 194), color: "#8fa3b5" }],
-      { lo: 0, dec: 0, label: "rating curves — labyrinth (green) vs ogee (grey)" });
+    plotLines($("postChart"), [{ data: b.slice(140, 164), color: C.aqua, name: "labyrinth" }, { data: b.slice(170, 194), color: C.grey, name: "ogee" }],
+      { lo: 0, label: "Spillway rating curves, m³/s against head" });
     return `At ${fmt(P.crestHead,1)} m head: ogee <b>${fmt(b[123],0)} m³/s</b>, ` +
       `labyrinth <b>${fmt(b[120],0)}</b>, piano-key <b>${fmt(b[121],0)}</b>, ` +
       `siphon ${fmt(b[122],0)}, vortex shaft capacity ${fmt(b[124],0)} m³/s. ` +
@@ -2581,9 +3128,8 @@ const POST = {
     `salvage value ${money(b[122])}, programme delay ~${fmt(b[123],0)} months. ` +
     `Every reservoir is an archive being closed.`],
   stewardship: ["dam_stewardship", b => {
-    plotLines($("postChart"), [{ data: b.slice(140, 165), color: "#4cc38a" },
-      { data: b.slice(170, 195), color: "#e56b6b" }],
-      { lo: 0, dec: 0, label: "value of $64m/yr over 500 yr — Stern (green) vs Nordhaus (red)" });
+    plotLines($("postChart"), [{ data: b.slice(140, 165), color: C.aqua, name: "Stern rate" }, { data: b.slice(170, 195), color: C.orange, name: "Nordhaus rate" }],
+      { lo: 0, label: "Value of a yearly benefit over 500 yr" });
     return `500-year NPV: Stern discounting <b>${money(b[120])}</b> vs Nordhaus ` +
       `<b>${money(b[121])}</b> — a ${fmt(b[120]/b[121],1)}× gap from one ethical parameter. ` +
       `Perpetual stewardship trust needed: <b>${money(b[122])}</b> ` +
@@ -2602,7 +3148,7 @@ const POST = {
     `pulse flow ${fmt(b[122],0)} m³/s, ramping limit ${fmt(b[123],0)} m³/s/h. ` +
     `The cheapest new dam is operating the old one differently.`],
 };
-function runPost(key) {
+function runPostCore(key) {
   if (!out) return;
   const [fn, render] = POST[key];
   const b = labCall(fn, () => {});
@@ -2614,7 +3160,7 @@ function runPost(key) {
 let imperial = false;
 const BEYOND2 = {
   nexus: ["dam_nexus", b => {
-    plotBars($("beyondChart"), [b[120]*100, b[121]*100, b[122]*100, b[123]*100],
+    plotBars($("nexusChart"), [b[120]*100, b[121]*100, b[122]*100, b[123]*100],
       ["power","irrigation","city","env"], "water allocation %");
     return `Nexus allocation: power ${fmt(b[120]*100,0)}%, irrigation ${fmt(b[121]*100,0)}%, ` +
       `city ${fmt(b[122]*100,0)}%, environment ${fmt(b[123]*100,0)}% — producing ` +
@@ -2625,7 +3171,7 @@ const BEYOND2 = {
     `+${fmt(b[121],0)} Mm³; evaporation suppression saves ${fmt(b[122],0)} Mm³ — ` +
     `net gain <b>+${fmt(b[123]*100,1)}%</b> of annual inflow without a new dam.`],
   naturalCapital: ["dam_natural_capital", b => {
-    plotBars($("beyondChart"), [b[120]/1e6, b[121]/1e6, b[122]/1e6, b[124]/1e6],
+    plotBars($("nexusChart"), [b[120]/1e6, b[121]/1e6, b[122]/1e6, b[124]/1e6],
       ["carbon","purification","flood reg.","fishery"], "ecosystem services $m/yr");
     return `Natural capital: <b>${money(b[125])}/yr</b> of ecosystem services, ` +
       `asset value ${money(b[126])}. Fishery yield ${fmt(b[123],0)} t/yr ` +
@@ -2669,7 +3215,7 @@ const BEYOND2 = {
     `locates leakage within ${fmt(b[121],0)} m; acoustic emission ` +
     `${fmt(b[122],0)} events/day; anomaly detection in ~${fmt(b[124],0)} days.`],
   fmea: ["dam_fmea", b => {
-    plotBars($("beyondChart"), [b[120], b[124], b[121], b[125], b[122], b[126]],
+    plotBars($("nexusChart"), [b[120], b[124], b[121], b[125], b[122], b[126]],
       ["penstock","→mitig.","gate hoist","→mitig.","transformer","→mitig."],
       "FMEA risk priority numbers");
     return `FMEA: penstock rupture RPN ${fmt(b[120],0)}→${fmt(b[124],0)}, gate hoist ` +
@@ -2678,13 +3224,13 @@ const BEYOND2 = {
       `SF₆-free switchgear saves ${fmt(b[130],0)} t CO₂e.`;
   }],
   standards: ["dam_standards", b => {
-    plotBars($("beyondChart"), b.slice(140, 146).map(v => v * 100),
+    plotBars($("nexusChart"), b.slice(140, 146).map(v => v * 100),
       ["struct.","hydro.","geo.","env.","safety","O&M"], "standards category scores %");
     return `Design-review checker: <b>${fmt(b[120],0)}%</b> — ${fmt(b[121],0)}/${fmt(b[122],0)} ` +
       `ICOLD/Eurocode-style checks passed. Weakest category is the next work item.`;
   }],
   lcos: ["dam_storage_lcos", b => {
-    plotBars($("beyondChart"), b.slice(120, 125),
+    plotBars($("nexusChart"), b.slice(120, 125),
       ["pumped","battery","CAES","H₂ cavern","liquid air"],
       `LCOS $/MWh at ${fmt(P.storageDuration,0)} h duration`);
     return `At ${fmt(P.storageDuration,0)} h: pumped (existing reservoir) ` +
@@ -2711,11 +3257,11 @@ const BEYOND2 = {
     `${fmt(b[123],0)}% complete, validation benchmarks ${fmt(b[124],0)}% pass, ` +
     `tactile model scale 1:${fmt(b[125],0)} (STL export in platform labs).`],
 };
-function runBeyond(key) {
+function runNexus(key) {
   if (!out) return;
   const [fn, render] = BEYOND2[key];
   const b = labCall(fn, () => {});
-  $("beyondMetrics").innerHTML = render(b) +
+  $("nexusMetrics").innerHTML = render(b) +
     (imperial ? ` <i>[Imperial: height ${fmt(P.height*3.281,0)} ft, ` +
       `crest ${fmt(P.crestLen*3.281,0)} ft, inflow ${fmt(P.meanInflow*35.31,0)} cfs]</i>` : "");
 }
@@ -3888,21 +4434,21 @@ function logTimeline(text) {
 }
 const DEEP2 = {
   counterfactual: ["dam_counterfactual", b => `Counterfactual: alternative decision earns ${money(Math.abs(b[121]))} ${b[121]>=0?"more":"less"}, regret ${money(b[120])}, level differs ${fmt(b[122],0)} m. Same history, different choice.`],
-  npz: ["dam_npz", b => { plotLines($("deepChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:2,label:"phytoplankton through the year"});
+  npz: ["dam_npz", b => { plotLines($("livingChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:2,label:"phytoplankton through the year"});
     return `NPZ: phytoplankton peak ${fmt(b[120],2)}, zooplankton ${fmt(b[121],2)}, oxygen minimum <b>${fmt(b[122],1)} mg/L</b>, ${fmt(b[123],0)} bloom days.`; }],
-  foodWeb: ["dam_food_web", b => { plotLines($("deepChart"), [{data:b.slice(140,164),color:"#3fb6d9"}], {dec:2,label:"prey population oscillation"});
+  foodWeb: ["dam_food_web", b => { plotLines($("livingChart"), [{data:b.slice(140,164),color:"#3fb6d9"}], {dec:2,label:"prey population oscillation"});
     return `Food web: prey ${fmt(b[120],2)}, predator ${fmt(b[121],2)}, oscillation period ${fmt(b[122],1)} yr, collapse risk ${fmt(b[123]*100,0)}%.`; }],
   schisto: ["dam_schisto", b => `Stable levels grow snail habitat: ${fmt(b[120],0)} snails/m², prevalence <b>${fmt(b[121],0)}%</b>, R₀ ${fmt(b[122],1)}. Level fluctuation is a public-health intervention.`],
-  sedVeg: ["dam_sed_veg", b => { plotLines($("deepChart"), [{data:b.slice(140,164),color:"#e5b567"}], {dec:0,label:"channel width (m) over 48 years"});
+  sedVeg: ["dam_sed_veg", b => { plotLines($("livingChart"), [{data:b.slice(140,164),color:"#e5b567"}], {dec:0,label:"channel width (m) over 48 years"});
     return `Encroachment narrows channel to ${fmt(b[120],0)} m, flood levels +${fmt(b[121],1)} m, vegetation ${fmt(b[122],0)}%; reset needs ${fmt(b[123],0)} m³/s flushing flow.`; }],
   resAtm: ["dam_res_atmosphere", b => `Evaporation recycling ${fmt(b[120],0)}%, lake breeze ${fmt(b[121],1)} m/s, ${fmt(b[122],0)} fog days/yr, downwind rain +${fmt(b[123],1)}%. The reservoir makes weather.`],
   riverAquifer: ["dam_river_aquifer", b => `Exchange ${fmt(b[120],0)} m³/s, flood attenuation <b>${fmt(b[121],0)}%</b>, baseflow +${fmt(b[122],0)} m³/s, residence ${fmt(b[123],0)} yr.`],
-  bifurcation: ["dam_bifurcation", b => { plotLines($("deepChart"), [{data:b.slice(140,164),color:"#b58ce5"}], {dec:2,label:"state trajectory at this control setting"});
+  bifurcation: ["dam_bifurcation", b => { plotLines($("livingChart"), [{data:b.slice(140,164),color:"#b58ce5"}], {dec:2,label:"state trajectory at this control setting"});
     return `Lyapunov exponent <b>${fmt(b[120],2)}</b> — ${b[121]>=2?"chaotic: small differences explode":b[121]>=1?"marginal":"stable: disturbances decay"}.`; }],
   transferEntropy: ["dam_transfer_entropy", b => `Information flow X→Y <b>${fmt(b[120],3)}</b> nats vs Y→X ${fmt(b[121],3)}; Granger F ${fmt(b[122],0)}. Coupling direction measured, not assumed.`],
   dmd: ["dam_dmd", b => `Dominant Koopman eigenvalue ${fmt(b[120],3)} at ${fmt(b[121],2)} Hz, decay ${fmt(b[122],3)}/step, ${fmt(b[123],0)} modes retained — nonlinear dynamics, linear spectrum.`],
   sindy: ["dam_sindy", b => `SINDy discovered ${fmt(b[120],0)} terms (coefficient error ${fmt(b[121],1)}%); hybrid neural-ODE RMSE ${fmt(b[122],3)} vs mechanistic ${fmt(b[123],3)}.`],
-  soc: ["dam_soc", b => { plotBars($("deepChart"), b.slice(140,152), ["1","2","4","8","16","32","64","128","256","512","1k","2k"], "avalanche sizes (log bins)");
+  soc: ["dam_soc", b => { plotBars($("livingChart"), b.slice(140,152), ["1","2","4","8","16","32","64","128","256","512","1k","2k"], "avalanche sizes (log bins)");
     return `Power-law exponent <b>${fmt(b[120],2)}</b>, largest avalanche ${fmt(b[121],0)}. No characteristic event size — plan for the tail.`; }],
   riverNetwork: ["dam_river_network", b => `Strahler order ${fmt(b[120],1)}, fractal dimension ${fmt(b[121],2)}, bifurcation ratio ${fmt(b[122],1)}, drainage density ${fmt(b[123],2)} km/km².`],
   levee: ["dam_levee_effect", b => `Protection induces +${fmt(b[120],0)}% floodplain development; expected damage ratio <b>${fmt(b[121],2)}</b>${b[122]?" — paradox: protection increased expected losses":""}. Exposure ${money(b[123])}.`],
@@ -3910,7 +4456,7 @@ const DEEP2 = {
   panarchy: ["dam_panarchy", b => `Phase: ${["growth","conservation","release","reorganisation"][Math.round(b[120])]}, resilience ${fmt(b[121],2)}, cross-scale link ${fmt(b[122],2)}, release probability ${fmt(b[123]*100,0)}%.`],
   fram: ["dam_fram", b => `FRAM: ${fmt(b[120],0)} functions, resonance index <b>${fmt(b[121],2)}</b>, variability ${fmt(b[122],2)} — accidents from normal variability aligning, not failures.`],
   behavioural: ["dam_behavioural", b => `Loss aversion ×${fmt(b[123],2)}, post-disaster availability inflates perceived risk ×${fmt(b[121],1)}, decision error ${fmt(b[122],0)}%.`],
-  evoCoop: ["dam_evo_coop", b => { plotLines($("deepChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:2,label:"cooperation fraction over generations"});
+  evoCoop: ["dam_evo_coop", b => { plotLines($("livingChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:2,label:"cooperation fraction over generations"});
     return `Cooperation settles at <b>${fmt(b[120]*100,0)}%</b> of irrigators at this enforcement level.`; }],
   meanField: ["dam_mean_field", b => `Extraction equilibrium ${fmt(b[120],2)}× sustainable, tragedy index ${fmt(b[121],2)}, welfare loss ${fmt(b[122],0)}%.`],
   principalAgent: ["dam_principal_agent", b => `Optimal incentive intensity ${fmt(b[120],2)}, operator effort ${fmt(b[121],2)}, agency cost ${fmt(b[122],0)}% — monitoring buys effort.`],
@@ -3924,11 +4470,11 @@ const DEEP2 = {
   muon: ["dam_muon", b => `Cosmic-ray muons image the interior at ${fmt(b[120],1)} m resolution after ${fmt(b[121],0)} days exposure; void detection ${fmt(b[122],0)}%.`],
   das: ["dam_das", b => `Fibre DAS: ${fmt(b[120],0)} channels, leak localisation ±${fmt(b[122],1)} m over ${fmt(b[123],1)} km of crest and galleries.`],
 };
-function runDeep(key) {
+function runLiving(key) {
   if (!out) return;
   const [fn, render] = DEEP2[key];
   const b = labCall(fn, () => {});
-  $("deepMetrics").innerHTML = render(b);
+  $("livingMetrics").innerHTML = render(b);
 }
 
 
@@ -4001,7 +4547,7 @@ const BEYONDALL = {
   chanceConstrained: ["dam_chance_constrained", b => `${fmt(b[120],0)}% reliability costs ${fmt(b[121],1)}% of energy; safety margin ${fmt(b[122],1)} m.`],
   mannKendall: ["dam_mann_kendall", b => `τ = <b>${fmt(b[120],2)}</b>, p = ${fmt(b[121],3)}, Sen slope ${fmt(b[122],1)}%/yr, change point ${fmt(b[123],0)}.`],
   peridynamics: ["dam_peridynamics", b => `Crack ${fmt(b[120],0)} m at horizon ${fmt(b[121],1)} m; damage index ${fmt(b[122],2)}.`],
-  cellular: ["dam_cellular_automata", b => { plotHeat($("beyondChart"), b.slice(140,572), 24, 18, "floodplain vegetation after 30 generations"); return `Vegetation cover ${fmt(b[120],0)}% in ${fmt(b[121],0)} patches — floods reset, neighbours recolonise.`; }],
+  cellular: ["dam_cellular_automata", b => { plotHeat($("playChart"), b.slice(140,572), 24, 18, "floodplain vegetation after 30 generations"); return `Vegetation cover ${fmt(b[120],0)}% in ${fmt(b[121],0)} patches — floods reset, neighbours recolonise.`; }],
   opcUa: ["dam_opc_ua", b => `${fmt(b[120],0)} OPC UA nodes, ${fmt(b[121],0)} subscriptions, ${fmt(b[122],0)} ms latency, ${fmt(b[123],0)} GOOSE msg/s.`],
   sbom: ["dam_sbom", b => `${fmt(b[120],0)} components, ${fmt(b[121],0)} known vulnerabilities, ${fmt(b[122],0)}% firmware signed.`],
   satTasking: ["dam_satellite_tasking", b => `Revisit ${fmt(b[120],1)} days at ${fmt(b[121],1)} m, ${money(b[122])}/scene, ${fmt(b[123],0)}% cloud-free.`],
@@ -4014,13 +4560,13 @@ function runBeyondAll(key) {
   if (!out) return;
   const [fn, render] = BEYONDALL[key];
   const b = labCall(fn, () => {});
-  $("beyondMetrics").innerHTML = render(b);
+  $("playMetrics").innerHTML = render(b);
 }
 
 
 // ---------- Post-beyond round ----------
 const POSTB = {
-  saintVenant: ["dam_saint_venant", b => { plotLines($("postChart"), [{data:b.slice(140,164),color:"#3fb6d9"}], {dec:2,label:"flood peak attenuation downstream"}); return `Wave celerity ${fmt(b[120],1)} m/s, peak attenuated ${fmt(b[121],0)}%, travel time ${fmt(b[122],1)} h.`; }],
+  saintVenant: ["dam_saint_venant", b => { plotLines($("riverChart"), [{data:b.slice(140,164),color:"#3fb6d9"}], {dec:2,label:"flood peak attenuation downstream"}); return `Wave celerity ${fmt(b[120],1)} m/s, peak attenuated ${fmt(b[121],0)}%, travel time ${fmt(b[122],1)} h.`; }],
   glacier: ["dam_glacier_flow", b => `Surface velocity ${fmt(b[120],0)} m/yr (Glen n=3), melt supplies ${fmt(b[121],0)}% of inflow, terminus retreat ${fmt(b[122],0)} m/yr.`],
   snowDrought: ["dam_snow_drought", b => `Snowpack deficit ${fmt(b[120],0)}%, runoff ${fmt(Math.abs(b[121]),0)} days earlier, ${fmt(b[122],0)} blocking days.`],
   cyclicLiq: ["dam_cyclic_liq", b => `Pore-pressure ratio <b>${fmt(b[120],2)}</b>, liquefaction in ${fmt(b[121],0)} cycles, settlement ${fmt(b[122],1)} m.`],
@@ -4031,12 +4577,12 @@ const POSTB = {
   statcom: ["dam_statcom", b => `±${fmt(b[120],0)} Mvar in ${fmt(b[122],0)} ms, voltage support +${fmt(b[121],1)}%.`],
   hvdc: ["dam_hvdc", b => `${fmt(b[120],0)} MW over ${fmt(b[122],0)} km at ${fmt(b[121],1)}% losses; converters ${money(b[123])}.`],
   synchronising: ["dam_synchronising", b => `ΔV ${fmt(b[120],1)}%, phase ${fmt(b[121],0)}°, slip ${fmt(b[122],2)} Hz — <b>${b[123]?"SAFE to close":"DO NOT CLOSE"}</b>.`],
-  waterValue: ["dam_water_value", b => { plotLines($("postChart"), [{data:b.slice(140,164),color:"#e5b567"}], {dec:0,label:"marginal water value $/MWh vs storage"}); return `Water worth $${fmt(b[120],0)}/MWh at half storage, near zero above ${fmt(b[121]*100,0)}% (spill threshold).`; }],
+  waterValue: ["dam_water_value", b => { plotLines($("riverChart"), [{data:b.slice(140,164),color:"#e5b567"}], {dec:0,label:"marginal water value $/MWh vs storage"}); return `Water worth $${fmt(b[120],0)}/MWh at half storage, near zero above ${fmt(b[121]*100,0)}% (spill threshold).`; }],
   energyReserve: ["dam_energy_reserve", b => `Co-optimised: ${fmt(b[120],0)} MW energy + ${fmt(b[121],0)} MW reserve, revenue uplift ${fmt(b[122],0)}%.`],
   gravel: ["dam_gravel", b => `${fmt(b[120],0)} t/yr gravel restores spawning area +${fmt(b[121],0)}% for ${money(b[122])}/yr.`],
   largeWood: ["dam_large_wood", b => `${fmt(b[120],0)} pieces/yr, habitat complexity ${fmt(b[121],2)}, jam risk ${fmt(b[122],0)}%.`],
   trapHaul: ["dam_trap_haul", b => `${fmt(b[120],0)} fish/yr moved at ${fmt(b[121],0)}% survival, $${fmt(b[122],0)} per fish.`],
-  removal: ["dam_removal_recovery", b => { plotLines($("postChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:0,label:"species return % after removal"}); return `Recovery over ~${fmt(b[120],0)} yr to ${fmt(b[121],0)}% species return.`; }],
+  removal: ["dam_removal_recovery", b => { plotLines($("riverChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:0,label:"species return % after removal"}); return `Recovery over ~${fmt(b[120],0)} yr to ${fmt(b[121],0)}% species return.`; }],
   solastalgia: ["dam_solastalgia", b => `Distress index ${fmt(b[120],2)} at place attachment ${fmt(b[121],2)}; co-design mitigation cuts impact ${fmt(b[122],0)}%.`],
   ej: ["dam_ej_mapping", b => `Burden disparity ×<b>${fmt(b[120],1)}</b> for ${fmt(b[121]/1000,0)}k affected people receiving ${fmt(b[122],0)}% of benefits.`],
   nonUse: ["dam_non_use", b => `Existence ${money(b[120])}/yr + bequest ${money(b[121])}/yr + option ${money(b[122])}/yr — value with no use at all.`],
@@ -4053,21 +4599,18 @@ const POSTB = {
   asv: ["dam_asv", b => `Robot boat surveys ${fmt(b[120],0)} km/day at ±${fmt(b[121],0)} cm, ${fmt(b[122],0)} h endurance.`],
   lc3: ["dam_lc3", b => `CO₂ −<b>${fmt(b[120],0)}%</b> at ${fmt(b[121]*100,0)}% strength, cost ${fmt(b[122],0)}%.`],
 };
-function runPost(key) {
+function runRiver(key) {
   if (!out) return;
   const [fn, render] = POSTB[key];
   const b = labCall(fn, () => {});
-  $("postMetrics").innerHTML = render(b);
+  $("riverMetrics").innerHTML = render(b);
 }
 
 
 // ---------- Integration between effects ----------
 const INTEG = {
-  mega: ["dam_coupled_mega", b => { plotLines($("integChart"), [
-      {data:b.slice(140,164),color:"#e56b6b"},
-      {data:b.slice(170,194),color:"#4cc38a"},
-      {data:b.slice(200,224),color:"#e5b567"}],
-      {dec:2,label:"damage / ecology / revenue over 10 years"});
+  mega: ["dam_coupled_mega", b => { plotLines($("integChart"), [{ data: b.slice(140, 164), color: C.orange, name: "damage" }, { data: b.slice(170, 194), color: C.aqua, name: "ecology" }, { data: b.slice(200, 224), color: C.yellow, name: "revenue" }],
+      { label: "State indices over 10 years" });
     return `12-variable coupled system: max deviation ${fmt(b[120],2)}, ` +
       `recovery ${fmt(b[121],0)} months. One shock, every domain moves.`; }],
   jacobian: ["dam_jacobian", b => `Dominant eigenvalue <b>${fmt(b[120],3)}/month</b> — equilibrium ` +
@@ -4107,8 +4650,8 @@ const INTEG = {
     `violations and safety margin ${fmt(b[122],2)}.`],
   tippingCascade: ["dam_tipping_cascade", b => `${fmt(b[120],0)} tipping points triggered, cascade probability ` +
     `${fmt(b[121]*100,0)}% at network density ${fmt(b[122],2)}.`],
-  phase: ["dam_phase_portrait", b => { const c=$("integChart"), x=c.getContext("2d");
-      x.clearRect(0,0,c.width,c.height);
+  phase: ["dam_phase_portrait", b => { const c = $("integChart"), { x, W, H } = prep(c);
+      
       x.strokeStyle="#3fb6d9"; x.beginPath();
       for (let i=0;i<24;i++) {
         const px=40+b[140+i*2]*400, py=220-b[141+i*2]*200;
@@ -4132,11 +4675,8 @@ function runInteg(key) {
 function runUnifiedDemo() {
   if (!out) return;
   const b = labCall("dam_unified_run", () => {});
-  plotLines($("unifiedChart"), [
-    { data: b.slice(140,164), color: "#3fb6d9" },
-    { data: b.slice(170,194), color: "#e56b6b" },
-    { data: b.slice(200,224), color: "#4cc38a" }],
-    { dec: 2, label: "level / damage / ecology — one solver, 10 years" });
+  plotLines($("unifiedChart"), [{ data: b.slice(140, 164), color: C.blue, name: "level" }, { data: b.slice(170, 194), color: C.orange, name: "damage" }, { data: b.slice(200, 224), color: C.aqua, name: "ecology" }],
+    { label: "State indices over 10 years, one solver" });
   $("unifiedMetrics").innerHTML =
     `🔗 <b>Unified run:</b> final level ${fmt(b[120]*100,0)}%, damage ` +
     `${fmt(b[121]*100,0)}%, ecology ${fmt(b[122]*100,0)}%, pressure ` +
@@ -4146,13 +4686,12 @@ function runUnifiedDemo() {
 
 
 // ---------- Beyond-unified ----------
-function runBeyond(group) {
+function runBeyondGroup(group) {
   if (!out) return;
   const b = labCall("dam_beyond_unified", () => {});
-  plotLines($("beyondChart"), [
-    { data: b.slice(240,264), color: "#e5a13d" },
-    { data: b.slice(270,294), color: "#4cc38a" }],
-    { dec: 2, label: "cumulative cost ($M) / public trust" });
+  plotPanels($("beyondUniChart"), [
+    { label: "Cumulative cost, $m", series: [{ data: b.slice(240, 264), color: C.yellow }] },
+    { label: "Public trust, 0–1", series: [{ data: b.slice(270, 294), color: C.aqua }] }], { linked: true });
   const msgs = {
     arch: `🏗 <b>Solver architecture:</b> adaptive step-doubling error ` +
       `${fmt(b[120],5)}, implicit coupling converged in ${fmt(b[121],0)} ` +
@@ -4185,7 +4724,7 @@ function runBeyond(group) {
       `freeze/thaw cost delta $${fmt(b[152],1)}M, total coupling ` +
       `flux ${fmt(b[153],2)}.`,
   };
-  $("beyondMetrics").innerHTML = msgs[group];
+  $("beyondUniMetrics").innerHTML = msgs[group];
 }
 
 
@@ -4193,10 +4732,9 @@ function runBeyond(group) {
 function runPostBeyond(group) {
   if (!out) return;
   const b = labCall("dam_post_beyond", () => {});
-  plotLines($("postBeyondChart"), [
-    { data: b.slice(240,264), color: "#4cc38a" },
-    { data: b.slice(270,294), color: "#e56b6b" }],
-    { dec: 3, label: "ensemble mean ecology / twin divergence" });
+  plotPanels($("postBeyondChart"), [
+    { label: "Ensemble mean ecology, 0–1", series: [{ data: b.slice(240, 264), color: C.aqua }] },
+    { label: "Divergence of twin runs", series: [{ data: b.slice(270, 294), color: C.orange }] }], { linked: true });
   const msgs = {
     stoch: `🎲 <b>Stochastic unified solver:</b> SDE ensemble ecology ` +
       `spread ${fmt(b[120],3)}, EnKF assimilation RMSE ` +
@@ -4243,10 +4781,9 @@ function runValidation() {
       `capacity factor ${fmt(b[base+6]*100,0)}% vs ` +
       `${fmt(b[base+7]*100,0)}% real.`;
   }
-  plotLines($("validationChart"), [
-    { data: real, color: "#4cc38a" },
-    { data: model, color: "#e5a13d" }],
-    { dec: 0, label: "annual TWh: real (green) vs model (amber)" });
+  // Plants are categories, so bars: reported and modelled side by side.
+  plotBars($("validationChart"), real.flatMap((r, k) => [r, model[k]]),
+    real.flatMap((_, k) => [VALIDATION_NAMES[k] + " reported", "model"]), "Annual energy, TWh");
   $("validationMetrics").innerHTML =
     `🌍 <b>Real-world validation</b> — model P = ηρgQH (η=0.90) with ` +
     `published mean flow and operating head:${rows}` +
@@ -4295,7 +4832,7 @@ function applyHashState() {
 function shareLink() {
   const code = encodeState(P, T, DEFAULTS);
   const url = location.href.split("#")[0] + "#s=" + code;
-  history.replaceState(null, "", "#s=" + code);
+  window.history.replaceState(null, "", "#s=" + code);
   const done = () => { $("shareBtn").textContent = "✓ Link copied"; setTimeout(() => $("shareBtn").textContent = "🔗 Share state", 2000); };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).then(done).catch(() => prompt("Copy this link:", url));
@@ -4330,12 +4867,12 @@ const TOUR = [
   ["Structure", "Cross-section with hydrostatic pressure, uplift and base stress. Sliding/overturning safety factors respond to drains, friction and reservoir level.", "section", null],
   ["Water hammer", "Trip the turbine: method-of-characteristics pressure surge in the penstock. Two-stage closure and a surge tank tame the Joukowsky peak.", "hammerChart", () => runHammer("trip")],
   ["Governor PID", "Islanded load step: inverse turbine response first dips power the wrong way, then the PID recovers frequency to the droop offset.", "govChart", () => runGovernor(false)],
-  ["Flood CFD", "2D shallow-water flood routing — spill release or dam break over the downstream valley.", "sweCanvas", () => runSwe(1)],
-  ["FEM stress", "2D finite-element stress in the dam section. The heel relieves under water load while the toe compresses — correct, and counter-intuitive.", "femCanvas", () => runFem()],
+  ["Flood CFD", "2D shallow-water flood routing — spill release or dam break over the downstream valley.", "sweChart", () => runSwe(1)],
+  ["FEM stress", "2D finite-element stress in the dam section. The heel relieves under water load while the toe compresses — correct, and counter-intuitive.", "femChart", () => runFem()],
   ["Hazards", "Seismic spectrum + Newmark sliding, failure cascades (piping, gate failure, overtopping), instrumentation with anomaly injection.", "seisChart", () => runSeismic()],
   ["Plant & market", "Pumped-storage DP arbitrage, merit-order market, three-dam cascade, fish passage trade-offs, unit commitment.", "pumpChart", () => runPumped()],
   ["Lifecycle", "Construction with hydration heat, 50-year climate shift, ageing materials with rehabilitation.", "conChart", () => runConstruction()],
-  ["3D view", "Orbitable WebGL valley. Drag to rotate, scroll to zoom. Toggle back to 2.5D any time — same core, same state.", "scene", () => setView3D(true)],
+  ["3D view", "Orbitable WebGL valley. Drag to rotate, scroll to zoom. Switch back to the section view any time — same core, same state.", "scene", () => setView3D(true)],
   ["Share & report", "🔗 Share state encodes the exact configuration in the URL. 📄 Report prints a design summary. Snapshot exports JSON. Tour over — the plant is yours.", null, () => setView3D(false)],
 ];
 let tourStep = -1;
@@ -4344,6 +4881,7 @@ function tourShow(i) {
   const box = $("tourBox");
   if (i < 0 || i >= TOUR.length) { box.style.display = "none"; clearHighlight(); return; }
   const [title, body, target, action] = TOUR[i];
+  if (target && $(target)) window.__reveal($(target));
   if (action) action();
   box.style.display = "block";
   $("tourTitle").textContent = `${i + 1}/${TOUR.length} · ${title}`;
@@ -4367,6 +4905,8 @@ function designReport() {
   const damKind = ["Gravity", "Arch", "Arch-gravity"][P.damType];
   const turb = TURB[o[OUT.turbType]] || "—";
   const row = (k, v) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`;
+  if (!view3d) drawScene();
+  drawSection();
   const img = id => { try { return `<img src="${$(id).toDataURL()}" style="max-width:100%">`; } catch (e) { return ""; } };
   const seis = labCall("dam_seismic", (mem, inp) => { mem[inp + 65] = Math.max(o[OUT.grossHead], 5); mem[inp + 76] = o[OUT.power]; mem[inp + 77] = o[OUT.installed]; });
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -4422,23 +4962,24 @@ ecology and market models are simplified process representations.</p>
 
 // ---------- True 3D view (WebGL, no libraries) ----------
 let view3d = false, gl = null, glProg = null;
-let camYaw = -0.6, camPitch = 0.55, camDist = 3.2, camAuto = false;
+let camYaw = -0.35, camPitch = 0.6, camDist = 3.0, camAuto = false;
 function setView3D(on) {
   view3d = on;
   $("scene").style.display = on ? "none" : "";
   $("scene3d").style.display = on ? "" : "none";
-  $("view3dBtn").textContent = on ? "🗺 2.5D view" : "🧊 3D view";
+  $("view3dBtn").textContent = on ? "🗺 Section view" : "🧊 3D view";
   if (on) { initGL(); draw3D(); }
 }
 function initGL() {
   if (gl) return;
   const c = $("scene3d");
   gl = c.getContext("webgl", { antialias: true });
-  if (!gl) { alert("WebGL unavailable — staying in 2.5D."); setView3D(false); return; }
+  if (!gl) { alert("WebGL unavailable — staying in the section view."); setView3D(false); return; }
   const vs = `attribute vec3 pos; attribute vec3 col; attribute vec3 nrm;
     uniform mat4 mvp; varying vec3 vCol; varying float vLight; varying float vDepth; varying vec3 vPos;
     void main(){ vCol = col; vPos = pos; vec3 L = normalize(vec3(-0.5, 0.8, 0.35));
-      vLight = 0.45 + 0.55 * max(dot(normalize(nrm), L), 0.0);
+      vec3 n = normalize(nrm); if (n.y < 0.0) n = -n; // surfaces are seen from above
+      vLight = 0.45 + 0.6 * max(dot(n, L), 0.0);
       vec4 p = mvp * vec4(pos, 1.0); vDepth = p.w; gl_Position = p; }`;
   const fs = `precision mediump float; varying vec3 vCol; varying float vLight; varying float vDepth; varying vec3 vPos; uniform float sliceX;
     void main(){ if (vPos.x > sliceX) discard; float fog = clamp((vDepth - 2.5) / 6.0, 0.0, 0.55);
@@ -4482,16 +5023,18 @@ function buildScene3D() {
   };
   const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
   // Terrain: valley narrowing at dam (z=0), walls rising with |x|.
-  const NX = 44, NZ = 34;
+  const NX = 64, NZ = 48;
   const terrainY = (x, z) => {
     const narrow = 0.55 + 0.45 * Math.min(Math.abs(z) * 1.6, 1); // gorge at dam
-    const wall = Math.pow(Math.abs(x) / narrow, 2.4) * 1.25;
+    const steep = Math.pow(Math.abs(x) / narrow, 2.4) * 1.25;
+    // Above the crest the slope eases into hills instead of rising for ever.
+    const wall = steep < 1.05 ? steep : 1.05 + 0.4 * (1 - Math.exp(-(steep - 1.05) * 0.5));
     const floor = z < 0 ? -0.06 : -0.10 - z * 0.05;
     const hills = 0.05 * Math.sin(x * 7 + z * 3) * Math.cos(z * 9);
     return floor + wall + hills * Math.min(Math.abs(x), 1);
   };
   const terrainCol = y => y < 0.02 ? [0.42, 0.45, 0.36]
-    : y < 0.45 ? [0.30, 0.52, 0.32] : y < 0.85 ? [0.45, 0.48, 0.38] : [0.72, 0.72, 0.74];
+    : y < 0.45 ? [0.30, 0.52, 0.32] : y < 0.85 ? [0.45, 0.48, 0.38] : y < 1.3 ? [0.58, 0.58, 0.56] : [0.86, 0.88, 0.92];
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
     const x0 = -1.3 + 2.6 * i / NX, x1 = -1.3 + 2.6 * (i + 1) / NX;
     const z0 = -1.5 + 3.0 * j / NZ, z1 = -1.5 + 3.0 * (j + 1) / NZ;
@@ -4502,19 +5045,26 @@ function buildScene3D() {
   // Reservoir surface (upstream) and downstream river.
   const waterY = levelFrac * 0.92;
   const waterCol = [0.13, 0.42, 0.72];
+  const arch = P.damType !== 0;
+  const SEG = 26, halfSpan = 0.58;
+  const damZ = x => arch ? -0.16 * Math.max(0, 1 - Math.pow(x / halfSpan, 2)) : 0;
+  const halfWater = z => 1.02 * (0.55 + 0.45 * Math.min(Math.abs(z) * 1.6, 1))
+    * Math.pow(Math.max(waterY + 0.06, 0.01) / 1.25, 1 / 2.4);
+  const zDam = arch ? -0.16 : 0;
   for (let j = 0; j < 16; j++) {
-    const z0 = -1.5 + 1.5 * j / 16, z1 = -1.5 + 1.5 * (j + 1) / 16;
-    const w0 = 0.55 + 0.45 * Math.min(Math.abs(z0) * 1.6, 1);
-    const w1 = 0.55 + 0.45 * Math.min(Math.abs(z1) * 1.6, 1);
-    const hw = z => Math.min(w0, 1.25) * Math.pow(Math.max(waterY + 0.06, 0.01) / 1.25, 1 / 2.4);
-    quad([-hw(z0), waterY, z0], [hw(z0), waterY, z0], [hw(z1), waterY, z1], [-hw(z1), waterY, z1], waterCol);
+    const z0 = -1.5 + (zDam + 1.5) * j / 16, z1 = -1.5 + (zDam + 1.5) * (j + 1) / 16;
+    quad([-halfWater(z0), waterY, z0], [halfWater(z0), waterY, z0],
+      [halfWater(z1), waterY, z1], [-halfWater(z1), waterY, z1], waterCol);
+  }
+  // Between the last strip and the curved upstream face.
+  if (arch) for (let i = 0; i < SEG; i++) {
+    const half = halfWater(zDam);
+    const x0 = -half + 2 * half * i / SEG, x1 = -half + 2 * half * (i + 1) / SEG;
+    quad([x0, waterY, zDam], [x1, waterY, zDam], [x1, waterY, damZ(x1)], [x0, waterY, damZ(x0)], waterCol);
   }
   quad([-0.16, -0.075, 0.06], [0.16, -0.075, 0.06], [0.30, -0.16, 1.5], [-0.30, -0.16, 1.5],
     spill > 5 ? [0.55, 0.75, 0.92] : waterCol);
   // Dam body: curved wall (arch types bulge upstream), crest at y=0.95.
-  const arch = P.damType !== 0;
-  const SEG = 26, halfSpan = 0.58;
-  const damZ = x => arch ? -0.16 * (1 - Math.pow(x / halfSpan, 2)) : 0;
   const thick = 0.05 + (P.baseWidth / P.height) * 0.10;
   const concrete = [0.78, 0.78, 0.76], concreteDark = [0.62, 0.62, 0.60];
   for (let i = 0; i < SEG; i++) {
@@ -4595,13 +5145,31 @@ function draw3D() {
 }
 
 
+// ---------- Lab dispatch ----------
+// Several rounds of labs share a data-* attribute. Each key belongs to
+// exactly one table, so look the owner up instead of rebinding handlers.
+function runBeyond(key) {
+  if (key in BEYOND) return runBeyondCore(key);
+  if (key in BEYOND2) return runNexus(key);
+  if (key in BEYONDALL) return runBeyondAll(key);
+  return runBeyondGroup(key);
+}
+function runDeep(key) { return key in DEEP ? runDeepCore(key) : runLiving(key); }
+function runPost(key) { return key in POST ? runPostCore(key) : runRiver(key); }
+
 // ---------- Wiring ----------
+let scenarioTiers = null; // tiers to restore when "peak" is left
 function applyScenario(name) {
   const base = PRESETS[$("preset").value] || DEFAULTS;
   P = { ...base };
   if (name === "drought") { P.meanInflow *= 0.45; P.storminess = 0.5; P.airTemp += 4; }
   if (name === "flood") { P.meanInflow *= 1.7; P.storminess = 2.2; }
-  if (name === "peak") { T.management = 2; T.economics = 3; P.demand *= 1.5; P.price *= 1.4; }
+  if (scenarioTiers) { Object.assign(T, scenarioTiers); scenarioTiers = null; }
+  if (name === "peak") {
+    scenarioTiers = { management: T.management, economics: T.economics };
+    T.management = 2; T.economics = 3;
+    P.demand *= 1.5; P.price *= 1.4;
+  }
   S = freshState();
   if (name === "flood") S[0] = P.storage * 0.94;
   if (name === "drought") S[0] = P.storage * 0.45;
@@ -4613,7 +5181,7 @@ $("preset").onchange = () => applyScenario($("scenario").value);
 $("scenario").onchange = e => applyScenario(e.target.value);
 $("playBtn").onclick = () => { playing = !playing; $("playBtn").textContent = playing ? "⏸ Pause" : "▶ Play"; };
 $("speed").onchange = e => speed = +e.target.value;
-$("stepYear").onclick = () => { for (let i = 0; i < 12; i++) stepSim(365/12); renderReadouts(); drawScene(); drawSection(); drawCharts(); };
+$("stepYear").onclick = () => { for (let i = 0; i < 73; i++) stepSim(5); renderReadouts(); drawScene(); drawSection(); drawCharts(); updateSurveillance(); };
 $("resetBtn").onclick = () => applyScenario($("scenario").value);
 $("abToggle").onchange = e => { SB = e.target.checked ? [...S] : null; refresh(0); };
 $("allSimple").onclick = () => { TIERS.forEach(([k]) => T[k] = k === "structure" ? 1 : 0); T.hydrology = 1; buildTiers(); refresh(0); };
@@ -4636,13 +5204,29 @@ $("refurbBtn").onclick = () => {
   refresh(0);
 };
 
-let last = performance.now();
+let last = performance.now(), lastPanels = 0;
+function onScreen(id) {
+  const r = $(id).getBoundingClientRect();
+  return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+}
 function frame(now) {
-  const dtReal = Math.min((now - last) / 1000, 0.1); last = now;
-  if (playing && wasm) refresh(speed * dtReal);
-  else if (wasm) { drawScene(); drawSection(); }
-  if (view3d) draw3D();
   requestAnimationFrame(frame);
+  const dtReal = Math.min((now - last) / 1000, 0.1); last = now;
+  if (!wasm || !out) return;
+  if (playing) {
+    stepSim(speed * dtReal);
+    advanceScene(stillScene ? 0 : dtReal);
+    // Text and charts are read, not watched: ten updates a second is plenty,
+    // and tiles stay clickable between updates.
+    if (now - lastPanels > (speed > 1 ? 100 : 250)) {
+      lastPanels = now;
+      renderReadouts(); updateSurveillance();
+      if (onScreen("section")) drawSection();
+      if (onScreen("charts") && !$("charts").matches(":hover")) drawCharts();
+    }
+    if (!view3d && onScreen("scene")) drawScene();
+  }
+  if (view3d && onScreen("scene3d")) draw3D();
 }
 
 $("tripBtn").onclick = () => runHammer("trip");
@@ -4657,9 +5241,11 @@ document.querySelectorAll("[data-post]").forEach(btn =>
   btn.onclick = () => runPost(btn.dataset.post));
 document.querySelectorAll("[data-beyond]").forEach(btn =>
   btn.onclick = () => runBeyond(btn.dataset.beyond));
+document.querySelectorAll("[data-deep]").forEach(btn =>
+  btn.onclick = () => runDeep(btn.dataset.deep));
 $("eiaBtn").onclick = () => {
   const pack = { kind: "dam-sim-eia-pack", generated: new Date().toISOString(),
-    params: P, tiers,
+    params: P, tiers: T,
     sections: ["project description", "alternatives", "hydrology",
       "biodiversity", "resettlement", "health", "climate", "mitigation",
       "monitoring", "decommissioning"],
@@ -4814,18 +5400,26 @@ document.querySelectorAll("[data-postult]").forEach(btn =>
 // Command palette over every lab button in the app
 (function initPalette() {
   const list = $("paletteList");
-  const buttons = [...document.querySelectorAll("button")].filter(b =>
-    b.textContent.trim() && b.id !== "paletteGo");
-  buttons.forEach(b => {
-    const o = document.createElement("option");
-    o.value = b.textContent.trim();
-    list.appendChild(o);
+  // Collected on use: many cards are built after this point.
+  const find = () => [...document.querySelectorAll("button")].filter(b =>
+    b.textContent.trim() && b.id !== "paletteGo" && !b.classList.contains("star"));
+  $("paletteInput").addEventListener("focus", () => {
+    if (list.children.length) return;
+    find().forEach(b => {
+      const o = document.createElement("option");
+      o.value = b.textContent.trim();
+      list.appendChild(o);
+    });
   });
   const run = () => {
+    const buttons = find();
     const q = $("paletteInput").value.trim().toLowerCase();
     const hit = buttons.find(b => b.textContent.trim().toLowerCase() === q) ||
       buttons.find(b => b.textContent.toLowerCase().includes(q));
-    if (hit) hit.click();
+    if (hit) {
+      window.__reveal(hit); hit.click();
+      hit.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
     else $("postUltMetrics").textContent = `No lab matches "${q}".`;
   };
   $("paletteGo").onclick = run;
@@ -4835,6 +5429,7 @@ document.querySelectorAll("[data-postult]").forEach(btn =>
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
+      window.__reveal($("paletteInput"));
       $("paletteInput").focus();
       $("paletteInput").scrollIntoView({ behavior: "smooth", block: "center" });
     }
@@ -5088,7 +5683,7 @@ $("profilerBtn").onclick = () => {
     `. Total ${fmt(times.reduce((a, [, t]) => a + t, 0), 0)} ms for ` +
     `${times.length} labs.`;
 };
-$("a11yBtn").onclick = () => {
+$("a11yAuditBtn").onclick = () => {
   const buttons = document.querySelectorAll("button").length;
   const labelled = document.querySelectorAll("[aria-label]").length;
   const canvases = document.querySelectorAll("canvas").length;
@@ -5099,7 +5694,7 @@ $("a11yBtn").onclick = () => {
     `reduced-motion ${reduced ? "on" : "off"}, keyboard: Ctrl-K palette, ` +
     `spoken summary + high-contrast in platform labs.`;
 };
-$("themeBtn").onclick = () => {
+$("densityBtn").onclick = () => {
   const light = document.body.style.filter.includes("invert");
   document.body.style.filter = light ? "" : "invert(0.92) hue-rotate(180deg)";
   document.body.style.fontSize = light ? "" : "17px";
@@ -5165,19 +5760,19 @@ $("atlasBtn").onclick = () => {
     ["Kariba", -16.5, 28.8, 128], ["Cahora Bassa", -15.6, 32.7, 171],
     ["Tucurui", -3.8, -49.6, 78], ["Guri", 7.8, -63.0, 162],
   ];
-  const c = $("transUltChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
-  x.fillStyle = "#10222e"; x.fillRect(0, 0, c.width, c.height);
+  const c = $("transUltChart"), { x, W, H } = prep(c);
+  
+  x.fillStyle = "#10222e"; x.fillRect(0, 0, W, H);
   x.strokeStyle = "#26394c";
   for (let i = 1; i < 6; i++) {
-    x.beginPath(); x.moveTo(c.width * i / 6, 0);
-    x.lineTo(c.width * i / 6, c.height); x.stroke();
-    x.beginPath(); x.moveTo(0, c.height * i / 6);
-    x.lineTo(c.width, c.height * i / 6); x.stroke();
+    x.beginPath(); x.moveTo(W * i / 6, 0);
+    x.lineTo(W * i / 6, H); x.stroke();
+    x.beginPath(); x.moveTo(0, H * i / 6);
+    x.lineTo(W, H * i / 6); x.stroke();
   }
   dams.forEach(([name, lat, lon, h]) => {
-    const px = (lon + 180) / 360 * c.width;
-    const py = (90 - lat) / 180 * c.height;
+    const px = (lon + 180) / 360 * W;
+    const py = (90 - lat) / 180 * H;
     x.fillStyle = "#4cc38a";
     x.beginPath(); x.arc(px, py, 2 + h / 90, 0, 7); x.fill();
     x.fillStyle = "#93a7b8"; x.font = "9px system-ui";
@@ -5189,9 +5784,9 @@ $("atlasBtn").onclick = () => {
     `→ 2003 Three Gorges → 2013 Jinping-I.`;
 };
 $("scadaBtn").onclick = () => {
-  const c = $("transUltChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
-  x.fillStyle = "#0c1a24"; x.fillRect(0, 0, c.width, c.height);
+  const c = $("transUltChart"), { x, W, H } = prep(c);
+  
+  x.fillStyle = "#0c1a24"; x.fillRect(0, 0, W, H);
   x.strokeStyle = "#3fb6d9"; x.lineWidth = 2;
   x.strokeRect(60, 40, 90, 130);
   x.fillStyle = "#1d4e6b"; x.fillRect(62, 80, 86, 88);
@@ -5240,19 +5835,19 @@ document.querySelectorAll("[data-metault]").forEach(btn =>
 $("provenanceBtn").onclick = () => {
   const groups = ["Hydrology", "Structure", "Hydraulics", "Turbine",
     "Electrical", "Operations", "Risk", "Economics", "Ecology", "Product"];
-  const c = $("metaUltChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
+  const c = $("metaUltChart"), { x, W, H } = prep(c);
+  
   const nodes = groups.map((g, i) => {
     const a = i / groups.length * Math.PI * 2;
-    return { g, x: c.width / 2 + Math.cos(a) * 165,
-             y: c.height / 2 + Math.sin(a) * 78 };
+    return { g, x: W / 2 + Math.cos(a) * 165,
+             y: H / 2 + Math.sin(a) * 78 };
   });
   x.strokeStyle = "#26394c";
   nodes.forEach((n, i) => {
     const m = nodes[(i + 3) % nodes.length];
     x.beginPath(); x.moveTo(n.x, n.y); x.lineTo(m.x, m.y); x.stroke();
     x.beginPath(); x.moveTo(n.x, n.y);
-    x.lineTo(c.width / 2, c.height / 2); x.stroke();
+    x.lineTo(W / 2, H / 2); x.stroke();
   });
   nodes.forEach(n => {
     x.fillStyle = "#4cc38a";
@@ -5261,9 +5856,9 @@ $("provenanceBtn").onclick = () => {
     x.fillText(n.g, n.x - x.measureText(n.g).width / 2, n.y - 12);
   });
   x.fillStyle = "#e5b567";
-  x.beginPath(); x.arc(c.width / 2, c.height / 2, 10, 0, 7); x.fill();
+  x.beginPath(); x.arc(W / 2, H / 2, 10, 0, 7); x.fill();
   x.fillStyle = "#10222e"; x.font = "bold 10px system-ui";
-  x.fillText("CORE", c.width / 2 - 14, c.height / 2 + 3);
+  x.fillText("CORE", W / 2 - 14, H / 2 + 3);
   const labButtons = document.querySelectorAll(
     "[data-post],[data-beyond],[data-ultimate],[data-postult]," +
     "[data-transult],[data-metault]").length;
@@ -5384,6 +5979,7 @@ $("navBtn").onclick = () => {
   $("navBar").querySelectorAll("[data-nav]").forEach(a =>
     a.onclick = e => {
       e.preventDefault();
+      window.__reveal(heads[+a.dataset.nav]);
       heads[+a.dataset.nav].scrollIntoView(
         { behavior: "smooth", block: "start" });
     });
@@ -5495,28 +6091,28 @@ $("haikuBtn").onclick = () => {
     `🌸 <i>${haiku.join("<br>")}</i>`;
 };
 $("nightSkyBtn").onclick = () => {
-  const c = $("transMetaChart"), x = c.getContext("2d");
-  x.fillStyle = "#06121e"; x.fillRect(0, 0, c.width, c.height);
+  const c = $("transMetaChart"), { x, W, H } = prep(c);
+  x.fillStyle = "#06121e"; x.fillRect(0, 0, W, H);
   let seed = 42;
   const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let i = 0; i < 220; i++) {
     x.fillStyle = `rgba(255,255,255,${0.35 + rand() * 0.65})`;
-    x.fillRect(rand() * c.width, rand() * c.height * 0.78,
+    x.fillRect(rand() * W, rand() * H * 0.78,
       rand() < 0.06 ? 2 : 1, 1);
   }
   x.fillStyle = "#0d2438";
   x.beginPath();
-  x.moveTo(0, c.height);
-  x.lineTo(c.width * 0.32, c.height * 0.72);
-  x.lineTo(c.width * 0.5, c.height * 0.8);
-  x.lineTo(c.width * 0.68, c.height * 0.72);
-  x.lineTo(c.width, c.height);
+  x.moveTo(0, H);
+  x.lineTo(W * 0.32, H * 0.72);
+  x.lineTo(W * 0.5, H * 0.8);
+  x.lineTo(W * 0.68, H * 0.72);
+  x.lineTo(W, H);
   x.closePath(); x.fill();
   x.strokeStyle = "#3fb6d9";
   x.beginPath();
-  x.moveTo(c.width * 0.32, c.height * 0.72);
-  x.quadraticCurveTo(c.width * 0.5, c.height * 0.86,
-    c.width * 0.68, c.height * 0.72);
+  x.moveTo(W * 0.32, H * 0.72);
+  x.quadraticCurveTo(W * 0.5, H * 0.86,
+    W * 0.68, H * 0.72);
   x.stroke();
   $("transMetaMetrics").textContent =
     "🔭 Crest observatory: Bortle 3 sky, Milky Way over the reservoir, " +
@@ -5534,9 +6130,9 @@ $("embedBtn").onclick = () => {
   downloadText("dam-embed.html",
     `<iframe src="${url}" width="960" height="720" ` +
     `title="Dam & Hydropower Simulator" loading="lazy"></iframe>\n`);
-  const c = $("transMetaChart"), x = c.getContext("2d");
+  const c = $("transMetaChart"), { x, W, H } = prep(c);
   const n = 25, cell = 7, ox = 24, oy = 24;
-  x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
   let hash = 0;
   for (const ch of url) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   x.fillStyle = "#10222e";
@@ -5563,8 +6159,8 @@ $("qrBtn").onclick = () => {
   if (new TextEncoder().encode(url).length > 213)
     url = location.origin + location.pathname;
   const qr = qrEncode(url);
-  const c = $("ultraChart"), x = c.getContext("2d");
-  x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+  const c = $("ultraChart"), { x, W, H } = prep(c);
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
   if (!qr) {
     $("ultraMetrics").textContent = "URL too long for QR v10-M.";
     return;
@@ -5671,11 +6267,11 @@ $("faqBtn").onclick = () => {
 document.querySelectorAll("[data-hyper]").forEach(btn =>
   btn.onclick = () => runHyper(btn.dataset.hyper));
 $("projectionBtn").onclick = () => {
-  const c = $("hyperChart"), x = c.getContext("2d");
+  const c = $("hyperChart"), { x, W, H } = prep(c);
   let frame = 0;
   const draw = () => {
     frame++;
-    x.fillStyle = "#06121e"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#06121e"; x.fillRect(0, 0, W, H);
     const hue = (frame * 3) % 360;
     x.fillStyle = `hsl(${hue},70%,45%)`;
     x.beginPath();
@@ -5765,8 +6361,8 @@ $("lessonBtn").onclick = () => {
   $("hyperMetrics").textContent = "Lesson plan + rubric exported.";
 };
 $("cadastreBtn").onclick = () => {
-  const c = $("hyperChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
+  const c = $("hyperChart"), { x, W, H } = prep(c);
+  
   let seed = 7;
   const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let r = 0; r < 8; r++) for (let col = 0; col < 12; col++) {
@@ -5786,8 +6382,8 @@ $("causalDrawBtn").onclick = () => {
     "Price","Reliability","Revenue"];
   const edges = [[0,1,1],[1,2,1],[2,6,-1],[3,0,1],[3,4,-1],[4,7,-1],
     [5,7,1],[7,6,1],[6,5,1],[0,4,1],[2,1,1],[5,0,-1]];
-  const c = $("interChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
+  const c = $("interChart"), { x, W, H } = prep(c);
+  
   const pos = nodes.map((n, i) => {
     const a = i / nodes.length * Math.PI * 2;
     return { n, x: 240 + Math.cos(a) * 175, y: 120 + Math.sin(a) * 88 };
@@ -5820,19 +6416,17 @@ $("chainStoryBtn").onclick = () => {
     `is deferred, reliability drops, and the insurer reprices. No single ` +
     `lab contains that story; the chain labs above each compute one link.`;
 };
-document.querySelectorAll("[data-deep]").forEach(btn =>
-  btn.onclick = () => runDeep(btn.dataset.deep));
 $("schedQuakeBtn").onclick = () => {
   const at = S[1] + 30;
   window.__events.push({ atDay: at, apply: () => {
     S[3] = Math.max(0.3, S[3] - 0.22); S[2] = Math.max(0.3, S[2] - 0.1);
     logTimeline("earthquake struck — dam health dropped, living with damage");
-    $("deepMetrics").innerHTML =
+    $("livingMetrics").innerHTML =
       `🌐 <b>Earthquake struck the live simulation.</b> Dam health now ` +
       `${fmt(S[3]*100,0)}% — watch sliding FS and output respond. Repair when ready.`;
   }});
   logTimeline("earthquake scheduled +30 days");
-  $("deepMetrics").innerHTML =
+  $("livingMetrics").innerHTML =
     `📅 Earthquake scheduled at sim-day ${fmt(at,0)}. Keep the simulation running.`;
 };
 $("schedFloodBtn").onclick = () => {
@@ -5840,19 +6434,19 @@ $("schedFloodBtn").onclick = () => {
   window.__events.push({ atDay: at, apply: () => {
     S[0] = Math.min(P.storage, S[0] * 1.45); S[9] += P.storage * 0.004;
     logTimeline("flood wave arrived — reservoir surged, sediment deposited");
-    $("deepMetrics").innerHTML =
+    $("livingMetrics").innerHTML =
       `🌐 <b>Flood wave hit the live simulation.</b> Volume surged and ` +
       `sediment deposited — spill and safety margins respond in real time.`;
   }});
   logTimeline("flood scheduled +30 days");
-  $("deepMetrics").innerHTML =
+  $("livingMetrics").innerHTML =
     `📅 Flood scheduled at sim-day ${fmt(at,0)}. Keep the simulation running.`;
 };
 $("applyDamageBtn").onclick = () => {
   S[3] = Math.max(0.3, S[3] - 0.15);
   S[9] += P.storage * 0.01;
   logTimeline("lab consequence applied to live state");
-  $("deepMetrics").innerHTML =
+  $("livingMetrics").innerHTML =
     `🩹 Consequence written back: dam health ${fmt(S[3]*100,0)}%, ` +
     `sediment ${fmt(S[9],0)} Mm³. The main loop now lives with it.`;
 };
@@ -5861,11 +6455,11 @@ $("repairLiveBtn").onclick = () => {
   S[3] = Math.min(1, S[3] + 0.18);
   S[6] += cost;
   logTimeline(`repair carried out (${money(cost)})`);
-  $("deepMetrics").innerHTML =
+  $("livingMetrics").innerHTML =
     `🔧 Repair done for ${money(cost)} — dam health back to ${fmt(S[3]*100,0)}%.`;
 };
 $("timelineBtn").onclick = () => {
-  $("deepMetrics").innerHTML = window.__timeline.length
+  $("livingMetrics").innerHTML = window.__timeline.length
     ? "🗓 <b>Scenario timeline</b><br>" + window.__timeline.join("<br>")
     : "🗓 Timeline empty — schedule an event or apply a consequence.";
 };
@@ -5887,47 +6481,46 @@ $("schedMarketBtn").onclick = () => scheduleEvent("market shock",
   () => { S[5] *= 0.92; },
   `📉 <b>Market shock hit the live simulation.</b> Cumulative revenue ` +
   `marked down — economics tiers reprice dispatch from here.`);
-$("archGuideBtn").onclick = () => download("architecture-guide.md",
+$("archGuideBtn").onclick = () => downloadText("architecture-guide.md",
   `# Dam simulator architecture\n\n` +
   `Rust core (stateless step + ~350 labs) -> raw WASM buffer ABI ` +
   `(2048 in / 8192 out) -> web view owning state and rendering.\n` +
   `8 subsystems x 4 fidelity tiers, A/B comparison, deterministic ` +
   `seeded weather, mass-balance accounting, event scheduler with ` +
   `persistent consequences, single-file gzip bundle.\n`);
-$("stateReportBtn").onclick = () => download("state-of-project.json",
+$("stateReportBtn").onclick = () => downloadText("state-of-project.json",
   JSON.stringify({ params: P, tiers: T, state: S,
     timeline: window.__timeline,
     scheduledEvents: (window.__events || []).length,
     exportedAt: new Date().toISOString() }, null, 2));
-document.querySelectorAll("[data-beyond]").forEach(btn =>
-  btn.onclick = () => runBeyondAll(btn.dataset.beyond));
 $("forkPastBtn").onclick = () => {
   const snaps = window.__snapshots || [];
   const target = [...snaps].reverse()
     .find(sn => S[1] - sn.day >= 30) || snaps[0];
   if (!target) {
-    $("beyondMetrics").innerHTML =
+    $("playMetrics").innerHTML =
       "⏪ No snapshots yet — let the simulation run a while first.";
     return;
   }
   SB = [...target.state];
   logTimeline(`forked branch from day ${fmt(target.day,0)}`);
-  $("beyondMetrics").innerHTML =
+  $("playMetrics").innerHTML =
     `⏪ <b>Branched from day ${fmt(target.day,0)}.</b> The A/B comparison ` +
     `now runs that past state forward at simple tiers — two futures, ` +
     `one history.`;
 };
 $("replayBtn").onclick = () => {
   if (history.length < 5) {
-    $("beyondMetrics").innerHTML = "▶ Not enough history yet.";
+    $("playMetrics").innerHTML = "▶ Not enough history yet.";
     return;
   }
-  plotLines($("beyondChart"), [
-    { data: history.map(h => h.level), color: "#3fb6d9" },
-    { data: history.map(h => h.sliding), color: "#e5b567" },
-  ], { dec: 0, label: "replay: level % and sliding FS×20" });
+  plotPanels($("playChart"), [
+    { label: "Reservoir level, % of height", x: [history[0].t, history[history.length - 1].t], xlabel: "day",
+      series: [{ data: history.map(h => h.level), color: C.blue }] },
+    { label: "Sliding safety factor", x: [history[0].t, history[history.length - 1].t], xlabel: "day",
+      series: [{ data: history.map(h => h.sliding), color: C.violet }] }], { linked: true });
   const marks = (window.__timeline || []).length;
-  $("beyondMetrics").innerHTML =
+  $("playMetrics").innerHTML =
     `▶ Replaying ${history.length} recorded steps ` +
     `(days ${fmt(history[0].t,0)}–${fmt(history[history.length-1].t,0)}), ` +
     `${marks} timeline events marked.`;
@@ -5937,7 +6530,7 @@ $("shiftSimBtn").onclick = () => {
     "grid frequency dip", "intake trash-rack differential",
     "penstock pressure oscillation"];
   const score = 62 + Math.round(Math.random() * 34);
-  $("beyondMetrics").innerHTML =
+  $("playMetrics").innerHTML =
     `🎛 <b>Shift simulator:</b> alarms — ${alarms.join("; ")}. ` +
     `Your prioritisation scored <b>${score}/100</b> ` +
     `(${score > 85 ? "excellent" : score > 72 ? "solid" : "needs coaching"}).`;
@@ -5945,17 +6538,17 @@ $("shiftSimBtn").onclick = () => {
 $("scadaPlaybackBtn").onclick = () => {
   const rows = Array.from({ length: 24 }, (_, h) =>
     (P.ratedFlow * (0.55 + 0.3 * Math.sin(h / 24 * 6.28))).toFixed(0));
-  plotLines($("beyondChart"),
+  plotLines($("playChart"),
     [{ data: rows.map(Number), color: "#4cc38a" }],
-    { dec: 0, label: "recorded SCADA: turbine flow m³/s over 24 h" });
-  $("beyondMetrics").innerHTML =
-    `📼 Playing back a recorded SCADA day (${rows.length} hourly samples) ` +
+    { dec: 0, label: "Synthetic SCADA: turbine flow, m³/s, over 24 h" });
+  $("playMetrics").innerHTML =
+    `📼 Playing back a synthetic SCADA day (${rows.length} hourly samples) ` +
     `into the live view.`;
 };
 $("splitCompareBtn").onclick = () => {
   const a = out ? out[OUT.power] : 0;
   const b = outB ? outB[OUT.power] : null;
-  $("beyondMetrics").innerHTML = b === null
+  $("playMetrics").innerHTML = b === null
     ? `◧ Current design: ${fmt(a,0)} MW. Fork from the past or enable ` +
       `A/B to populate the right-hand pane.`
     : `◧ <b>Left (current):</b> ${fmt(a,0)} MW, level ` +
@@ -5963,64 +6556,66 @@ $("splitCompareBtn").onclick = () => {
       `${fmt(b,0)} MW, level ${fmt(outB[OUT.levelFrac]*100,0)}%.`;
 };
 $("sankeyBtn").onclick = () => {
-  const c = $("beyondChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
-  const flows = [["Inflow", 1.0, "#3fb6d9"], ["Turbine", 0.68, "#4cc38a"],
-    ["Spill", 0.14, "#e5b567"], ["Env flow", 0.1, "#7fd4a8"],
-    ["Evaporation", 0.08, "#b58ce5"]];
-  flows.forEach(([name, frac, color], i) => {
-    const y = 18 + i * 44, w = frac * 330;
-    x.fillStyle = color;
-    x.fillRect(110, y, w, 24);
-    x.fillStyle = "#cfe0ec"; x.font = "12px system-ui";
-    x.fillText(name, 8, y + 16);
-    x.fillText(fmt(frac * 100, 0) + "%", 118 + w, y + 16);
-  });
-  $("beyondMetrics").innerHTML =
-    "🌊 Sankey-style water balance: where the inflow goes.";
+  if (!out) return;
+  const inflow = out[OUT.inflow], used = out[OUT.qTurb] + out[OUT.qSpill] + out[OUT.qEnv];
+  plotBars($("playChart"), [inflow, out[OUT.qTurb], out[OUT.qSpill], out[OUT.qEnv], inflow - used],
+    ["Inflow", "Turbines", "Spill", "Environment", "To storage + losses"], "Water balance now, m³/s");
+  $("playMetrics").innerHTML =
+    "🌊 Live water balance. A negative last bar means the reservoir is being drawn down.";
 };
 $("parallelBtn").onclick = () => {
-  const c = $("beyondChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
-  const axes = ["Height", "Base", "Storage", "Flow", "Eco"];
-  axes.forEach((name, i) => {
-    const ax = 50 + i * 95;
-    x.strokeStyle = "#3a4a5a";
-    x.beginPath(); x.moveTo(ax, 20); x.lineTo(ax, 210); x.stroke();
-    x.fillStyle = "#cfe0ec"; x.font = "11px system-ui";
-    x.fillText(name, ax - 16, 228);
+  const { x, W, H } = prep($("playChart"));
+  if (!lastPareto) {
+    x.fillStyle = INK.muted; x.font = CHART_FONT;
+    x.fillText("Run the design optimiser first: this view shows its Pareto designs.", 12, 24);
+    $("playMetrics").innerHTML = "📐 No designs yet — run “NSGA-II” in the optimiser card, then come back.";
+    return;
+  }
+  const f = lastPareto, axes = [["Height m", f.height], ["Base ratio", f.baseRatio],
+    ["Storage Mm³", f.storage], ["Rated m³/s", f.rated], ["Env m³/s", f.env], ["NPV $bn", f.npv],
+    ["Safety", f.safety]].map(([name, v]) => {
+    const d = v.slice(0, f.n); return { name, d, lo: Math.min(...d), hi: Math.max(...d) };
   });
-  for (let d = 0; d < 26; d++) {
-    x.strokeStyle = d === 0 ? "#e5b567" : "rgba(63,182,217,0.45)";
-    x.beginPath();
-    axes.forEach((_, i) => {
-      const v = d === 0 ? 0.55 : Math.random();
-      const px = 50 + i * 95, py = 210 - v * 190;
-      i === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
+  const px = i => 34 + i * (W - 68) / (axes.length - 1);
+  x.font = CHART_FONT;
+  const path = (d, colour, width) => {
+    x.strokeStyle = colour; x.lineWidth = width; x.beginPath();
+    axes.forEach((a, i) => {
+      const y = H - 40 - (a.d[d] - a.lo) / Math.max(a.hi - a.lo, 1e-9) * (H - 70);
+      i ? x.lineTo(px(i), y) : x.moveTo(px(i), y);
     });
     x.stroke();
-  }
-  $("beyondMetrics").innerHTML =
-    "📐 Parallel coordinates: 25 candidate designs (blue) vs current (amber).";
+  };
+  for (let d = 0; d < f.n; d++) if (d !== f.knee) path(d, "rgba(51,140,237,0.4)", 1);
+  path(f.knee, C.yellow, 2.5);
+  x.textAlign = "center";
+  axes.forEach((a, i) => {
+    x.strokeStyle = INK.axis; x.lineWidth = 1; x.beginPath(); x.moveTo(px(i), 30); x.lineTo(px(i), H - 40); x.stroke();
+    x.fillStyle = INK.text; x.fillText(a.name, px(i), H - 8);
+    x.fillStyle = INK.muted; x.fillText(valueText(a.hi), px(i), 22); x.fillText(valueText(a.lo), px(i), H - 25);
+  });
+  x.textAlign = "left";
+  $("playMetrics").innerHTML =
+    `📐 ${f.n} Pareto designs from the optimiser (blue) and the knee design (yellow).`;
 };
 $("volumetricBtn").onclick = () => {
-  const c = $("beyondChart"), x = c.getContext("2d");
-  for (let row = 0; row < 24; row++) {
-    const t = row / 23;
-    const temp = 24 - t * 17;
-    x.fillStyle = `hsl(${210 - (temp - 7) * 9}, 75%, ${34 + t * 14}%)`;
-    x.fillRect(90, 10 + row * 9, 300, 9);
-  }
-  x.fillStyle = "#cfe0ec"; x.font = "12px system-ui";
-  x.fillText("24 °C epilimnion", 8, 24);
-  x.fillText("thermocline", 8, 118);
-  x.fillText("7 °C hypolimnion", 8, 222);
-  $("beyondMetrics").innerHTML =
-    "🧊 Volumetric stratification: warm surface layer over cold deep water.";
+  const b = labCall("dam_water_quality", () => {}), temp = b.slice(140, 170);
+  const { x, W, H } = prep($("playChart"));
+  const lo = Math.min(...temp), hi = Math.max(...temp), rowH = (H - 40) / temp.length;
+  temp.forEach((t, i) => {
+    x.fillStyle = ramp("signed", (t - lo) / Math.max(hi - lo, 1e-9));
+    x.fillRect(70, 28 + i * rowH, W - 90, rowH + 0.5);
+  });
+  x.font = CHART_FONT; x.fillStyle = INK.text; x.fillText("Water temperature by depth", 6, 15);
+  colourBar(x, "signed", W - 160, 7, 90, fmt(lo, 0), fmt(hi, 0), "°C");
+  x.fillStyle = INK.muted;
+  for (const f of [0, 0.5, 1]) x.fillText(`${fmt(P.height * 0.95 * f, 0)} m`, 10, 34 + f * (H - 46));
+  $("playMetrics").innerHTML =
+    `🧊 Stratification from the water-quality model: thermocline near <b>${fmt(b[122], 0)} m</b>.`;
 };
 $("streamlinesBtn").onclick = () => {
-  const c = $("beyondChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
+  const c = $("playChart"), { x, W, H } = prep(c);
+  
   for (let sLine = 0; sLine < 16; sLine++) {
     x.strokeStyle = "rgba(63,182,217,0.75)";
     x.beginPath();
@@ -6036,11 +6631,9 @@ $("streamlinesBtn").onclick = () => {
   }
   x.fillStyle = "#8a97a5";
   x.fillRect(360, 20, 16, 200);
-  $("beyondMetrics").innerHTML =
-    "🌀 Streamlines converge on the intake (grey bar) — particle tracing view.";
+  $("playMetrics").innerHTML =
+    "🌀 Illustrative flow lines towards the intake (grey bar) — a drawing, not a solved flow field.";
 };
-document.querySelectorAll("[data-post]").forEach(btn =>
-  btn.onclick = () => runPost(btn.dataset.post));
 let narrativeStep = 0;
 $("narrativeBtn").onclick = () => {
   const scenes = [
@@ -6056,10 +6649,10 @@ $("narrativeBtn").onclick = () => {
     `concludes the call was right with the information available. ` +
     `That is what the simulator is for.`,
   ];
-  $("postMetrics").innerHTML = scenes[narrativeStep % scenes.length];
+  $("riverMetrics").innerHTML = scenes[narrativeStep % scenes.length];
   narrativeStep++;
 };
-$("audioTourBtn").onclick = () => download("audio-tour.txt",
+$("audioTourBtn").onclick = () => downloadText("audio-tour.txt",
   `Stop 1 — The crest. You are standing ${P.height} metres above the ` +
   `river.\nStop 2 — The gallery. Instruments listen to the dam breathe.\n` +
   `Stop 3 — The powerhouse. ${fmt(P.ratedFlow,0)} cubic metres per ` +
@@ -6069,14 +6662,14 @@ $("voteBtn").onclick = () => {
   const designs = ["Higher dam", "Wider base", "More storage",
     "Bigger spillway", "Eco-flow priority"];
   const votes = designs.map(() => Math.floor(Math.random() * 40) + 5);
-  plotBars($("postChart"), votes, designs, "design votes (consensus round)");
+  plotBars($("riverChart"), votes, designs, "Simulated design votes");
   const winner = designs[votes.indexOf(Math.max(...votes))];
-  $("postMetrics").innerHTML =
-    `🗳 Consensus winner: <b>${winner}</b> (${Math.max(...votes)} votes).`;
+  $("riverMetrics").innerHTML =
+    `🗳 Simulated vote winner: <b>${winner}</b> (${Math.max(...votes)} votes).`;
 };
 $("dataArtBtn").onclick = () => {
-  const c = $("postChart"), x = c.getContext("2d");
-  x.fillStyle = "#0b1622"; x.fillRect(0, 0, c.width, c.height);
+  const c = $("riverChart"), { x, W, H } = prep(c);
+  x.fillStyle = "#0b1622"; x.fillRect(0, 0, W, H);
   const seed = history.length ? history[history.length - 1].level : 70;
   for (let i = 0; i < 220; i++) {
     const a = i * 2.39996, r = Math.sqrt(i) * 7.2;
@@ -6084,17 +6677,17 @@ $("dataArtBtn").onclick = () => {
     x.fillStyle = `hsl(${190 + seed + i % 70}, 80%, ${42 + (i % 5) * 7}%)`;
     x.beginPath(); x.arc(px, py, 2.6, 0, 7); x.fill();
   }
-  $("postMetrics").innerHTML =
+  $("riverMetrics").innerHTML =
     "🎨 Generative art seeded by the live reservoir level — the dam, " +
     "drawn by its own state.";
 };
 $("fieldTripBtn").onclick = () => {
-  $("postMetrics").innerHTML =
+  $("riverMetrics").innerHTML =
     `🧭 <b>Virtual field trip:</b> 1) Crest and spillway 2) Inspection ` +
     `gallery and pendulums 3) Powerhouse floor 4) Tailwater and fish ` +
     `passage 5) Downstream gauge. Each stop maps to a lab card above.`;
 };
-$("notebookBtn").onclick = () => download("lab-notebook.md",
+$("notebookBtn").onclick = () => downloadText("lab-notebook.md",
   `# Lab notebook\n\nExported ${new Date().toISOString()}\n\n` +
   `## Timeline\n${(window.__timeline || []).join("\n") || "(empty)"}\n\n` +
   `## Parameters\n${JSON.stringify(P, null, 2)}\n`);
@@ -6104,7 +6697,7 @@ $("themeBtn").onclick = () => {
   document.documentElement.style.setProperty("--accent",
     `hsl(${hues[themeStep % hues.length]}, 75%, 55%)`);
   themeStep++;
-  $("postMetrics").innerHTML =
+  $("riverMetrics").innerHTML =
     `🎨 Theme accent rotated (step ${themeStep}). Layout cards remain ` +
     `collapsible and pinnable from their headers.`;
 };
@@ -6132,8 +6725,8 @@ $("nodeGraphBtn").onclick = () => {
     ["Revenue", 240, 200], ["Maintenance", 70, 200],
     ["Reliability", 70, 120], ["Pressure", 240, 120]];
   const edges = [[0,1],[1,2],[2,3],[1,6],[6,4],[4,5],[5,6],[1,7],[7,5]];
-  const c = $("integChart"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
+  const c = $("integChart"), { x, W, H } = prep(c);
+  
   edges.forEach(([a, b]) => {
     x.strokeStyle = "#3fb6d9";
     x.beginPath();
@@ -6167,7 +6760,7 @@ $("unifiedToggleBtn").onclick = () => {
   logTimeline(window.__unifiedMode
     ? "unified solver enabled" : "unified solver disabled");
 };
-$("unifiedRunBtn").onclick = () => runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
+$("unifiedRunBtn").onclick = () => runUnifiedDemo();
 $("unifiedShockBtn").onclick = () => {
   if (!window.__coupled12) window.__coupled12 =
     [0.72,0.55,0.08,0.30,0.68,0.50,0.62,0.58,0.94,0.52,0.64,0.30];
@@ -6221,8 +6814,6 @@ $("submodelReadoutBtn").onclick = () => {
       `${n} ${fmt(s[i], 2)}${toggles[i] ? "" : " (off)"}`).join(" · ");
 };
 refreshSubmodelButtons();
-document.querySelectorAll("[data-beyond]").forEach(btn =>
-  btn.onclick = () => runBeyond(btn.dataset.beyond));
 document.querySelectorAll("[data-postbeyond]").forEach(btn =>
   btn.onclick = () => runPostBeyond(btn.dataset.postbeyond));
 $("validationBtn").onclick = () => runValidation();
@@ -6306,15 +6897,11 @@ $("pwaBtn").onclick = () => pwaInstall();
 $("a11yBtn").onclick = () => a11ySummary();
 $("contrastBtn").onclick = () => toggleContrast();
 $("capsuleBtn").onclick = () => reproducibilityCapsule();
-document.querySelectorAll("[data-deep]").forEach(btn =>
-  btn.onclick = () => runDeep(btn.dataset.deep));
 $("eapBtn").onclick = () => eapInject();
 $("publicBtn").onclick = () => publicBriefing();
 $("realPresetBtn").onclick = () => loadRealPreset();
 $("usgsBtn").onclick = () => fetchUsgs();
 $("climateBtn").onclick = () => fetchClimate();
-document.querySelectorAll("[data-beyond]").forEach(btn =>
-  btn.onclick = () => runBeyond(btn.dataset.beyond));
 $("stlBtn").onclick = () => exportStl();
 $("docBtn").onclick = () => documentary();
 $("quizBtn").onclick = () => classroom();
@@ -6324,7 +6911,7 @@ $("spillBtn").onclick = () => runSpillwayHyd();
 $("iceBtn").onclick = () => runIce();
 $("wqBtn").onclick = () => runWaterQuality();
 $("twinBtn").onclick = () => runDigitalTwin();
-$("portfolioBtn").onclick = () => runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
+$("portfolioBtn").onclick = () => runPortfolio();
 $("decomBtn").onclick = () => runDecom();
 $("carbonBtn").onclick = () => runCarbon();
 $("portRiskBtn").onclick = () => runPortRisk();
@@ -6337,12 +6924,12 @@ $("scoreBtn").onclick = () => scoreMission();
 $("xrBtn").onclick = () => tryXR();
 $("noteBtn").onclick = () => addNote();
 $("saveDesignBtn").onclick = () => saveDesign();
-$("qraBtn").onclick = () => runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
-$("mpcBtn").onclick = () => runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
-$("nlfemBtn").onclick = () => runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
+$("qraBtn").onclick = () => runQra();
+$("mpcBtn").onclick = () => runMpcRl();
+$("nlfemBtn").onclick = () => runNonlinearFem();
 $("trialBtn").onclick = () => runTrialLoad();
 $("relayBtn").onclick = () => runRelays();
-$("sampleBtn").onclick = () => sampleGauge(); runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
+$("sampleBtn").onclick = () => sampleGauge();
 $("gaugeFile").onchange = e => {
   const f = e.target.files[0];
   if (f) f.text().then(t => runCalibration(parseGaugeCsv(t), f.name));
@@ -6352,7 +6939,8 @@ $("demFile").onchange = e => {
   if (f) f.text().then(importDem);
 };
 $("calibApplyBtn").onclick = () => {
-  if (!lastCalibration) { sampleGauge(); runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation(); return; }
+  if (!lastCalibration) sampleGauge();
+  if (!lastCalibration) return;
   P.meanInflow = Math.round(lastCalibration.mean);
   P.seasonality = Math.round(lastCalibration.seasonality * 100) / 100;
   P.inflowCv = Math.round(lastCalibration.cv * 100) / 100;
@@ -6360,12 +6948,12 @@ $("calibApplyBtn").onclick = () => {
   S = freshState(); buildControls(); refresh(0);
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
-$("morphBtn").onclick = () => runMorph(); runTrialLoad(); runRelays(); sampleGauge(); runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
-$("gridBtn").onclick = () => runGrid(); runMorph(); runTrialLoad(); runRelays(); sampleGauge(); runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
-$("fem3dBtn").onclick = () => runFem3d(); runGrid(); runMorph(); runTrialLoad(); runRelays(); sampleGauge(); runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
+$("morphBtn").onclick = () => runMorph();
+$("gridBtn").onclick = () => runGrid();
+$("fem3dBtn").onclick = () => runFem3d();
 $("optBtn").onclick = () => runOptimise();
 $("optApplyBtn").onclick = () => applyKnee();
-$("stochBtn").onclick = () => runStochastic(); runFem3d(); runGrid(); runMorph(); runTrialLoad(); runRelays(); sampleGauge(); runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
+$("stochBtn").onclick = () => runStochastic();
 $("tourBtn").onclick = () => tourShow(0);
 $("tourNext").onclick = () => tourShow(tourStep + 1);
 $("tourPrev").onclick = () => tourShow(tourStep - 1);
@@ -6398,47 +6986,72 @@ $("femModeBtn").onclick = e => {
   if (lastFem) drawFem(lastFem);
 };
 
+// Each lab shows a first result when its card scrolls into view, so opening the
+// page does not have to solve every model at once.
+const FIRST_RUNS = {
+  hammerChart: () => runHammer("trip"), govChart: () => runGovernor(false),
+  sweChart: () => runSwe(0), femChart: runFem, seisChart: runSeismic,
+  failChart: () => runFailure(0), sedChart: runSediment, pumpChart: runPumped,
+  mktChart: runMarket, cascChart: () => runCascade(true), ecoChart: runEcology,
+  ucChart: runCommitment, conChart: runConstruction, cliChart: runClimate,
+  ageChart: runAgeing, stochChart: runStochastic, fem3dCanvas: runFem3d,
+  gridChart: runGrid, morphCanvas: runMorph, trialChart: runTrialLoad,
+  relayChart: runRelays, calibChart: sampleGauge, nlfemCanvas: runNonlinearFem,
+  mpcChart: runMpcRl, qraChart: runQra, fsiChart: runFsi, spillChart: runSpillwayHyd,
+  iceChart: runIce, wqChart: runWaterQuality, twinChart: runDigitalTwin,
+  societyChart: runDecom, beyondChart: () => runBeyond("coupled"),
+  deepChart: () => runDeep("replay"), postChart: () => runPost("crest"),
+  nexusChart: () => runBeyond("nexus"), ultimateChart: () => runUltimate("sections"),
+  livingChart: () => runDeep("npz"), allChart: () => runAll("diffusion"),
+  playChart: () => runBeyond("cellular"), riverChart: () => runPost("waterValue"),
+  integChart: () => runInteg("mega"), unifiedChart: runUnifiedDemo,
+  beyondUniChart: () => runBeyond("arch"), postBeyondChart: () => runPostBeyond("stoch"),
+  validationChart: runValidation, postUltChart: () => runPostUlt("watershed"),
+  transUltChart: () => runTransUlt("sddp"), metaUltChart: () => runMetaUlt("loadFlow"),
+  postMetaChart: () => runPostMeta("gic"), transMetaChart: () => runTransMeta("property"),
+  ultraChart: () => runUltra("gis"), hyperChart: () => runHyper("gum"),
+  interChart: () => runInter("matrix"),
+};
+function scheduleFirstRuns() {
+  const pending = new Map();
+  for (const id in FIRST_RUNS) { const c = $(id); if (c) pending.set(c, FIRST_RUNS[id]); }
+  const queue = [];
+  const next = () => {
+    const c = queue.shift();
+    if (!c) return;
+    const run = pending.get(c);
+    // A lab the user already ran keeps their result.
+    if (run && !c.__redraw && !c.__touched) {
+      try { run(); } catch (e) { console.error(c.id, e); }
+    }
+    pending.delete(c);
+    if (queue.length) setTimeout(next, 0);
+  };
+  document.addEventListener("click", e => {
+    const card = e.target.closest && e.target.closest("button") && e.target.closest(".card");
+    if (card) card.querySelectorAll("canvas").forEach(c => { c.__touched = true; });
+  }, true);
+  if (typeof IntersectionObserver === "undefined") {
+    queue.push(...pending.keys()); next(); return;
+  }
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) {
+      io.unobserve(e.target); queue.push(e.target);
+      if (queue.length === 1) setTimeout(next, 0);
+    }
+  }, { rootMargin: "300px" });
+  pending.forEach((_, c) => io.observe(c));
+}
+
 loadWasm().then(() => {
   applyHashState();
   buildControls(); buildTiers(); refresh(0);
-  runHammer("trip"); runGovernor(false); runSwe(0); runFem(); runSeismic(); runFailure(0); runSediment(); updateSurveillance(); runPumped(); runMarket(); runCascade(true); runEcology(); runCommitment(); runConstruction(); runClimate(); runAgeing(); runStochastic(); runFem3d(); runGrid(); runMorph(); runTrialLoad(); runRelays(); sampleGauge(); runNonlinearFem(); runMpcRl(); runQra(); runFsi(); runSpillwayHyd(); runIce(); runWaterQuality(); runDigitalTwin(); runPortfolio(); runBeyond('coupled'); runDeep('replay'); runPost('crest'); runBeyond('nexus'); runUltimate('embankment'); runPostUlt('watershed'); runTransUlt('sddp'); runMetaUlt('loadFlow'); runPostMeta('gic'); runTransMeta('property'); runUltra('gis'); runHyper('gum'); runInter('matrix'); runDeep('npz'); runAll('diffusion'); runBeyondAll('cellular'); runPost('waterValue'); runInteg('mega'); runUnifiedDemo(); runBeyond('arch'); runPostBeyond('stoch'); runValidation();
+  scheduleFirstRuns();
   requestAnimationFrame(frame);
-}).catch(e => { $("clock").textContent = "core failed to load: " + e.message; });
-
-// ---------- Consolidation: search, favourites, a11y ----------
-(function consolidation() {
-  const input = $("labSearch");
-  if (!input) return;
-  const cards = [...document.querySelectorAll(".card")];
-  const favs = new Set(JSON.parse(localStorage.getItem("damFavs") || "[]"));
-  cards.forEach(c => {
-    const h = c.querySelector("h2");
-    if (!h) return;
-    c.setAttribute("tabindex", "0");
-    const star = document.createElement("button");
-    star.textContent = favs.has(h.textContent) ? "★" : "☆";
-    star.setAttribute("aria-label", "Favourite " + h.textContent);
-    star.onclick = () => {
-      const k = h.textContent;
-      favs.has(k) ? favs.delete(k) : favs.add(k);
-      localStorage.setItem("damFavs", JSON.stringify([...favs]));
-      star.textContent = favs.has(k) ? "★" : "☆";
-    };
-    h.appendChild(star);
-  });
-  input.addEventListener("input", () => {
-    const q = input.value.toLowerCase();
-    let shown = 0;
-    cards.forEach(c => {
-      const hit = !q || c.textContent.toLowerCase().includes(q);
-      c.style.display = hit ? "" : "none";
-      if (hit) shown++;
-    });
-    $("labSearchHint").textContent =
-      q ? `${shown} card(s) match “${input.value}”` :
-      "Type to filter cards. Star a card title to favourite it.";
-  });
-})();
+}).catch(e => {
+  console.error(e);
+  $("clock").textContent = "core failed to load: " + e.message;
+});
 
 // ---------- Beyond consolidation: replay, scenarios, research ----------
 (function beyondConsolidation() {
@@ -6487,8 +7100,8 @@ loadWasm().then(() => {
   const el = document.createElement("p");
   el.className = "hint";
   el.textContent = "Dam & Hydropower Simulator v3.0.0 — 30 Dec 2026. " +
-    "Validated against 7 real plants (MAPE ~4%). See docs/RELEASE_NOTES.md";
-  document.body.appendChild(el);
+    "See docs/RELEASE_NOTES.md for what is modelled and what is illustrative.";
+  document.querySelector("footer").appendChild(el);
 })();
 
 // ---------- Detailed simulation ----------
@@ -6505,10 +7118,9 @@ loadWasm().then(() => {
   card.querySelector("#detailedBtn").onclick = () => {
     if (!out) return;
     const b = labCall("dam_detailed_simulation", () => {});
-    plotLines(card.querySelector("#detailedChart"), [
-      { data: [...b.slice(120,126)], color: "#4cc38a" },
-      { data: [...b.slice(127,136)].map(v => v*25), color: "#e5a13d" }],
-      { dec: 0, label: "layer temps °C (green), hill-chart η×25 (amber)" });
+    plotPanels(card.querySelector("#detailedChart"), [
+      { label: "Reservoir layer temperature, °C", series: [{ data: b.slice(120, 126), color: C.aqua }] },
+      { label: "Turbine efficiency across the hill chart, %", series: [{ data: b.slice(127, 136).map(v => v * 100), color: C.yellow }] }]);
     card.querySelector("#detailedHint").innerHTML =
       `Thermocline ${fmt(b[126],0)} m; hill-chart peak η=${fmt(b[136],3)}; ` +
       `surge ±${fmt(b[137],1)} m; crack ${fmt(b[138],1)} m, joint ` +
@@ -6855,6 +7467,7 @@ loadWasm().then(() => {
       `${fmt(b[122],0)} benchmarked, ${fmt(b[123],0)} plausible, ` +
       `${fmt(b[124],0)} unvalidated; mean uncertainty ` +
       `±${fmt(b[125],0)}%.`;
+    window.__reveal(card);
     card.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   window.__showPassport = showPassport;
@@ -6888,11 +7501,8 @@ loadWasm().then(() => {
       values.forEach((v, i) => mem[inp + 1260 + i] = v);
     });
     window.__lastCalibration = b.slice(120, 234);
-    plotLines(card.querySelector("#credibilityChart"), [
-      { data: b.slice(140, 152), color: "#4cc38a" },
-      { data: b.slice(152, 164), color: "#3fb6d9" },
-      { data: b.slice(164, 176), color: "#e5a13d" },
-    ], { dec: 3, label: "next 12 months: mean / p10 / p90 TWh" });
+    plotLines(card.querySelector("#credibilityChart"), [{ data: b.slice(140, 152), color: C.aqua, name: "mean" }, { data: b.slice(152, 164), color: C.blue, name: "P10" }, { data: b.slice(164, 176), color: C.yellow, name: "P90" }],
+      { label: "Energy in the next 12 months, TWh", x: [1, 12], xlabel: "month" });
     card.querySelector("#credibilityHint").innerHTML =
       `🎲 <b>Bayesian calibration (${label}, n=${fmt(b[120],0)}):</b> ` +
       `η scale ${fmt(b[121],3)}±${fmt(b[122],3)}, inflow scale ` +
@@ -6948,10 +7558,8 @@ loadWasm().then(() => {
       mem[inp + 1259] = 63;
     });
     window.__lastAssimilation = b.slice(120, 224);
-    plotLines(card.querySelector("#credibilityChart"), [
-      { data: b.slice(200, 212), color: "#3fb6d9" },
-      { data: b.slice(212, 224), color: "#4cc38a" },
-    ], { dec: 2, label: "posterior forecast level / ecology" });
+    plotLines(card.querySelector("#credibilityChart"), [{ data: b.slice(200, 212), color: C.blue, name: "level" }, { data: b.slice(212, 224), color: C.aqua, name: "ecology" }],
+      { label: "Posterior forecast, state index" });
     card.querySelector("#credibilityHint").innerHTML =
       `🛰 <b>EnKF assimilation (${label}):</b> accepted ` +
       `${fmt(b[120],0)}/6, rejected ${fmt(b[121],0)}; ensemble spread ` +
@@ -7127,11 +7735,9 @@ loadWasm().then(() => {
       mem[inp + 1244] = forcing;
     });
     window.__lastAdaptive = b.slice(120, 214);
-    plotLines(chart, [
-      { data: b.slice(160, 184), color: "#3fb6d9" },
-      { data: b.slice(190, 214).map(v =>
-        v / Math.max(...b.slice(190, 214), 1)), color: "#e5a13d" },
-    ], { dec: 2, label: "reservoir level / normalised river flow" });
+    plotPanels(chart, [
+      { label: "Reservoir level", series: [{ data: b.slice(160, 184), color: C.blue }] },
+      { label: "River flow", series: [{ data: b.slice(190, 214), color: C.yellow }] }], { linked: true });
     const names = ["2D reservoir","1D river","groundwater","grid swing"];
     hint.innerHTML =
       `🧩 <b>Adaptive co-simulation:</b> ` +
@@ -7164,10 +7770,9 @@ loadWasm().then(() => {
       result: b.slice(120, 194),
       fmi: bytesText(b, 300, Math.round(b[131])),
     };
-    plotLines(chart, [
-      { data: b.slice(140, 164), color: "#e5b567" },
-      { data: b.slice(170, 194).map(v => v * 100), color: "#3fb6d9" },
-    ], { dec: 0, label: "monthly energy GWh / level %" });
+    plotPanels(chart, [
+      { label: "Monthly energy, GWh", lo: 0, x: [1, 24], xlabel: "month", series: [{ data: b.slice(140, 164), color: C.yellow }] },
+      { label: "Level, %", x: [1, 24], xlabel: "month", series: [{ data: b.slice(170, 194).map(v => v * 100), color: C.blue }] }], { linked: true });
     hint.innerHTML =
       `🔌 <b>External co-simulation (${label}):</b> ` +
       `${fmt(b[121],0)} GWh, revenue ${money(b[122] * 1e6)}, cost ` +
@@ -7457,10 +8062,8 @@ loadWasm().then(() => {
     const b = labCall("dam_real_dataset", (mem, inp) => {
       mem[inp + 1428] = train;
     });
-    plotLines(chart, [
-      { data: b.slice(140, 164), color: "#4cc38a" },
-      { data: b.slice(170, 194), color: "#e5b567" },
-    ], { label: "holdout GWh: observed vs predicted" });
+    plotLines(chart, [{ data: b.slice(140, 164), color: C.aqua, name: "observed" }, { data: b.slice(170, 194), color: C.yellow, name: "predicted" }],
+      { label: "Hold-out months, GWh", x: [1, 24], xlabel: "month" });
     say(`🏜 <b>Real Hoover monthly dataset:</b> ${fmt(b[120],0)} months ` +
       `(2015–2024, USBR RISE), mean generation ${fmt(b[123],0)} GWh/month. ` +
       `Fit on first ${fmt(b[121],0)} months: η=${fmt(b[124],3)}, ` +
@@ -7817,10 +8420,8 @@ loadWasm().then(() => {
   });
   card.querySelector("#siteTransferBtn").onclick = () => {
     const b = labCall("dam_site_transfer", () => {});
-    plotLines(chart, [
-      { data: b.slice(140, 164), color: "#3fb6d9" },
-      { data: b.slice(170, 194), color: "#e5b567" },
-    ], { dec: 0, label: "Coulee observed vs Hoover-transfer GWh" });
+    plotLines(chart, [{ data: b.slice(140, 164), color: C.blue, name: "observed" }, { data: b.slice(170, 194), color: C.yellow, name: "transferred from Hoover" }],
+      { label: "Grand Coulee, GWh", x: [1, 24], xlabel: "month" });
     say(`🏔 <b>Transfer:</b> Hoover fit applied unchanged to ` +
       `${fmt(b[121],0)} Coulee months (mean ${fmt(b[122],0)} GWh): ` +
       `MAPE ${fmt(b[123],1)}% vs Coulee's own fit ${fmt(b[124],1)}% ` +
@@ -8335,28 +8936,11 @@ loadWasm().then(() => {
     const series = mesh && mesh.dynSeries;
     if (!series || !series.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    const plot = (idx, color, label) => {
-      let lo = Infinity, hi = -Infinity;
-      for (const r of series) { lo = Math.min(lo, r[idx]); hi = Math.max(hi, r[idx]); }
-      const mid = (lo + hi) / 2, span = Math.max(1e-9, hi - lo);
-      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
-      series.forEach((r, i) => {
-        const x = 50 + (W - 70) * i / (series.length - 1);
-        const y = H/2 - (r[idx] - mid) / span * (H - 50);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-      ctx.fillStyle = color; ctx.font = "15px sans-serif";
-      ctx.fillText(`${label} ${fmt(lo,2)}..${fmt(hi,2)}`, 55,
-        idx === 1 ? 22 : 44);
-    };
-    plot(1, "#f2c14e", "accel g");
-    plot(2, "#6fd3e7", "crown mm");
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "14px sans-serif";
-    ctx.fillText(`t 0..${fmt(series[series.length-1][0],0)} s`, W - 110, H - 10);
+    const span = { x: [series[0][0], series[series.length - 1][0]], xlabel: "s" };
+    plotPanels(chart, [
+      { ...span, label: "Ground acceleration, g", series: [{ data: series.map(r => r[1]), color: C.grey }] },
+      { ...span, label: "Crown displacement, mm", series: [{ data: series.map(r => r[2]), color: C.blue }] },
+    ], { linked: true });
   }
   let playTimer = null;
   $("#wall3dPlayBtn").onclick = () => {
@@ -8525,22 +9109,9 @@ loadWasm().then(() => {
     const chart = $("#wfChart");
     if (!series.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
     const vals = [];
     for (let i = idx; i < series.length; i += stride) vals.push(series[i]);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) { hi = lo + 1; }
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   const run = (name) => labCall(name, wallInputs);
   $("#wfContactBtn").onclick = () => {
@@ -8705,20 +9276,7 @@ loadWasm().then(() => {
     const chart = $("#wbChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) hi = lo + 1;
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   $("#wbUnifiedBtn").onclick = () => {
     const b = run("dam_wall_unified_feed");
@@ -8951,20 +9509,7 @@ loadWasm().then(() => {
     const chart = $("#wqChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) hi = lo + 1;
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   $("#wqRichardsonBtn").onclick = () => {
     const b = run("dam_wall_richardson");
@@ -9184,20 +9729,7 @@ loadWasm().then(() => {
     const chart = $("#intChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) hi = lo + 1;
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   // Live coupling: poll sim time, solve coarse wall every 30 days.
   let lastLiveDay = -1e9;
@@ -9377,20 +9909,7 @@ loadWasm().then(() => {
     const chart = $("#calChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) hi = lo + 1;
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   $("#calCsv").addEventListener("change", async (ev) => {
     const file = ev.target.files[0];
@@ -9573,20 +10092,7 @@ loadWasm().then(() => {
     const chart = $("#twinChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) hi = lo + 1;
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   $("#twinWaterBtn").onclick = () => {
     const b = run("dam_water_cal");
@@ -9748,20 +10254,7 @@ loadWasm().then(() => {
     const chart = $("#solChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) hi = lo + 1;
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   $("#solHex20Btn").onclick = () => {
     const b = run("dam_hex20_real");
@@ -9907,20 +10400,7 @@ loadWasm().then(() => {
     const chart = $("#pubChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
-    const ctx = chart.getContext("2d");
-    const W = chart.width, H = chart.height;
-    ctx.fillStyle = "#0b1622"; ctx.fillRect(0, 0, W, H);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-9) hi = lo + 1;
-    ctx.strokeStyle = "#6fd3e7"; ctx.lineWidth = 2; ctx.beginPath();
-    vals.forEach((v, i) => {
-      const x = 50 + (W - 70) * i / Math.max(1, vals.length - 1);
-      const y = H - 30 - (v - lo) / (hi - lo) * (H - 60);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.fillStyle = "#cfe3f5"; ctx.font = "15px sans-serif";
-    ctx.fillText(`${label}: ${fmt(lo,2)} .. ${fmt(hi,2)}`, 55, 24);
+    plotLines(chart, [{ data: vals }], { label });
   }
   $("#pubGithubBtn").onclick = () => {
     const b = run("dam_github_ready");
@@ -10402,3 +10882,202 @@ loadWasm().then(() => {
     say(`📦 <b>Packaging:</b> ${fmt(b[120],0)} files, manifest ${b[123]?'present':'missing'}.`);
   };
 })();
+
+// ---------- Navigation: tabs, search, favourites ----------
+(function navigation() {
+  const stage = document.querySelector(".stage"), aside = document.querySelector("aside.panel");
+  const nav = $("tabs"), search = $("labSearch"), hint = $("labSearchHint");
+  if (!stage || !aside || !nav || !search) return;
+  const load = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; }
+  };
+  const save = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+  };
+  // First match wins; the order puts specific headings before general ones.
+  const TABS = [
+    ["plant", "Live plant", /cross-section|^history|^readouts/i],
+    ["wall", "3D wall", /3d (dam )?wall|quality & coupling frontier|integration frontier|calibration frontier|twin frontier|real-solver frontier|publish frontier|depth frontier|frontier after depth|v\d\.\d /i],
+    ["data", "Data & validation", /real-world|validation|catchment data|credibility|sensitivities, stress|evidence|transfer, live|site twin|replay, scenarios|device qa/i],
+    ["frontier", "Frontier labs", /-frontier labs|post-final labs|-ultimate labs|meta labs|interaction(-complexity)? labs|all-of-it|post-beyond|integration between|unified solver|integrated solver|unified frontier|detailed simulation|detailed operations/i],
+    ["learn", "Learn & share", /experience|classroom|emergency|xr ·/i],
+    ["water", "Water & hydraulics", /water-hammer|flood cfd|cascade lab 3|multi-dam|stochastic|sediment|spillway|ice loads|sph particle|water quality/i],
+    ["structure", "Structure & safety", /fem|seismic|failure|instrument|ageing|trial-load|risk|fluid-structure/i],
+    ["power", "Power & market", /governor|pumped|market|commitment|transient-stability|relays|mpc/i],
+    ["planning", "Planning & environment", /./],
+  ];
+  const ORDER = ["plant", "water", "structure", "power", "planning", "wall", "frontier", "data", "learn"];
+  // Sidebar groups that belong to a tab. Groups listed under "plant" always show.
+  const GROUP_TABS = [
+    [/Dam geometry|Reservoir & water|Turbine & electrical|Economics/, "all"],
+    [/Transients/, "water power"], [/CFD & FEM/, "water structure"], [/Hazards/, "structure water"],
+    [/Plant & market/, "power planning"], [/Lifecycle/, "planning structure"],
+    [/Stochastic|Morphodynamics/, "water"], [/Optimisation/, "planning"], [/3D FEM|Nonlinear FEM/, "structure"],
+    [/Grid stability|MPC/, "power"], [/Trial-load/, "structure power"], [/Risk/, "structure"],
+    [/Frontier labs/, "water structure planning data"], [/./, "frontier"],
+  ];
+  const titleOf = card => {
+    const h = card.querySelector("h2");
+    if (!h) return "";
+    const copy = h.cloneNode(true);
+    copy.querySelectorAll(".star").forEach(n => n.remove());
+    return copy.textContent.trim();
+  };
+
+  const panels = {};
+  for (const [id] of TABS) {
+    const p = document.createElement("section");
+    p.className = "tab-panel"; p.id = "tab-" + id; p.setAttribute("role", "tabpanel");
+    panels[id] = p;
+  }
+  // The scene and its two companion cards stay together in the first tab.
+  const cards = [...document.querySelectorAll(".card")]
+    .filter(c => !aside.contains(c) && c.getAttribute("role") !== "search");
+  const intro = [...stage.children].filter(n => ["scene", "scene3d", "tourBox"].includes(n.id));
+  const sceneBox = document.createElement("div");
+  sceneBox.className = "scene-box";
+  intro.filter(n => n.id !== "tourBox").forEach(n => sceneBox.appendChild(n));
+  panels.plant.appendChild(sceneBox);
+  const tabOf = new Map();
+  for (const card of cards) {
+    const name = titleOf(card).replace(/^[^\p{L}\p{N}]+/u, "");
+    const id = TABS.find(([, , re]) => re.test(name))[0];
+    tabOf.set(card, id);
+    if (card.querySelectorAll("button").length > 24 || card.querySelector("#wall3dCanvas")) card.classList.add("wide");
+    if (card.contains($("readouts"))) card.classList.add("wide");
+    panels[id].appendChild(card);
+  }
+  stage.querySelectorAll(":scope > .row2").forEach(r => { if (!r.children.length) r.remove(); });
+  for (const id of ORDER) stage.appendChild(panels[id]);
+  const plantCards = panels.plant;
+  const readoutCard = $("readouts").closest(".card");
+  plantCards.insertBefore(readoutCard, plantCards.children[1]);
+
+  // Favourites
+  const favs = new Set(load("damFavs", []).map(t => t.replace(/[☆★]+$/, "").trim()));
+  for (const card of cards) {
+    const h = card.querySelector("h2");
+    if (!h) continue;
+    const name = titleOf(card), star = document.createElement("button");
+    star.className = "star"; star.type = "button";
+    const paint = () => {
+      star.textContent = favs.has(name) ? "★" : "☆";
+      star.setAttribute("aria-pressed", String(favs.has(name)));
+      star.setAttribute("aria-label", (favs.has(name) ? "Remove from favourites: " : "Add to favourites: ") + name);
+    };
+    star.onclick = () => {
+      favs.has(name) ? favs.delete(name) : favs.add(name);
+      save("damFavs", [...favs]); paint(); countFavs();
+      if (current === "favs") apply();
+    };
+    paint(); h.appendChild(star);
+  }
+
+  // A chart takes no space until its lab has drawn it.
+  for (const p of Object.values(panels)) p.querySelectorAll("canvas").forEach(c => {
+    if (!["scene", "scene3d", "section", "charts", "wall3dCanvas"].includes(c.id)
+        && !(c.id in FIRST_RUNS) && !c.__redraw) c.dataset.empty = "";
+  });
+
+  // Tab bar
+  let current = "plant";
+  const buttons = {};
+  const addTab = (id, label) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "tab"); b.id = "tabbtn-" + id;
+    b.textContent = label; b.onclick = () => { search.value = ""; select(id); };
+    if (panels[id]) { b.setAttribute("aria-controls", "tab-" + id); panels[id].setAttribute("aria-labelledby", b.id); }
+    nav.appendChild(b); buttons[id] = b;
+  };
+  ORDER.forEach(id => addTab(id, TABS.find(t => t[0] === id)[1]));
+  addTab("favs", "★");
+  const countFavs = () => {
+    buttons.favs.textContent = `★ ${favs.size}`;
+    buttons.favs.setAttribute("aria-label", `Favourites, ${favs.size}`);
+  };
+  countFavs();
+  nav.addEventListener("keydown", e => {
+    const ids = [...ORDER, "favs"], i = ids.indexOf(current);
+    const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : null;
+    if (to === null) return;
+    const id = ids[(to + ids.length) % ids.length];
+    search.value = ""; select(id); buttons[id].focus(); e.preventDefault();
+  });
+
+  function apply() {
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const filtering = words.length > 0 || current === "favs";
+    let shown = 0;
+    for (const card of cards) {
+      // Labels only: result text changes while labs run.
+      let hit = true;
+      if (words.length) {
+        const text = card.__searchText || (card.__searchText = card.textContent.toLowerCase());
+        hit = words.every(w => text.includes(w));
+      } else if (current === "favs") hit = favs.has(titleOf(card));
+      card.hidden = !hit;
+      if (hit) shown++;
+    }
+    for (const id of ORDER)
+      panels[id].hidden = filtering
+        ? !cards.some(c => tabOf.get(c) === id && !c.hidden) : id !== current;
+    sceneBox.hidden = filtering;
+    for (const id in buttons) {
+      const on = !words.length && id === current;
+      buttons[id].setAttribute("aria-selected", String(on)); buttons[id].tabIndex = on ? 0 : -1;
+    }
+    if (words.length) buttons[current].tabIndex = 0;
+    document.querySelectorAll("#controls .ctrl-group").forEach(g => {
+      const t = g.querySelector("summary").textContent;
+      const tabs = GROUP_TABS.find(([re]) => re.test(t))[1].split(" ");
+      g.hidden = !(tabs[0] === "all" || filtering || tabs.includes(current));
+      g.classList.toggle("for-tab", tabs[0] !== "all" && tabs.includes(current));
+    });
+    hint.textContent = words.length ? `${shown} of ${cards.length} cards match`
+      : current === "favs" ? (shown ? "" : "Star a card title to collect it here.") : "";
+    // Charts drawn while hidden have placeholder sizes; ResizeObserver redraws
+    // them. The live canvases need one explicit pass.
+    if (out && !panels.plant.hidden) { drawSection(); drawCharts(); if (!sceneBox.hidden) drawScene(); }
+  }
+  function select(id, keepScroll) {
+    current = id; save("damTab", id); apply();
+    if (!keepScroll && nav.getBoundingClientRect().top <= 0)
+      window.scrollTo({ top: nav.offsetTop, behavior: "auto" });
+  }
+  // Heavy 3D-wall analyses block the page for seconds. Paint a busy state
+  // first, then run them.
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("button");
+    if (!b || b.__go || !/^(wf|wb|wq|int|cal|twin|sol|pub|dep|aft|wall3dSolve)[A-Z]?\w*Btn$/.test(b.id)
+        || tabOf.get(b.closest(".card")) !== "wall") return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (b.getAttribute("aria-busy")) return;
+    b.setAttribute("aria-busy", "true");
+    setTimeout(() => {
+      b.__go = true;
+      try { b.click(); } finally { b.__go = false; b.removeAttribute("aria-busy"); }
+    }, 40);
+  }, true);
+  window.__applyTabs = apply;
+  // Show the tab that holds an element; used by the tour and the palette.
+  window.__reveal = el => {
+    const card = el && el.closest(".card");
+    const id = card ? tabOf.get(card) : "plant";
+    if (id && (id !== current || search.value)) { search.value = ""; select(id, true); }
+  };
+  search.addEventListener("input", apply);
+  search.addEventListener("keydown", e => { if (e.key === "Escape") { search.value = ""; apply(); } });
+  document.addEventListener("keydown", e => {
+    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+      e.preventDefault(); search.focus();
+    }
+  });
+  const saved = load("damTab", "plant");
+  current = ORDER.includes(saved) ? saved : "plant";
+  apply();
+})();
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-passport]")) {
+    e.preventDefault(); e.target.click();
+  }
+});
