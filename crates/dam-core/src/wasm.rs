@@ -195,7 +195,7 @@ pub extern "C" fn dam_swe() {
     b[120] = r.max_depth_m; b[121] = r.inundated_km2; b[122] = r.front_x_m;
     b[123] = r.volume_m3; b[124] = r.max_velocity; b[125] = r.steps;
     b[126] = r.domain_len_m; b[127] = r.domain_wid_m;
-    b[140..140 + r.depth.len()].copy_from_slice(&r.depth);
+    b[140..140 + r.peak_depth.len()].copy_from_slice(&r.peak_depth);
     let off = 140 + r.depth.len();
     b[off..off + r.terrain.len()].copy_from_slice(&r.terrain);
 }

@@ -14,7 +14,10 @@
 //! steady seepage, pseudo-static seismic. A detailed engineering
 //! screening model, not a design-code dam-safety analysis.
 
-use crate::{DamType, Params};
+/// Share of the free thermal strain applied (calibrated vs Hoover seasonal).
+const THERMAL_FACTOR: f64 = 0.35;
+
+use crate::{principal_stresses, DamType, Params};
 
 #[derive(Clone, Debug)]
 pub struct Wall3dParams {
@@ -99,31 +102,117 @@ pub(crate) struct WallElem {
     pub fault: bool,
 }
 
-fn principal_stresses(s: &[f64; 6]) -> (f64, f64) {
-    // Max/min principal of symmetric 3x3 via Jacobi rotations.
-    let mut a = [[s[0], s[3], s[5]], [s[3], s[1], s[4]], [s[5], s[4], s[2]]];
-    for _ in 0..24 {
-        let (mut p, mut q, mut mx) = (0usize, 1usize, 0.0f64);
-        for (i, j) in [(0, 1), (0, 2), (1, 2)] {
-            if a[i][j].abs() > mx { mx = a[i][j].abs(); p = i; q = j; }
+fn invert3(m: &[f64; 9]) -> [f64; 9] {
+    let det = m[0] * (m[4]*m[8] - m[5]*m[7])
+        - m[1] * (m[3]*m[8] - m[5]*m[6])
+        + m[2] * (m[3]*m[7] - m[4]*m[6]);
+    if det.abs() <= 1e-12 {
+        let d = |v: f64| 1.0 / v.max(1.0);
+        return [d(m[0]), 0.0, 0.0, 0.0, d(m[4]), 0.0, 0.0, 0.0, d(m[8])];
+    }
+    [(m[4]*m[8]-m[5]*m[7])/det, (m[2]*m[7]-m[1]*m[8])/det, (m[1]*m[5]-m[2]*m[4])/det,
+     (m[5]*m[6]-m[3]*m[8])/det, (m[0]*m[8]-m[2]*m[6])/det, (m[2]*m[3]-m[0]*m[5])/det,
+     (m[3]*m[7]-m[4]*m[6])/det, (m[1]*m[6]-m[0]*m[7])/det, (m[0]*m[4]-m[1]*m[3])/det]
+}
+
+/// Nodal block-sparse stiffness (3x3 blocks). The pattern is fixed by the
+/// mesh; values are refilled when damage changes the element scales.
+struct BlockMatrix { row: Vec<usize>, col: Vec<u32>, val: Vec<[f64; 9]>, slot: Vec<[u32; 64]> }
+impl BlockMatrix {
+    fn new(nodes: usize, elems: &[WallElem]) -> Self {
+        let mut near: Vec<Vec<u32>> = (0..nodes).map(|n| vec![n as u32]).collect();
+        for e in elems { for &a in &e.nodes { for &b in &e.nodes {
+            if !near[a].contains(&(b as u32)) { near[a].push(b as u32); }
+        }}}
+        let mut row = vec![0usize; nodes + 1];
+        let mut col = Vec::new();
+        for (n, list) in near.iter_mut().enumerate() {
+            list.sort_unstable();
+            col.extend_from_slice(list);
+            row[n + 1] = col.len();
         }
-        if mx < 1e-12 { break; }
-        let theta = 0.5 * (2.0 * a[p][q]).atan2(a[p][p] - a[q][q]);
-        let (c, sn) = (theta.cos(), theta.sin());
-        for k in 0..3 {
-            let akp = a[k][p]; let akq = a[k][q];
-            a[k][p] = c * akp - sn * akq;
-            a[k][q] = sn * akp + c * akq;
+        let slot = elems.iter().map(|e| {
+            let mut m = [0u32; 64];
+            for a in 0..8 { for b in 0..8 {
+                let n = e.nodes[a];
+                let k = col[row[n]..row[n + 1]].binary_search(&(e.nodes[b] as u32)).unwrap();
+                m[a * 8 + b] = (row[n] + k) as u32;
+            }}
+            m
+        }).collect();
+        let val = vec![[0.0; 9]; col.len()];
+        BlockMatrix { row, col, val, slot }
+    }
+    fn fill(&mut self, elems: &[WallElem], damage: &[f64], spring: &[f64]) {
+        for v in &mut self.val { *v = [0.0; 9]; }
+        for (ei, e) in elems.iter().enumerate() {
+            let scale = e.joint_scale * e.mat_scale * (1.0 - damage[ei]);
+            for a in 0..8 { for b in 0..8 {
+                let v = &mut self.val[self.slot[ei][a * 8 + b] as usize];
+                for i in 0..3 { for j in 0..3 {
+                    v[i * 3 + j] += scale * e.ke[(3 * a + i) * 24 + 3 * b + j];
+                }}
+            }}
         }
-        for k in 0..3 {
-            let apk = a[p][k]; let aqk = a[q][k];
-            a[p][k] = c * apk - sn * aqk;
-            a[q][k] = sn * apk + c * aqk;
+        for n in 0..self.row.len() - 1 {
+            let k = self.diag(n);
+            for i in 0..3 { self.val[k][i * 4] += spring[3 * n + i]; }
         }
     }
-    let d = [a[0][0], a[1][1], a[2][2]];
-    (d.iter().cloned().fold(f64::MIN, f64::max),
-     d.iter().cloned().fold(f64::MAX, f64::min))
+    fn diag(&self, n: usize) -> usize {
+        self.row[n] + self.col[self.row[n]..self.row[n + 1]].binary_search(&(n as u32)).unwrap()
+    }
+    fn mul(&self, x: &[f64]) -> Vec<f64> {
+        let mut y = vec![0.0f64; x.len()];
+        for n in 0..self.row.len() - 1 {
+            let (mut a, mut b, mut c) = (0.0, 0.0, 0.0);
+            for k in self.row[n]..self.row[n + 1] {
+                let j = 3 * self.col[k] as usize;
+                let (v, x) = (&self.val[k], &x[j..j + 3]);
+                a += v[0] * x[0] + v[1] * x[1] + v[2] * x[2];
+                b += v[3] * x[0] + v[4] * x[1] + v[5] * x[2];
+                c += v[6] * x[0] + v[7] * x[1] + v[8] * x[2];
+            }
+            y[3 * n] = a; y[3 * n + 1] = b; y[3 * n + 2] = c;
+        }
+        y
+    }
+}
+
+/// Eigenvalues and column eigenvectors of a small symmetric matrix
+/// (cyclic Jacobi).
+pub fn symmetric_eigen(m: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let n = m.len();
+    let mut a = m.to_vec();
+    let mut v = vec![vec![0.0f64; n]; n];
+    for i in 0..n { v[i][i] = 1.0; }
+    let scale = a.iter().flatten().fold(0.0f64, |s, x| s.max(x.abs()));
+    for _sweep in 0..40 {
+        let mut off = 0.0f64;
+        for p in 0..n { for q in p + 1..n {
+            off = off.max(a[p][q].abs());
+            if a[p][q].abs() <= 1e-15 * scale { continue; }
+            // Column update p' = c·p − s·q zeroes a[p][q] for this t.
+            let h = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+            let t = (if h >= 0.0 { 1.0 } else { -1.0 }) / (h.abs() + (h * h + 1.0).sqrt());
+            let c = 1.0 / (t * t + 1.0).sqrt();
+            let sn = t * c;
+            for k in 0..n {
+                let (x, y) = (a[k][p], a[k][q]);
+                a[k][p] = c * x - sn * y; a[k][q] = sn * x + c * y;
+            }
+            for k in 0..n {
+                let (x, y) = (a[p][k], a[q][k]);
+                a[p][k] = c * x - sn * y; a[q][k] = sn * x + c * y;
+            }
+            for k in 0..n {
+                let (x, y) = (v[k][p], v[k][q]);
+                v[k][p] = c * x - sn * y; v[k][q] = sn * x + c * y;
+            }
+        }}
+        if off <= 1e-13 * scale { break; }
+    }
+    ((0..n).map(|i| a[i][i]).collect(), v)
 }
 
 pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
@@ -134,7 +223,6 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         _ => (25, 5, 17),
     };
     let nodes = na * nt * nz;
-    let dof = nodes * 3;
     let height = p.height_m.max(5.0);
     let gravity = p.dam_type == DamType::Gravity;
     let radius0 = if gravity { p.arch_radius_m.max(60.0) * 25.0 }
@@ -361,13 +449,16 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
     let mut force = vec![0.0f64; dof_total];
     let rho_c = p.concrete_density.max(1000.0);
     let alpha_t = 1.0e-5f64;
-    let temp_mean = temp_c.iter().sum::<f64>() / nodes as f64;
+    // Mean over the wall only; the rock is held at its own reference.
+    let temp_mean = temp_c[..nodes].iter().sum::<f64>() / nodes as f64;
 
+    let mut thermal_force: Vec<[f64; 24]> = Vec::with_capacity(specs.len());
     for spec in &specs {
         let en = spec.nodes;
         let mut ke = vec![0.0f64; 24 * 24];
         let mut volume = 0.0;
         let mut f_body = [0.0f64; 24];
+        let mut f_thermal = [0.0f64; 24];
         for &gx in &gauss { for &gy in &gauss { for &gz in &gauss {
             let mut dn_dxi = [[0.0f64; 3]; 8];
             let mut shape = [0.0f64; 8];
@@ -423,7 +514,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
             // pore-pressure gradient, thermal eigenstrain.
             let t_gp: f64 = (0..8).map(|c| shape[c] * temp_c[en[c]]).sum();
             let eps_th = if spec.rock { 0.0 }
-                else { alpha_t * (t_gp - temp_mean) * 0.35 }; // calibrated vs Hoover seasonal
+                else { alpha_t * (t_gp - temp_mean) * THERMAL_FACTOR }; // calibrated vs Hoover seasonal
             let sig_th = [
                 (dmat[0][0] + dmat[0][1] + dmat[0][2]) * eps_th,
                 (dmat[1][0] + dmat[1][1] + dmat[1][2]) * eps_th,
@@ -440,28 +531,28 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
                 for i in 0..3 { grad_p[i] += dn[i] * pore_kpa[en[c]] * 1000.0; }
             }
             let rho_e = if spec.rock { 2600.0 } else { rho_c };
+            // Massless foundation: ground motion is applied at the dam, so
+            // rock contributes stiffness but no inertia force.
+            let rho_seismic = if spec.rock { 0.0 } else { rho_c };
             let pore_fac = if spec.rock { 0.12 } else { 0.35 };
             for c in 0..8 {
                 let n = shape[c] * wdet;
                 f_body[3*c]   += -grad_p[0] * n * pore_fac;
-                f_body[3*c+1] += (rho_e * 9.81 * w.seismic_g.max(0.0)
+                f_body[3*c+1] += (rho_seismic * 9.81 * w.seismic_g.max(0.0)
                     - grad_p[1] * pore_fac) * n;
                 // Rock self-weight is largely in-situ equilibrated.
                 let grav_fac = if spec.rock { 0.30 } else { 1.0 };
                 f_body[3*c+2] += (-rho_e * 9.81 * grav_fac
                     - grad_p[2] * pore_fac) * n;
-                for i in 0..24 {
-                    // thermal force added once per node loop guard below
-                    let _ = i;
-                }
             }
             for i in 0..24 {
-                f_body[i] += wdet * (0..6).map(|k| b[k][i] * sig_th[k]).sum::<f64>();
+                f_thermal[i] += wdet * (0..6).map(|k| b[k][i] * sig_th[k]).sum::<f64>();
             }
         }}}
         for c in 0..8 { for k in 0..3 {
             force[3 * en[c] + k] += f_body[3 * c + k];
         }}
+        thermal_force.push(f_thermal);
         elems.push(WallElem { nodes: en, ke, vol: volume,
             joint_scale: spec.joint_scale, mat_scale: spec.mat_scale,
             rock: spec.rock, fault: spec.fault });
@@ -472,6 +563,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         .map(|e| e.nodes).collect();
     let fault_elements = elems.iter().filter(|e| e.fault).count();
 
+    let mut water_mass = vec![0.0f64; total_nodes];
     // --- Face loads: hydrostatic + Westergaard + sediment + ice.
     let mut uplift_mn = 0.0;
     for iz in 0..nz - 1 { for ia in 0..na - 1 {
@@ -501,6 +593,10 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         // Sediment: equivalent fluid 1.3 t/m3 lateral coefficient 0.4.
         let sed_depth = (w.sediment_m.max(0.0) - cen[2]).max(0.0);
         pressure += 0.4 * 1300.0 * 9.81 * sed_depth;
+        // Westergaard added mass, kg, lumped to the wetted face nodes.
+        for &n in &quad {
+            water_mass[n] += 0.875 * 1000.0 * (depth * water_z.max(1.0)).sqrt() * area / 4.0;
+        }
         let f = pressure * area / 4.0;
         for &n in &quad { for k in 0..3 {
             force[3 * n + k] += -normal[k] * f;
@@ -515,11 +611,16 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         }
     }}
     // Uplift on base nodes from pore field.
-    for ia in 0..na { for it in 0..nt {
-        let id = node_id(ia, it, 0);
-        uplift_mn += pore_kpa[id]; // kPa, scaled below by tributary area
+    for ia in 0..na - 1 { for it in 0..nt - 1 {
+        let q = [node_id(ia, it, 0), node_id(ia + 1, it, 0),
+                 node_id(ia + 1, it + 1, 0), node_id(ia, it + 1, 0)];
+        // Plan area (shoelace) of the base quad.
+        let area = 0.5 * (0..4).map(|k| {
+            let (a, b) = (coords[q[k]], coords[q[(k + 1) % 4]]);
+            a[0] * b[1] - b[0] * a[1]
+        }).sum::<f64>().abs();
+        uplift_mn += q.iter().map(|&n| pore_kpa[n]).sum::<f64>() / 4.0 * area / 1.0e3;
     }}
-    uplift_mn *= (p.crest_len_m * p.base_width_m) / (na * nt) as f64 / 1.0e3; // kPa*m2=kN -> MN
 
     // --- Springs: foundation (iz=0) and abutments (ia ends).
     let k_spring = e_mod * w.rock_ratio.clamp(0.02, 2.0) * 0.9;
@@ -552,57 +653,32 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
     let mut disp = vec![0.0f64; dof_total];
     let mut cg_total = 0usize;
     let iterations = if w.damage_on { 3 } else { 1 };
+    let mut stiffness = BlockMatrix::new(total_nodes, &elems);
+    let mechanical = force;
+    let mut force = mechanical.clone();
     for _round in 0..iterations {
-        // Jacobi preconditioner from diagonal.
-        let mut diag = spring.clone();
+        stiffness.fill(&elems, &elem_damage, &spring);
+        // Thermal load follows the current (joint- and damage-reduced) modulus.
+        force.copy_from_slice(&mechanical);
         for (ei, e) in elems.iter().enumerate() {
+            if e.rock { continue; }
             let scale = e.joint_scale * e.mat_scale * (1.0 - elem_damage[ei]);
             for c in 0..8 { for k in 0..3 {
-                diag[3 * e.nodes[c] + k] += scale * e.ke[(3*c+k) * 24 + 3*c+k];
+                force[3 * e.nodes[c] + k] += scale * thermal_force[ei][3 * c + k];
             }}
+        }
+        // Jacobi preconditioner from diagonal.
+        let mut diag = vec![0.0f64; dof_total];
+        for n in 0..total_nodes {
+            let v = stiffness.val[stiffness.diag(n)];
+            for k in 0..3 { diag[3 * n + k] = v[k * 4]; }
         }
         // Block-Jacobi: inverse 3x3 nodal diagonal blocks.
         let mut block_inv = vec![[0.0f64; 9]; total_nodes];
         if w.solver_pc >= 1 {
-            let mut blocks = vec![[0.0f64; 9]; total_nodes];
             for n in 0..total_nodes {
-                for k in 0..3 {
-                    blocks[n][k * 3 + k] += spring[3 * n + k];
-                }
-            }
-            for (ei, e) in elems.iter().enumerate() {
-                let scale = e.joint_scale * e.mat_scale
-                    * (1.0 - elem_damage[ei]);
-                for c in 0..8 {
-                    let n = e.nodes[c];
-                    for a in 0..3 { for b in 0..3 {
-                        blocks[n][a * 3 + b] += scale
-                            * e.ke[(3*c+a) * 24 + 3*c+b];
-                    }}
-                }
-            }
-            for n in 0..total_nodes {
-                let m = blocks[n];
-                let det = m[0] * (m[4]*m[8] - m[5]*m[7])
-                    - m[1] * (m[3]*m[8] - m[5]*m[6])
-                    + m[2] * (m[3]*m[7] - m[4]*m[6]);
-                if det.abs() > 1e-12 {
-                    block_inv[n] = [
-                        (m[4]*m[8]-m[5]*m[7])/det,
-                        (m[2]*m[7]-m[1]*m[8])/det,
-                        (m[1]*m[5]-m[2]*m[4])/det,
-                        (m[5]*m[6]-m[3]*m[8])/det,
-                        (m[0]*m[8]-m[2]*m[6])/det,
-                        (m[2]*m[3]-m[0]*m[5])/det,
-                        (m[3]*m[7]-m[4]*m[6])/det,
-                        (m[1]*m[6]-m[0]*m[7])/det,
-                        (m[0]*m[4]-m[1]*m[3])/det,
-                    ];
-                } else {
-                    for k in 0..3 {
-                        block_inv[n][k*3+k] = 1.0 / diag[3*n+k].max(1.0);
-                    }
-                }
+                let m = stiffness.val[stiffness.diag(n)];
+                block_inv[n] = invert3(&m);
             }
         }
         let apply_pc = |r: &[f64]| -> Vec<f64> {
@@ -621,23 +697,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
                 (0..dof_total).map(|i| r[i] / diag[i].max(1.0)).collect()
             }
         };
-        let matvec = |x: &[f64]| -> Vec<f64> {
-            let mut y: Vec<f64> = (0..dof_total).map(|i| spring[i] * x[i]).collect();
-            for (ei, e) in elems.iter().enumerate() {
-                let scale = e.joint_scale * e.mat_scale * (1.0 - elem_damage[ei]);
-                let mut xe = [0.0f64; 24];
-                for c in 0..8 { for k in 0..3 {
-                    xe[3*c+k] = x[3 * e.nodes[c] + k];
-                }}
-                for i in 0..24 {
-                    let mut s = 0.0;
-                    for j in 0..24 { s += e.ke[i * 24 + j] * xe[j]; }
-                    let c = i / 3; let k = i % 3;
-                    y[3 * e.nodes[c] + k] += scale * s;
-                }
-            }
-            y
-        };
+        let matvec = |x: &[f64]| stiffness.mul(x);
         // Deflation coarse correction (pc=2): 6 near-null modes
         // (translations + height-weighted), E = Z^T A Z inverted.
         let mut defl_z: Vec<Vec<f64>> = Vec::new();
@@ -748,7 +808,8 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
             // Element centroid stress -> tensile damage update.
             for (ei, e) in elems.iter().enumerate() {
                 if e.rock { continue; }
-                let s = elem_centroid_stress(&e.nodes, &coords, &disp, &dmat);
+                let s = wall_stress(e, &coords, &disp, &dmat, &temp_c, temp_mean)
+                    .map(|v| v * e.joint_scale);
                 let (p1, _) = principal_stresses(&s);
                 if p1 > ft {
                     let target = (1.0 - ft / p1).clamp(0.0, 0.92);
@@ -760,6 +821,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
 
     // --- Nodal stress recovery (element centroid averaged to nodes).
     let mut vm_sum = vec![0.0f64; total_nodes];
+    let mut p3_sum = vec![0.0f64; total_nodes];
     let mut p1_sum = vec![0.0f64; total_nodes];
     let mut dmg_sum = vec![0.0f64; total_nodes];
     let mut cnt = vec![0.0f64; total_nodes];
@@ -767,8 +829,10 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
     let mut max_comp = 0.0f64; let mut rock_max_vm = 0.0f64;
     let mut fault_shear_mpa = 0.0f64;
     for (ei, e) in elems.iter().enumerate() {
-        let raw = elem_centroid_stress(&e.nodes, &coords, &disp, &dmat);
-        let s = raw.map(|v| v * e.mat_scale);
+        // Stress actually carried: joints, rock ratio and damage all reduce it.
+        let carried = e.joint_scale * e.mat_scale * (1.0 - elem_damage[ei]);
+        let s = wall_stress(e, &coords, &disp, &dmat, &temp_c, temp_mean)
+            .map(|v| v * carried);
         let vm = (0.5 * ((s[0]-s[1]).powi(2) + (s[1]-s[2]).powi(2)
             + (s[2]-s[0]).powi(2))
             + 3.0 * (s[3].powi(2) + s[4].powi(2) + s[5].powi(2))).sqrt() / 1e6;
@@ -786,6 +850,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         }
         for &n in &e.nodes {
             vm_sum[n] += vm; p1_sum[n] += p1 / 1e6;
+            p3_sum[n] += p3 / 1e6;
             dmg_sum[n] += elem_damage[ei]; cnt[n] += 1.0;
         }
     }
@@ -831,22 +896,15 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
 
     // Lumped nodal mass from element volumes (+ Westergaard added
     // water mass on upstream wall nodes for dynamics).
-    let mut node_mass = vec![0.0f64; total_nodes];
-    for e in &elems {
-        let rho_e = if e.rock { 2600.0 } else { rho_c };
-        for &n in &e.nodes { node_mass[n] += e.vol * rho_e / 8.0; }
+    // Rock is massless: it adds compliance without spurious rock modes.
+    let mut node_mass = water_mass;
+    for e in elems.iter().filter(|e| !e.rock) {
+        for &n in &e.nodes { node_mass[n] += e.vol * rho_c / 8.0; }
     }
-    for iz in 0..nz { for ia in 0..na {
-        let id = node_id(ia, 0, iz);
-        let depth = (water_z - coords[id][2]).max(0.0);
-        let trib = (p.crest_len_m / na as f64) * (height / nz as f64);
-        node_mass[id] += 0.875 * 1000.0 * (depth * water_z.max(1.0)).sqrt()
-            * trib / 9.81 * 9.81 / 10.0;
-    }}
     // First frequency: Rayleigh quotient on static shape.
     let (mut num, mut den) = (0.0f64, 0.0f64);
     for i in 0..dof_total {
-        num += force[i] * disp[i];
+        num += mechanical[i] * disp[i];
         den += node_mass[i / 3] * disp[i] * disp[i];
     }
     let first_freq_hz = if den > 0.0 && num > 0.0 {
@@ -880,7 +938,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         uplift_mn, seepage_m3_day, first_freq_hz,
         cg_iterations: cg_total, equilibrium_error, concrete_mm3,
         heel_tension_mpa: principal1[heel],
-        toe_compression_mpa: von_mises[toe],
+        toe_compression_mpa: (-p3_sum[toe] / cnt[toe].max(1.0)).max(0.0),
         joint_opening_mm, safety_margin,
         total_nodes, rock_elements: rock_elems.len(),
         fault_elements, fault_slip_mm, rock_max_vm_mpa: rock_max_vm,
@@ -891,10 +949,24 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         coords, disp_mm, von_mises, principal1, damage, pore_kpa, temp_c,
     };
     if w.dyn_on {
-        run_dynamics(&mut result, &elems, &spring, &elem_damage,
-            &node_mass, &disp, &dmat, p, w, height, crown, ft);
+        run_dynamics(&mut result, &elems, &stiffness, &elem_damage,
+            &node_mass, &disp, &dmat, temp_mean, w, crown, ft);
     }
     result
+}
+
+/// Undamaged elastic stress at the element centroid, D·(ε − ε_thermal).
+fn wall_stress(
+    e: &WallElem, coords: &[[f64; 3]], disp: &[f64], dmat: &[[f64; 6]; 6],
+    temp_c: &[f64], temp_mean: f64,
+) -> [f64; 6] {
+    let mut s = elem_centroid_stress(&e.nodes, coords, disp, dmat);
+    if !e.rock {
+        let t = e.nodes.iter().map(|&n| temp_c[n]).sum::<f64>() / 8.0;
+        let eps = 1.0e-5 * (t - temp_mean) * THERMAL_FACTOR;
+        for v in &mut s[..3] { *v -= (dmat[0][0] + 2.0 * dmat[0][1]) * eps; }
+    }
+    s
 }
 
 fn elem_centroid_stress(
@@ -958,10 +1030,10 @@ fn elem_centroid_stress(
 /// node_mass. Screening dynamics, not nonlinear time-history FSI.
 #[allow(clippy::too_many_arguments)]
 fn run_dynamics(
-    result: &mut Wall3dResult, elems: &[WallElem], spring: &[f64],
+    result: &mut Wall3dResult, elems: &[WallElem], stiffness: &BlockMatrix,
     elem_damage: &[f64], node_mass: &[f64], static_disp: &[f64],
-    dmat: &[[f64; 6]; 6], p: &Params, w: &Wall3dParams,
-    height: f64, crown: usize, ft: f64,
+    dmat: &[[f64; 6]; 6], temp_mean: f64, w: &Wall3dParams,
+    crown: usize, ft: f64,
 ) {
     let total_nodes = result.total_nodes;
     let dof = total_nodes * 3;
@@ -972,65 +1044,70 @@ fn run_dynamics(
         x ^= x >> 31;
         (x >> 11) as f64 / (1u64 << 53) as f64
     };
-    // Ritz basis shapes.
-    let nb = 8usize;
-    let mut basis: Vec<Vec<f64>> = vec![vec![0.0; dof]; nb];
-    for n in 0..total_nodes {
-        let c = result.coords[n];
-        let zf = ((c[2] / height + 0.35) / 1.35).clamp(0.0, 1.0);
-        let side = (c[0] / (p.crest_len_m * 0.5).max(1.0)).clamp(-1.2, 1.2);
-        let shapes: [[f64; 3]; 8] = [
-            [static_disp[3*n], static_disp[3*n+1], static_disp[3*n+2]],
-            [0.0, zf.powf(1.5), 0.0],
-            [0.0, (1.5 * std::f64::consts::PI * zf).sin() * zf, 0.0],
-            [zf.powf(1.5), 0.0, 0.0],
-            [0.0, zf * (0.5 * std::f64::consts::PI * side).cos(), 0.0],
-            [0.0, zf * (std::f64::consts::PI * side).sin(), 0.0],
-            [0.0, 0.0, zf],
-            [zf * side, 0.0, 0.0],
-        ];
-        for b in 0..nb { for k in 0..3 {
-            basis[b][3*n+k] = shapes[b][k];
-        }}
-    }
     let mass_dot = |a: &[f64], b: &[f64]| -> f64 {
         (0..dof).map(|i| node_mass[i/3] * a[i] * b[i]).sum()
     };
-    // Mass-orthonormalise (modified Gram-Schmidt).
+    // Load-dependent Ritz vectors (Wilson): the first two answer uniform
+    // downstream and vertical ground motion, the rest come from inverse
+    // iteration, so the subspace converges to the lowest excited modes.
+    let block_inv: Vec<[f64; 9]> = (0..total_nodes).map(|n|
+        invert3(&stiffness.val[stiffness.diag(n)])).collect();
+    let precondition = |r: &[f64]| -> Vec<f64> {
+        let mut z = vec![0.0f64; dof];
+        for n in 0..total_nodes { for a in 0..3 {
+            z[3*n+a] = (0..3).map(|b| block_inv[n][3*a+b] * r[3*n+b]).sum();
+        }}
+        z
+    };
+    let solve = |f: &[f64]| -> Vec<f64> {
+        let mut x = vec![0.0f64; dof];
+        let mut r = f.to_vec();
+        let mut z = precondition(&r);
+        let mut d = z.clone();
+        let mut rz: f64 = r.iter().zip(&z).map(|(a, b)| a * b).sum();
+        // Loose tolerance is enough: the projected stiffness is exact, so
+        // frequency error is second order in the vector error.
+        let stop = 1e-4 * f.iter().map(|v| v * v).sum::<f64>().sqrt();
+        for _ in 0..900 {
+            let ad = stiffness.mul(&d);
+            let dad: f64 = d.iter().zip(&ad).map(|(a, b)| a * b).sum();
+            if dad <= 0.0 { break; }
+            let step = rz / dad;
+            for i in 0..dof { x[i] += step * d[i]; r[i] -= step * ad[i]; }
+            if r.iter().map(|v| v * v).sum::<f64>().sqrt() <= stop { break; }
+            z = precondition(&r);
+            let next: f64 = r.iter().zip(&z).map(|(a, b)| a * b).sum();
+            let beta = next / rz;
+            rz = next;
+            for i in 0..dof { d[i] = z[i] + beta * d[i]; }
+        }
+        x
+    };
+    let nb = 8usize;
     let mut phi: Vec<Vec<f64>> = Vec::new();
     for b in 0..nb {
-        let mut v = basis[b].clone();
-        for q in &phi {
+        let load: Vec<f64> = (0..dof).map(|i| node_mass[i / 3] * match b {
+            0 => if i % 3 == 1 { 1.0 } else { 0.0 },
+            1 => if i % 3 == 2 { 1.0 } else { 0.0 },
+            // Cross-valley motion seeds the antisymmetric family.
+            2 => if i % 3 == 0 { 1.0 } else { 0.0 },
+            _ => phi[b - 3][i],
+        }).collect();
+        let mut v = solve(&load);
+        // Mass-orthonormalise, twice for numerical orthogonality.
+        for _ in 0..2 { for q in &phi {
             let coef = mass_dot(&v, q);
             for i in 0..dof { v[i] -= coef * q[i]; }
-        }
+        }}
         let norm = mass_dot(&v, &v).sqrt();
-        if norm > 1e-9 {
-            for x in &mut v { *x /= norm; }
-            phi.push(v);
-        }
+        if !(norm > 0.0) { break; }
+        for x in &mut v { *x /= norm; }
+        phi.push(v);
     }
     let nm = phi.len();
     if nm == 0 { return; }
-    let matvec = |x: &[f64]| -> Vec<f64> {
-        let mut y: Vec<f64> = (0..dof).map(|i| spring[i] * x[i]).collect();
-        for (ei, e) in elems.iter().enumerate() {
-            let scale = e.joint_scale * e.mat_scale
-                * (1.0 - elem_damage[ei]);
-            let mut xe = [0.0f64; 24];
-            for c in 0..8 { for k in 0..3 {
-                xe[3*c+k] = x[3 * e.nodes[c] + k];
-            }}
-            for i in 0..24 {
-                let mut s = 0.0;
-                for j in 0..24 { s += e.ke[i * 24 + j] * xe[j]; }
-                y[3 * e.nodes[i/3] + i%3] += scale * s;
-            }
-        }
-        y
-    };
     // Projected stiffness + Jacobi eigen decomposition.
-    let kphi: Vec<Vec<f64>> = phi.iter().map(|v| matvec(v)).collect();
+    let kphi: Vec<Vec<f64>> = phi.iter().map(|v| stiffness.mul(v)).collect();
     let mut kr = vec![vec![0.0f64; nm]; nm];
     for i in 0..nm { for j in 0..nm {
         kr[i][j] = phi[i].iter().zip(&kphi[j]).map(|(a, b)| a * b).sum();
@@ -1039,37 +1116,11 @@ fn run_dynamics(
         let avg = 0.5 * (kr[i][j] + kr[j][i]);
         kr[i][j] = avg; kr[j][i] = avg;
     }}
-    let mut vecs = vec![vec![0.0f64; nm]; nm];
-    for i in 0..nm { vecs[i][i] = 1.0; }
-    for _ in 0..80 {
-        let (mut pp, mut qq, mut mx) = (0usize, 1usize, 0.0f64);
-        for i in 0..nm { for j in i+1..nm {
-            if kr[i][j].abs() > mx { mx = kr[i][j].abs(); pp = i; qq = j; }
-        }}
-        if mx < 1e-6 { break; }
-        let theta = 0.5 * (2.0 * kr[pp][qq])
-            .atan2(kr[pp][pp] - kr[qq][qq]);
-        let (c, sn) = (theta.cos(), theta.sin());
-        for k in 0..nm {
-            let akp = kr[k][pp]; let akq = kr[k][qq];
-            kr[k][pp] = c * akp - sn * akq;
-            kr[k][qq] = sn * akp + c * akq;
-        }
-        for k in 0..nm {
-            let apk = kr[pp][k]; let aqk = kr[qq][k];
-            kr[pp][k] = c * apk - sn * aqk;
-            kr[qq][k] = sn * apk + c * aqk;
-        }
-        for k in 0..nm {
-            let vkp = vecs[k][pp]; let vkq = vecs[k][qq];
-            vecs[k][pp] = c * vkp - sn * vkq;
-            vecs[k][qq] = sn * vkp + c * vkq;
-        }
-    }
+    let (eigen, vecs) = symmetric_eigen(&kr);
     let mut order: Vec<usize> = (0..nm).collect();
-    order.sort_by(|&a, &b| kr[a][a].partial_cmp(&kr[b][b]).unwrap());
+    order.sort_by(|&a, &b| eigen[a].total_cmp(&eigen[b]));
     let omega: Vec<f64> = order.iter()
-        .map(|&i| kr[i][i].max(1.0).sqrt()).collect();
+        .map(|&i| eigen[i].max(1e-6).sqrt()).collect();
     for i in 0..6.min(nm) {
         result.modal_freqs_hz[i] = omega[i] / (2.0 * std::f64::consts::PI);
     }
@@ -1156,27 +1207,31 @@ fn run_dynamics(
     result.dyn_peak_crown_mm = peak_crown;
     result.dyn_amplification = peak_crown
         / result.crown_disp_mm.abs().max(1.0);
-    // Peak displacement field (SRSS of modal peaks, signed by static).
-    let mut disp_peak = static_disp.to_vec();
-    for i in 0..dof {
-        let dyn_part = (0..nm).map(|m| (psi[m][i] * q_peak[m]).powi(2))
-            .sum::<f64>().sqrt();
-        disp_peak[i] += dyn_part * if static_disp[i] >= 0.0 { 1.0 } else { -1.0 };
-    }
+    // Peak stress: static state plus SRSS of modal peak stresses, combined
+    // component by component in the static direction.
+    let modal_peak: Vec<Vec<f64>> = (0..nm).map(|m|
+        psi[m].iter().map(|v| v * q_peak[m]).collect()).collect();
     let mut peak_vm = 0.0f64;
     let mut residual = 0.0f64;
-    for e in elems.iter().filter(|e| !e.rock) {
-        let s = elem_centroid_stress(&e.nodes, &result.coords,
-            &disp_peak, dmat);
+    for (ei, e) in elems.iter().enumerate().filter(|(_, e)| !e.rock) {
+        let mut dynamic = [0.0f64; 6];
+        for field in &modal_peak {
+            let ds = elem_centroid_stress(&e.nodes, &result.coords, field, dmat);
+            for k in 0..6 { dynamic[k] += ds[k] * ds[k]; }
+        }
+        let st = wall_stress(e, &result.coords, static_disp, dmat,
+            &result.temp_c, temp_mean);
+        let carried = e.joint_scale * (1.0 - elem_damage[ei]);
+        let s: [f64; 6] = std::array::from_fn(|k|
+            (st[k] + dynamic[k].sqrt() * if st[k] >= 0.0 { 1.0 } else { -1.0 }) * carried);
         let vm = (0.5 * ((s[0]-s[1]).powi(2) + (s[1]-s[2]).powi(2)
             + (s[2]-s[0]).powi(2))
             + 3.0 * (s[3].powi(2) + s[4].powi(2) + s[5].powi(2))).sqrt()
             / 1e6;
         peak_vm = peak_vm.max(vm);
         let (p1, _) = principal_stresses(&s);
-        if p1 > ft {
-            residual = residual.max((1.0 - ft / p1).clamp(0.0, 0.92));
-        }
+        residual = residual.max(elem_damage[ei]);
+        if p1 > ft { residual = residual.max((1.0 - ft / p1).min(0.92)); }
     }
     result.dyn_peak_vm_mpa = peak_vm;
     result.dyn_residual_damage = residual;

@@ -368,8 +368,57 @@ pub fn sliding_fs(weight_mn: f64, uplift_mn: f64, horizontal_mn: f64, mu: f64) -
     mu * (weight_mn - uplift_mn).max(0.0) / horizontal_mn
 }
 
-/// Reservoir level fraction from volume fraction, area curve A ∝ h^0.8,
-/// so V ∝ h^1.8 and h_frac = V_frac^(1/1.8).
+/// Weight of the trapezoidal section (vertical upstream face) per metre
+/// run: (weight MN/m, lever arm of its centroid from the toe m, centroid
+/// height above the base m).
+pub fn section_weight(p: &Params) -> (f64, f64, f64) {
+    let (b, c, h) = (p.base_width_m.max(0.1), p.crest_width_m.max(0.0), p.height_m);
+    let weight = 0.5 * (b + c) * h * p.concrete_density * G / 1e6;
+    let x_from_heel = (b * b + b * c + c * c) / (3.0 * (b + c));
+    let z = h * (b + 2.0 * c) / (3.0 * (b + c));
+    (weight, b - x_from_heel, z)
+}
+
+/// Base uplift per metre run for a linear heel-to-toe pressure diagram
+/// scaled by drains: (uplift MN/m, lever arm of its resultant from the toe m).
+pub fn base_uplift(p: &Params, depth_m: f64, drain_eff: f64) -> (f64, f64) {
+    let (heel, toe) = (depth_m.max(0.0), p.tailwater_m.max(0.0));
+    let factor = 1.0 - 0.65 * drain_eff.clamp(0.0, 1.0);
+    let uplift = 0.5 * RHO * G * (heel + toe) * p.base_width_m / 1e6 * factor;
+    let arm = if heel + toe > 1e-9 {
+        p.base_width_m * (2.0 * heel + toe) / (3.0 * (heel + toe))
+    } else { p.base_width_m * 0.5 };
+    (uplift, arm)
+}
+
+/// Principal stresses (max, min) of a symmetric tensor given as
+/// [xx, yy, zz, xy, yz, xz] (closed-form trigonometric solution).
+pub fn principal_stresses(s: &[f64; 6]) -> (f64, f64) {
+    let mean = (s[0] + s[1] + s[2]) / 3.0;
+    let (a, b, c) = (s[0] - mean, s[1] - mean, s[2] - mean);
+    let (xy, yz, xz) = (s[3], s[4], s[5]);
+    let j2 = 0.5 * (a * a + b * b + c * c) + xy * xy + yz * yz + xz * xz;
+    if j2 <= 0.0 { return (mean, mean); }
+    let j3 = a * (b * c - yz * yz) - xy * (xy * c - yz * xz) + xz * (xy * yz - b * xz);
+    let r = (j2 / 3.0).sqrt();
+    let theta = (j3 / (2.0 * r * r * r)).clamp(-1.0, 1.0).acos() / 3.0;
+    let third = std::f64::consts::TAU / 3.0;
+    (mean + 2.0 * r * theta.cos(), mean + 2.0 * r * (theta + third).cos())
+}
+
+/// Spill flow (m3/s) averaged over a long (weekly to monthly) step. A weir
+/// rating held constant for a month would empty the reservoir far below the
+/// crest, so everything above crest storage spills and nothing below it.
+pub fn long_step_spill(p: &Params, storage_max_mm3: f64, storage_mm3: f64,
+                       net_inflow_m3s: f64, dt_s: f64) -> f64 {
+    let crest_mm3 = storage_max_mm3 * volume_frac_from_level_frac(p.spill_crest_frac);
+    ((storage_mm3 - crest_mm3) * 1e6 / dt_s + net_inflow_m3s).max(0.0)
+}
+
+/// Reservoir volume fraction from level fraction: V ∝ h^2.6.
+pub fn volume_frac_from_level_frac(h_frac: f64) -> f64 { h_frac.clamp(0.0, 1.5).powf(2.6) }
+/// Reservoir level fraction from volume fraction. Area curve A ∝ h^1.6
+/// (calibrated to real mean-depth ratios), so V ∝ h^2.6.
 pub fn level_frac_from_volume_frac(v_frac: f64) -> f64 {
     v_frac.clamp(0.0, 1.5).powf(1.0 / 2.6)
 }
@@ -440,11 +489,12 @@ fn step_inner(
     if t.hydrology >= 1 {
         inflow = p.mean_inflow_m3s * seasonal.max(0.05);
     }
+    let mut storm = 0.0;
     if t.hydrology >= 2 {
         // Storm events: deterministic per-day, lognormal-ish tail.
         let day_idx = s.time_days.floor() as i64;
         let r = hash01(day_idx * 7919 + 13);
-        let storm = if r > 0.93 { ((r - 0.93) / 0.07).powi(2) * 3.0 * p.storminess } else { 0.0 };
+        storm = if r > 0.93 { ((r - 0.93) / 0.07).powi(2) * 3.0 * p.storminess } else { 0.0 };
         inflow *= 1.0 + storm;
         // Direct rainfall on reservoir + evaporation (seasonal, mm/day).
         let area_now = p.area_full_km2 * area_frac_from_level_frac(level_frac_from_volume_frac(s.volume_mm3 / storage_eff));
@@ -457,18 +507,24 @@ fn step_inner(
     if t.hydrology >= 3 {
         // Snowpack + soil moisture bucket over the catchment.
         let temp = p.air_temp_c + 9.0 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos();
-        let precip_mm_day = 2.6 * seasonal.max(0.2);
+        let mean_precip = 2.6; // mm/day
+        let precip_mm_day = mean_precip * seasonal.max(0.2) * (1.0 + storm);
+        // Share of runoff held back as snow. Melt returns exactly the water
+        // that was withheld, so snow only shifts the hydrograph in time.
+        let snow_share = 0.45;
         if temp < 1.0 {
             s.snowpack_mm += precip_mm_day * dt_days;
-            inflow *= 0.55; // precipitation locked up as snow
+            inflow *= 1.0 - snow_share;
         } else if s.snowpack_mm > 0.0 {
             let melt_mm = (temp * 1.8).min(s.snowpack_mm / dt_days.max(1e-6));
             s.snowpack_mm = (s.snowpack_mm - melt_mm * dt_days).max(0.0);
-            melt_q = melt_mm / 1000.0 * p.catchment_km2 * 1e6 / 86400.0 * 0.35;
+            melt_q = melt_mm / mean_precip * snow_share * p.mean_inflow_m3s;
             inflow += melt_q;
         }
         // Soil bucket modulates runoff coefficient.
-        s.soil_moisture = clamp(s.soil_moisture + (precip_mm_day - 2.0) * 0.01 * dt_days, 0.0, 1.0);
+        // Losses balance mean precipitation, so moisture cycles seasonally
+        // instead of drifting to saturation.
+        s.soil_moisture = clamp(s.soil_moisture + (precip_mm_day - mean_precip) * 0.01 * dt_days, 0.0, 1.0);
         inflow *= 0.75 + 0.5 * s.soil_moisture;
     }
 
@@ -544,15 +600,32 @@ fn step_inner(
         warn |= WARN_OVERTOPPING;
     }
     if q_spill > 0.5 { warn |= WARN_SPILLING; }
-    let q_env = p.env_flow_m3s.min(avail_m3s);
+    let mut q_env = p.env_flow_m3s.min(avail_m3s);
 
     // Mass balance with exact accounting. Outflows are capped so volume
     // cannot go negative; the cap order protects env flow last.
     let inflow_total = inflow + rain_q;
+    // A crest overflow cannot draw the pool below the crest, however long
+    // the step (matters for small reservoirs at hours-long substeps).
+    let crest_mm3 = storage_eff * volume_frac_from_level_frac(p.spill_crest_frac);
+    let q_spill_max = ((s.volume_mm3 - crest_mm3).max(0.0) * 1e6 / dt_s.max(1.0)
+        + (inflow_total - q_turb - q_env - evap_q).max(0.0)).max(0.0);
+    if q_spill + q_over > q_spill_max {
+        let scale = q_spill_max / (q_spill + q_over);
+        q_spill *= scale; q_over *= scale;
+    }
     let mut out_total = q_turb + q_spill + q_over + q_env + evap_q;
     let max_out = s.volume_mm3 * 1e6 / dt_s.max(1.0) + inflow_total;
     if out_total > max_out && out_total > 0.0 {
-        let scale = (max_out / out_total).clamp(0.0, 1.0);
+        // Shrink controllable releases only, so reported flows still sum to
+        // the water that actually left.
+        let fixed = (q_env + evap_q).min(max_out);
+        if q_env + evap_q > max_out {
+            let k = max_out / (q_env + evap_q);
+            q_env *= k; evap_q *= k;
+            o.evap_m3s = evap_q;
+        }
+        let scale = ((max_out - fixed) / (q_turb + q_spill + q_over).max(1e-12)).clamp(0.0, 1.0);
         q_turb *= scale; q_spill *= scale; q_over *= scale; out_total = max_out;
     }
     let dv_mm3 = (inflow_total - out_total) * dt_s / 1e6;
@@ -660,15 +733,12 @@ fn step_inner(
     let f_hydro = hydrostatic_force_mn_per_m(depth);
     // Gravity section (trapezoid) per metre run.
     let section_area = (p.crest_width_m + p.base_width_m) / 2.0 * p.height_m;
-    let weight = section_area * p.concrete_density * G / 1e6; // MN/m
-    let mut uplift = 0.0;
-    if t.structure >= 2 {
-        // Triangular uplift, heel pressure = ρg·depth, reduced by drains.
-        let heel_pa = RHO * G * depth;
-        let toe_pa = RHO * G * p.tailwater_m;
-        let drain_factor = 1.0 - 0.65 * p.drain_effectiveness.clamp(0.0, 1.0) * s.dam_health;
-        uplift = 0.5 * (heel_pa + toe_pa) * p.base_width_m / 1e6 * drain_factor;
-    }
+    let (weight, weight_arm, weight_z) = section_weight(p);
+    // Linear uplift from reservoir head at the heel to tailwater at the toe,
+    // reduced by drains (which degrade with dam health).
+    let (uplift, uplift_arm) = if t.structure >= 2 {
+        base_uplift(p, depth, p.drain_effectiveness * s.dam_health)
+    } else { (0.0, 0.0) };
     // Thermal: concrete temperature lags air; restrained expansion stress.
     let k_th = 1.0 - (-dt_days / 45.0).exp();
     s.concrete_temp_c += (p.air_temp_c - s.concrete_temp_c) * k_th;
@@ -679,15 +749,16 @@ fn step_inner(
     o.thermal_stress_mpa = thermal_mpa;
 
     let seismic_force = if t.structure >= 3 { p.seismic_g * weight } else { 0.0 };
-    let horiz = f_hydro + seismic_force;
+    let seismic_water = if t.structure >= 3 { westergaard_resultant_mn(p.seismic_g, depth) } else { 0.0 };
+    let horiz = f_hydro + seismic_force + seismic_water;
     let (mut sliding, mut overturning, mut sig_max, mut sig_min, mut arch_mpa) = (99.0, 99.0, 0.0, 0.0, 0.0);
     if t.structure >= 1 {
         sliding = sliding_fs(weight, uplift, horiz, p.friction_coeff);
-        // Moments about the toe. Weight acts at ~0.42·B from heel for a
-        // trapezoid; hydrostatic at depth/3 above base; uplift at B/3.
-        let m_resist = weight * (p.base_width_m * 0.58);
-        let m_over = f_hydro * depth / 3.0 + uplift * (p.base_width_m * 0.66)
-            + seismic_force * p.height_m * 0.4;
+        // Moments about the toe: weight and uplift at their diagram
+        // centroids, hydrostatic at depth/3, Westergaard at 0.4·depth.
+        let m_resist = weight * weight_arm;
+        let m_over = f_hydro * depth / 3.0 + uplift * uplift_arm
+            + seismic_force * weight_z + seismic_water * depth * 0.4;
         overturning = if m_over > 1e-9 { m_resist / m_over } else { 99.0 };
         // Base stress: σ = N/B · (1 ± 6e/B)
         let n = (weight - uplift).max(0.0); // MN/m
@@ -741,9 +812,9 @@ fn step_inner(
 
     // ---- Maintenance / wear ----
     if q_turb > 1.0 { s.operating_hours += dt_days * 24.0; }
+    let mut harsh = 1.0;
     if t.maintenance >= 1 {
         let base_wear = dt_days / (365.0 * 18.0); // ~18 yr to overhaul at normal duty
-        let mut harsh = 1.0;
         if t.maintenance >= 2 {
             if cavitating { harsh += 6.0; }
             harsh += (o.vibration_mm_s - 3.0).max(0.0) * 0.8;
@@ -765,7 +836,7 @@ fn step_inner(
     if s.turbine_health < 0.55 || s.dam_health < 0.6 { warn |= WARN_HEALTH; }
     o.rul_years = if t.maintenance >= 3 {
         // Predictive: extrapolate current wear rate to health 0.4.
-        let rate_per_year = 1.0 / 18.0 * if cavitating { 7.0 } else { 1.0 };
+        let rate_per_year = harsh / 18.0;
         ((s.turbine_health - 0.4).max(0.0) / rate_per_year).min(60.0)
     } else { 0.0 };
 
@@ -904,7 +975,7 @@ fn closure_tau(t: f64, tc: f64, tau0: f64, tau1: f64, law: u8) -> f64 {
 /// Water-hammer event simulation by the method of characteristics (MOC)
 /// on one representative penstock (flow split across units). Upstream:
 /// constant-head reservoir. Downstream: guide-vane valve boundary
-/// Q = K·tau·sqrt(H). Optional surge tank at 80% of penstock length.
+/// Q = K·sqrt(tau)·sqrt(H). Optional surge tank at 80% of penstock length.
 /// Friction via Darcy factor from the main model.
 pub fn water_hammer(p: &Params, tp: &TransientParams) -> TransientResult {
     let units = p.units.max(1.0);
@@ -915,8 +986,15 @@ pub fn water_hammer(p: &Params, tp: &TransientParams) -> TransientResult {
     let dx = p.penstock_len_m / n as f64;
     let dt = dx / a;
     let period = 2.0 * p.penstock_len_m / a;
-    let duration = (tp.closure_time_s + 4.0 * period).clamp(2.0, 240.0);
-    let steps = ((duration / dt) as usize).clamp(10, 60_000);
+    // With a surge tank, run past the first half mass-oscillation cycle or the
+    // reported tank swing misses its own peak.
+    let surge_half_cycle = if tp.surge_area_m2 > 0.0 {
+        1.2 * std::f64::consts::PI
+            * (0.8 * p.penstock_len_m * tp.surge_area_m2 / (G * area)).sqrt()
+    } else { 0.0 };
+    let duration = (tp.closure_time_s + (4.0 * period).max(surge_half_cycle)).clamp(2.0, 240.0);
+    let steps = ((duration / dt) as usize).clamp(TRANSIENT_SAMPLES, 60_000);
+    let duration = steps as f64 * dt;
     let b = a / (G * area); // characteristic impedance
     let (loss0, v0) = penstock_head_loss(q0, p.penstock_len_m, p.penstock_diam_m, p.penstock_rough_mm);
     let re = v0.abs() * p.penstock_diam_m / 1.004e-6;
@@ -926,9 +1004,11 @@ pub fn water_hammer(p: &Params, tp: &TransientParams) -> TransientResult {
     let h_valve0 = (h_res - loss0).max(1.0);
     // Valve coefficient from initial steady state; tau0 from flow ratio.
     let rated_per_unit = (p.rated_flow_m3s / units).max(0.01);
-    let tau0 = clamp(q0 / rated_per_unit, 0.02, 1.2);
-    let tau1 = clamp(tp.q_final_total / units / rated_per_unit, 0.0, 1.2);
-    let k_valve = if tau0 > 0.0 { q0 / (tau0.sqrt() * h_valve0.sqrt()) } else { 0.0 }; // phi=sqrt(tau): flow coefficient vs opening
+    // Guide vanes pass flow ∝ sqrt(opening), so the opening for a target flow
+    // is its square; both end flows are then met at steady head.
+    let tau0 = (q0 / rated_per_unit).max(0.0).powi(2);
+    let tau1 = (tp.q_final_total / units / rated_per_unit).max(0.0).powi(2);
+    let k_valve = rated_per_unit / h_valve0.sqrt();
 
     // Initial steady state: linear head drop, uniform flow.
     let mut h: Vec<f64> = (0..=n).map(|i| h_res - loss0 * (i as f64 / n as f64)).collect();
@@ -988,7 +1068,7 @@ pub fn water_hammer(p: &Params, tp: &TransientParams) -> TransientResult {
             hn[0] = h_res;
             qn[0] = (h_res - cm) / b;
         }
-        // Downstream valve: H = Cp - B·Q and Q = K·tau·sqrt(H).
+        // Downstream valve: H = Cp - B·Q and Q = K·sqrt(tau·H).
         {
             let cp = h[n - 1] + b * q[n - 1] - r * q[n - 1] * q[n - 1].abs();
             let kt = k_valve * tau.max(0.0).sqrt();
@@ -996,7 +1076,7 @@ pub fn water_hammer(p: &Params, tp: &TransientParams) -> TransientResult {
                 qn[n] = 0.0;
                 hn[n] = cp;
             } else {
-                // Q^2 + (K tau)^2 B Q - (K tau)^2 Cp = 0, positive root.
+                // Q^2 + kt^2 B Q - kt^2 Cp = 0, positive root.
                 let c = kt * kt;
                 let disc = c * c * b * b + 4.0 * c * cp.max(0.0);
                 qn[n] = (-c * b + disc.sqrt()) / 2.0;
@@ -1135,6 +1215,8 @@ pub fn governor_sim(p: &Params, gp: &GovernorParams) -> GovernorResult {
         deriv_filt += (deriv_raw - deriv_filt) * (dt / (0.15 + dt));
         let u = gp.kp * err + gp.ki * integral + gp.kd * deriv_filt;
         gate_cmd = clamp(gate0 + u, 0.0, 1.05);
+        // Anti-windup: stop integrating while the gate command is saturated.
+        if gate_cmd != gate0 + u && err * u > 0.0 { integral -= err * dt; }
         // Servo: first-order lag + rate limit.
         let mut dg = (gate_cmd - gate) * (dt / 0.25);
         let max_dg = gp.servo_rate_per_s.max(0.001) * dt;
@@ -1186,15 +1268,16 @@ pub const SWE_NX: usize = 56;
 pub const SWE_NY: usize = 36;
 #[derive(Clone, Debug)]
 pub struct SweResult {
-    pub max_depth_m: f64,
-    pub inundated_km2: f64,   // depth > 0.3 m
-    pub front_x_m: f64,       // furthest downstream wet cell from dam
+    pub max_depth_m: f64,     // event peak downstream of the dam
+    pub inundated_km2: f64,   // depth > 0.3 m, downstream of the dam
+    pub front_x_m: f64,       // furthest cell raised >0.25 m above base flow
     pub volume_m3: f64,
     pub max_velocity: f64,
     pub steps: f64,
     pub domain_len_m: f64,
     pub domain_wid_m: f64,
-    pub depth: Vec<f64>,      // SWE_NX*SWE_NY, row-major (y rows)
+    pub depth: Vec<f64>,      // final depth, SWE_NX*SWE_NY, row-major (y rows)
+    pub peak_depth: Vec<f64>, // event maximum per cell
     pub terrain: Vec<f64>,
 }
 
@@ -1260,6 +1343,9 @@ pub fn shallow_water(p: &Params, sp: &SweParams) -> SweResult {
             }
         }
     }
+    let h_initial = h.clone();
+    let mut peak = h.clone(); // envelope of depth: what a flood map shows
+    let mut max_vel = 0.0f64; // over the whole event, not just the last frame
     let duration = sp.duration_s.clamp(10.0, 7200.0);
     let mut t = 0.0f64;
     let mut steps = 0usize;
@@ -1273,10 +1359,11 @@ pub fn shallow_water(p: &Params, sp: &SweParams) -> SweResult {
                 let denom = (h4 + h4.max(1e-6)).sqrt();
                 let u = 2.0f64.sqrt() * h[k] * hu[k] / denom;
                 let v = 2.0f64.sqrt() * h[k] * hv[k] / denom;
+                if h[k] > 0.05 { max_vel = max_vel.max((u * u + v * v).sqrt()); }
                 smax = smax.max(u.abs() + (G * h[k]).sqrt()).max(v.abs() + (G * h[k]).sqrt());
             }
         }
-        let dt = (0.34 * dx.min(dy) / smax).min(duration - t);
+        let dt = (0.24 * dx.min(dy) / smax).min(duration - t);
         // Fluxes: Rusanov in x and y, bed-slope source, Manning friction.
         let mut dh = vec![0.0; nx * ny];
         let mut dhu = vec![0.0; nx * ny];
@@ -1292,16 +1379,22 @@ pub fn shallow_water(p: &Params, sp: &SweParams) -> SweResult {
         for j in 0..ny {
             for i in 0..nx - 1 {
                 let (l, r) = (idx(i, j), idx(i + 1, j));
-                let (hl, hr) = (h[l], h[r]);
-                let (ul, ur) = (vel(hl, hu[l]), vel(hr, hu[r]));
-                let (vl, vr) = (vel(hl, hv[l]), vel(hr, hv[r]));
+                let (h0l, h0r) = (h[l], h[r]);
+                let (ul, ur) = (vel(h0l, hu[l]), vel(h0r, hu[r]));
+                let (vl, vr) = (vel(h0l, hv[l]), vel(h0r, hv[r]));
+                // Hydrostatic reconstruction (Audusse 2004): the bed slope
+                // enters through face depths, so still water stays still.
+                let zf = z[l].max(z[r]);
+                let hl = (h0l + z[l] - zf).max(0.0);
+                let hr = (h0r + z[r] - zf).max(0.0);
                 let s = (ul.abs() + (G * hl.max(0.0)).sqrt()).max(ur.abs() + (G * hr.max(0.0)).sqrt());
                 let fh = 0.5 * (hl * ul + hr * ur) - 0.5 * s * (hr - hl);
                 let fhu = 0.5 * (hl * ul * ul + 0.5 * G * hl * hl + hr * ur * ur + 0.5 * G * hr * hr)
-                    - 0.5 * s * (hu[r] - hu[l]);
-                let fhv = 0.5 * (hl * ul * vl + hr * ur * vr) - 0.5 * s * (hv[r] - hv[l]);
+                    - 0.5 * s * (hr * ur - hl * ul);
+                let fhv = 0.5 * (hl * ul * vl + hr * ur * vr) - 0.5 * s * (hr * vr - hl * vl);
                 dh[l] -= fh * dt / dx; dh[r] += fh * dt / dx;
-                dhu[l] -= fhu * dt / dx; dhu[r] += fhu * dt / dx;
+                dhu[l] -= (fhu + 0.5 * G * (h0l * h0l - hl * hl)) * dt / dx;
+                dhu[r] += (fhu + 0.5 * G * (h0r * h0r - hr * hr)) * dt / dx;
                 dhv[l] -= fhv * dt / dx; dhv[r] += fhv * dt / dx;
             }
         }
@@ -1309,17 +1402,23 @@ pub fn shallow_water(p: &Params, sp: &SweParams) -> SweResult {
         for j in 0..ny - 1 {
             for i in 0..nx {
                 let (l, r) = (idx(i, j), idx(i, j + 1));
-                let (hl, hr) = (h[l], h[r]);
-                let (ul, ur) = (vel(hl, hu[l]), vel(hr, hu[r]));
-                let (vl, vr) = (vel(hl, hv[l]), vel(hr, hv[r]));
+                let (h0l, h0r) = (h[l], h[r]);
+                let (ul, ur) = (vel(h0l, hu[l]), vel(h0r, hu[r]));
+                let (vl, vr) = (vel(h0l, hv[l]), vel(h0r, hv[r]));
+                // Hydrostatic reconstruction (Audusse 2004): the bed slope
+                // enters through face depths, so still water stays still.
+                let zf = z[l].max(z[r]);
+                let hl = (h0l + z[l] - zf).max(0.0);
+                let hr = (h0r + z[r] - zf).max(0.0);
                 let s = (vl.abs() + (G * hl.max(0.0)).sqrt()).max(vr.abs() + (G * hr.max(0.0)).sqrt());
                 let fh = 0.5 * (hl * vl + hr * vr) - 0.5 * s * (hr - hl);
-                let fhu = 0.5 * (hl * vl * ul + hr * vr * ur) - 0.5 * s * (hu[r] - hu[l]);
+                let fhu = 0.5 * (hl * vl * ul + hr * vr * ur) - 0.5 * s * (hr * ur - hl * ul);
                 let fhv = 0.5 * (hl * vl * vl + 0.5 * G * hl * hl + hr * vr * vr + 0.5 * G * hr * hr)
-                    - 0.5 * s * (hv[r] - hv[l]);
+                    - 0.5 * s * (hr * vr - hl * vl);
                 dh[l] -= fh * dt / dy; dh[r] += fh * dt / dy;
                 dhu[l] -= fhu * dt / dy; dhu[r] += fhu * dt / dy;
-                dhv[l] -= fhv * dt / dy; dhv[r] += fhv * dt / dy;
+                dhv[l] -= (fhv + 0.5 * G * (h0l * h0l - hl * hl)) * dt / dy;
+                dhv[r] += (fhv + 0.5 * G * (h0r * h0r - hr * hr)) * dt / dy;
             }
         }
         // Reflective wall boundary fluxes (pressure term): without these,
@@ -1337,13 +1436,6 @@ pub fn shallow_water(p: &Params, sp: &SweParams) -> SweResult {
         for j in 0..ny {
             for i in 0..nx {
                 let k = idx(i, j);
-                // Bed slope source (centred)
-                let dzdx = (z[idx((i + 1).min(nx - 1), j)] - z[idx(i.saturating_sub(1), j)])
-                    / (((i + 1).min(nx - 1) - i.saturating_sub(1)) as f64 * dx);
-                let dzdy = (z[idx(i, (j + 1).min(ny - 1))] - z[idx(i, j.saturating_sub(1))])
-                    / (((j + 1).min(ny - 1) - j.saturating_sub(1)) as f64 * dy);
-                dhu[k] += -G * h[k] * dzdx * dt;
-                dhv[k] += -G * h[k] * dzdy * dt;
                 h[k] = (h[k] + dh[k]).max(0.0);
                 hu[k] += dhu[k];
                 hv[k] += dhv[k];
@@ -1380,19 +1472,21 @@ pub fn shallow_water(p: &Params, sp: &SweParams) -> SweResult {
         }
         t += dt;
         steps += 1;
+        for k in 0..nx * ny { peak[k] = peak[k].max(h[k]); }
     }
     let mut max_depth = 0.0f64;
     let mut inundated = 0.0f64;
     let mut front = 0.0f64;
     let mut volume = 0.0f64;
-    let mut max_vel = 0.0f64;
     for j in 0..ny {
         for i in 0..nx {
             let k = idx(i, j);
-            max_depth = max_depth.max(h[k]);
             volume += h[k] * dx * dy;
-            if h[k] > 0.3 { inundated += dx * dy; }
-            if h[k] > 0.25 {
+            let downstream = sp.mode == 0 || i >= dam_i;
+            if downstream { max_depth = max_depth.max(peak[k]); }
+            if downstream && peak[k] > 0.3 { inundated += dx * dy; }
+            // Front = furthest cell the flood has raised above base flow.
+            if peak[k] > h_initial[k] + 0.25 {
                 let from_dam = (i as f64 - dam_i as f64) * dx;
                 if sp.mode == 1 { front = front.max(from_dam); }
                 else { front = front.max(i as f64 * dx); }
@@ -1412,6 +1506,7 @@ pub fn shallow_water(p: &Params, sp: &SweParams) -> SweResult {
         domain_len_m: lx,
         domain_wid_m: ly,
         depth: h,
+        peak_depth: peak,
         terrain: z,
     }
 }
@@ -1637,7 +1732,10 @@ pub fn fem_section(p: &Params, fp: &FemParams) -> FemResult {
         let avg = (sx + sy) / 2.0;
         let rad = (((sx - sy) / 2.0).powi(2) + txy * txy).sqrt();
         let (p1, p2) = (avg + rad, avg - rad);
-        let vm = (sx * sx - sx * sy + sy * sy + 3.0 * txy * txy).sqrt();
+        // Plane strain carries an out-of-plane stress σz = ν(σx+σy).
+        let sz = nu * (sx + sy);
+        let vm = (0.5 * ((sx - sy).powi(2) + (sy - sz).powi(2) + (sz - sx).powi(2))
+            + 3.0 * txy * txy).sqrt();
         elem_vm.push(vm);
         elem_pmax.push(p1);
         max_tens = max_tens.max(p1);
@@ -1734,17 +1832,10 @@ pub fn newmark_displacement(ky_g: f64, pga_g: f64, duration_s: f64) -> (f64, Vec
             accel_series.push(a / G);
             disp_series.push(disp * 1000.0); // mm
         }
-        // Stick-slip: block slides when |a| exceeds yield, friction opposes.
-        let ay = ky_g * G;
-        if vel.abs() < 1e-9 {
-            if a.abs() > ay { vel += (a - ay * a.signum()) * dt; }
-        } else {
-            vel += (a - ay * vel.signum()) * dt;
-            if vel.signum() != (vel - (a - ay * vel.signum()) * dt).signum() && a.abs() <= ay {
-                vel = 0.0;
-            }
-        }
-        disp += vel.abs() * dt;
+        // Downstream sliding only: reservoir thrust pushes the block one way,
+        // so upstream yield is far higher and reversals cannot recover slip.
+        vel = (vel + (a - ky_g * G) * dt).max(0.0);
+        disp += vel * dt;
     }
     while accel_series.len() < 120 { accel_series.push(0.0); disp_series.push(disp * 1000.0); }
     (disp, accel_series, disp_series)
@@ -1787,26 +1878,25 @@ pub fn seismic_analysis(p: &Params, sp: &SeismicParams) -> SeismicResult {
     let sa = design_spectrum_sa(sp.pga_g, sp.soil_factor, period, sp.damping_frac);
     let depth = sp.water_depth_m.clamp(0.0, p.height_m * 1.05);
     let section_area = (p.crest_width_m + p.base_width_m) / 2.0 * p.height_m;
-    let weight = section_area * p.concrete_density * G / 1e6; // MN/m
+    let (weight, weight_arm, weight_z) = section_weight(p);
     let f_hydro = hydrostatic_force_mn_per_m(depth);
-    let drain_factor = 1.0 - 0.65 * p.drain_effectiveness.clamp(0.0, 1.0);
-    let uplift = 0.5 * RHO * G * depth * p.base_width_m / 1e6 * drain_factor;
+    let (uplift, uplift_arm) = base_uplift(p, depth, p.drain_effectiveness);
     // Effective inertia coefficient: spectral accel with participation factor.
     let kh = sa * 0.5; // participation + allowable transient exceedance
     let inertia = kh * weight;
     let west = westergaard_resultant_mn(kh, depth);
     let horiz = f_hydro + inertia + west;
     let sliding = sliding_fs(weight, uplift, horiz, p.friction_coeff);
-    let m_resist = weight * p.base_width_m * 0.58;
-    let m_over = f_hydro * depth / 3.0 + uplift * p.base_width_m * 0.66
-        + inertia * p.height_m * 0.42 + west * depth * 0.4;
+    let m_resist = weight * weight_arm;
+    let m_over = f_hydro * depth / 3.0 + uplift * uplift_arm
+        + inertia * weight_z + west * depth * 0.4;
     let overturning = if m_over > 0.0 { m_resist / m_over } else { 99.0 };
     // Yield acceleration: kh at which sliding FS = 1 (hydrostatic held).
     // mu*(W-U) = F_h + kh*(W + 0.583*rho*g*H^2/1e6)
     let west_per_kh = westergaard_resultant_mn(1.0, depth);
     let ky = ((p.friction_coeff * (weight - uplift).max(0.0) - f_hydro)
         / (weight + west_per_kh)).max(0.0);
-    let (disp_m, accel_series, disp_series) = newmark_displacement(ky, sp.pga_g, sp.duration_s);
+    let (disp_m, accel_series, disp_series) = newmark_displacement(ky, sp.pga_g * sp.soil_factor, sp.duration_s);
     let disp_mm = disp_m * 1000.0;
     // Transient FS<1 during shaking is expected; Newmark displacement
     // governs damage, FS only escalates.
@@ -1867,7 +1957,7 @@ pub fn failure_cascade(p: &Params, fp: &FailureParams) -> FailureResult {
     let duration_s = fp.duration_days.clamp(0.5, 60.0) * 86400.0;
     let dt = (duration_s / 20000.0).max(10.0);
     let steps = (duration_s / dt) as usize;
-    let mut volume = p.storage_max_mm3 * fp.initial_level_frac.powf(1.8);
+    let mut volume = p.storage_max_mm3 * volume_frac_from_level_frac(fp.initial_level_frac);
     let v0 = volume;
     let mut defect = fp.defect_m.max(0.001); // pipe diameter, m
     let mut breach_w = 0.0f64;               // open breach width, m
@@ -2094,7 +2184,9 @@ pub fn sediment_projection(p: &Params, sp: &SedimentParams) -> SedimentResult {
         match sp.strategy {
             1 => {
                 // Flushing: removes 55% of annual deposit, costs ~4% energy.
-                cost += p.rated_flow_m3s * 0.04 * 8760.0 * 0.4 * p.price_per_mwh * 0.02;
+                let mean_mw = power_mw(p.mean_inflow_m3s.min(p.rated_flow_m3s),
+                    p.height_m * 0.92 - p.tailwater_m, 0.9);
+                cost += mean_mw * 8760.0 * 0.04 * p.price_per_mwh;
                 deposit *= 0.45;
             }
             2 => {
@@ -2438,10 +2530,14 @@ pub fn cascade_sim(p: &Params, cp: &CascadeParams) -> CascadeResult {
     let days = 365usize;
     let dt_h = 1.0; // hourly: daily steps make spill peaks unphysical
     let steps = days * 24;
-    let (c0, c1, c2) = muskingum_coeffs(cp.travel_hours, 0.15, dt_h);
+    // Split each reach so 2·K·x ≤ dt per sub-reach; otherwise C0 < 0 gives
+    // unphysical dips and lost volume.
+    let musk_x = 0.15;
+    let sub = ((2.0 * cp.travel_hours * musk_x / dt_h).ceil() as usize).clamp(1, 60);
+    let (c0, c1, c2) = muskingum_coeffs(cp.travel_hours / sub as f64, musk_x, dt_h);
     let mut storage: Vec<f64> = scales.iter().map(|s| p.storage_max_mm3 * s.1 * 0.8).collect();
-    let mut routed_in = [p.mean_inflow_m3s; 3]; // previous routed inflow per reach
-    let mut routed_out = [p.mean_inflow_m3s; 3];
+    // Flow at every sub-reach boundary at the previous hour.
+    let mut reach = vec![vec![p.mean_inflow_m3s; sub + 1]; 2];
     let mut energy = [0.0f64; 3];
     let mut spill_total = 0.0;
     let (mut outlet_peak, mut inflow_peak) = (0.0f64, 0.0f64);
@@ -2476,18 +2572,27 @@ pub fn cascade_sim(p: &Params, cp: &CascadeParams) -> CascadeResult {
             let level_m = level_frac * p.height_m * head_scale;
             let q_spill = spillway_flow(2.1, p.spill_width_m * flow_scale,
                 level_m - spill_crest_frac * p.height_m * head_scale);
-            let q_out = q_turb + q_spill + p.env_flow_m3s * flow_scale;
+            let mut q_out = q_turb + q_spill + p.env_flow_m3s * flow_scale;
             spill_total += q_spill * 3600.0 / 1e6;
-            storage[plant] = (storage[plant] + (inflow - q_out) * 3600.0 / 1e6)
-                .clamp(0.0, stor_max * 1.05);
+            let next = storage[plant] + (inflow - q_out) * 3600.0 / 1e6;
+            // Water above the parapet overtops and continues downstream.
+            let over = (next - stor_max * 1.05).max(0.0);
+            q_out += over * 1e6 / 3600.0;
+            spill_total += over;
+            storage[plant] = (next - over).max(0.0);
             let head = (level_m - p.tailwater_m * head_scale).max(0.0);
             energy[plant] += power_mw(q_turb, head, 0.9) / 1000.0; // GWh per hour
             // Route outflow to next plant (Muskingum).
             let routed = if plant < 2 {
-                let o = c0 * q_out + c1 * routed_in[plant] + c2 * routed_out[plant];
-                routed_in[plant] = q_out;
-                routed_out[plant] = o.max(0.0);
-                routed_out[plant]
+                let nodes = &mut reach[plant];
+                let mut upstream_prev = nodes[0];
+                nodes[0] = q_out;
+                for k in 1..=sub {
+                    let own_prev = nodes[k];
+                    nodes[k] = (c0 * nodes[k - 1] + c1 * upstream_prev + c2 * own_prev).max(0.0);
+                    upstream_prev = own_prev;
+                }
+                nodes[sub]
             } else { q_out };
             if plant == 2 { outlet_peak = outlet_peak.max(q_out); }
             upstream_out = routed;
@@ -2552,7 +2657,7 @@ pub fn ecology_assessment(p: &Params, ep: &EcologyParams) -> EcologyResult {
     } else { p.turbine_type };
     let turbine_mortality = match turb_kind {
         TurbineType::Kaplan => 0.06, TurbineType::Francis => 0.12,
-        TurbineType::Pelton => 0.25, TurbineType::Auto => 0.12,
+        TurbineType::Pelton => 0.95, TurbineType::Auto => 0.12, // jet impact is lethal
     };
     let passage_eff = match ep.passage_type { 0 => 0.05, 1 => 0.65, 2 => 0.85, _ => 0.95 };
     // Downstream survival: fraction passing via facility vs through turbines.
@@ -2686,7 +2791,9 @@ pub fn unit_commitment(p: &Params, cp: &CommitmentParams) -> CommitmentResult {
         eff_series[h] = eta;
         demand_series[h] = demand[h];
     }
-    let cost_all: f64 = demand.iter().map(|&d| hour_cost(d, units).0).sum();
+    // Same starting units as the DP, so the comparison includes start costs.
+    let cost_all: f64 = demand.iter().map(|&d| hour_cost(d, units).0).sum::<f64>()
+        + units.saturating_sub(2) as f64 * cp.start_cost;
     CommitmentResult {
         cost_optimal: best,
         cost_all_online: cost_all,
@@ -2753,6 +2860,7 @@ pub fn construction_sim(p: &Params, cp: &ConstructionParams) -> ConstructionResu
     let foundation_years = 0.9;
     let tail_years = 1.1;
     let placement_years = placement_days / 330.0; // working days/yr
+    // Duration = civil works handover; first power follows commissioning.
     let duration = foundation_years + placement_years + tail_years * 0.6;
     let first_power = foundation_years + placement_years + tail_years;
     // Hydration heat: adiabatic rise = cement * heat / (rho * c).
@@ -2787,7 +2895,7 @@ pub fn construction_sim(p: &Params, cp: &ConstructionParams) -> ConstructionResu
         // S-curve spend (smoothstep), placement progress lags foundation.
         let spend_frac = x * x * (3.0 - 2.0 * x);
         let target_drawn = base_cost * spend_frac;
-        idc += drawn * r_monthly;
+        idc += (drawn + idc) * r_monthly; // interest capitalises
         drawn = target_drawn;
         let place_x = clamp((x * duration - foundation_years) / placement_years.max(0.01), 0.0, 1.0);
         let idx = m * 120 / months;
@@ -2878,9 +2986,11 @@ fn climate_run(p: &Params, cp: &ClimateParams, shifted: bool) -> (Vec<f64>, f64,
             }
             inflow_total += inflow;
             // Evaporation rises with temperature.
-            let evap = p.area_full_km2 * 0.004 * (1.0 + dt_c * 0.07)
-                * (1.0 + 0.6 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos());
             let level_frac = level_frac_from_volume_frac(storage / p.storage_max_mm3.max(1.0));
+            // 2.8 mm/day annual mean, as in the main water balance.
+            let evap = p.area_full_km2 * area_frac_from_level_frac(level_frac)
+                * 2.8 / 86.4 * (1.0 + dt_c * 0.07)
+                * (1.0 + 0.6 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos());
             let target = rule_curve_target(doy, p.target_level_frac);
             // Release tracks inflow with storage correction toward rule curve:
             // competent operation, so climate signal is not swamped by spill.
@@ -2888,7 +2998,8 @@ fn climate_run(p: &Params, cp: &ClimateParams, shifted: bool) -> (Vec<f64>, f64,
                 p.rated_flow_m3s * 0.06, p.rated_flow_m3s);
             q_turb = q_turb.min(inflow + storage * 1e6 / (30.4 * 86400.0));
             let level_m = level_frac * p.height_m;
-            let q_spill = spillway_flow(2.1, p.spill_width_m, level_m - p.spill_crest_frac * p.height_m);
+            let q_spill = long_step_spill(p, p.storage_max_mm3, storage,
+                inflow - q_turb - p.env_flow_m3s - evap, 30.4 * 86400.0);
             spill_total += q_spill;
             let q_out = q_turb + q_spill + p.env_flow_m3s + evap;
             storage = (storage + (inflow - q_out) * 30.4 * 86400.0 / 1e6)
@@ -2997,7 +3108,7 @@ pub fn ageing_sim(p: &Params, ap: &AgeingParams) -> AgeingResult {
         // Damage clocks; rehab resets freeze-thaw/leaching/drain clocks
         // partially (preventive) or mostly (major), AAR continues.
         let reset = if rehab_done {
-            match ap.rehab_strategy { 1 => 0.45, _ => 0.8, _ => 0.0 }
+            match ap.rehab_strategy { 1 => 0.45, _ => 0.8 }
         } else { 0.0 };
         let t_surface = t - reset * ap.rehab_year.min(t);
         // AAR: sigmoid expansion after incubation.
@@ -3124,20 +3235,22 @@ pub fn stochastic_hydrology(p: &Params, sp: &StochasticParams) -> StochasticResu
                 let head = (level_frac * p.height_m - p.tailwater_m).max(1.0);
                 // Hedging rule: firm release scales down as storage falls,
                 // instead of draining the reservoir chasing the commitment.
-                let storage_frac = storage / p.storage_max_mm3.max(1.0);
-                let hedge = clamp((storage_frac - 0.08) / 0.55, 0.12, 1.0);
-                let q_firm = (sp.firm_mw * hedge * 1e6 / (RHO * G * head.max(15.0) * 0.9))
-                    .min(p.mean_inflow_m3s * 0.92);
+                // Scaled by months of supply held, so extra storage volume
+                // cannot trigger more rationing.
+                let q_need = (sp.firm_mw * 1e6 / (RHO * G * head.max(15.0) * 0.9)).max(1.0);
+                let active_mm3 = storage - 0.08 * p.storage_max_mm3;
+                let months_held = active_mm3 * 1e6 / (30.4 * 86400.0) / q_need;
+                let hedge = clamp(months_held, 0.12, 1.0);
+                let q_firm = (q_need * hedge).min(p.mean_inflow_m3s * 0.92);
                 let mut q_turb = clamp(
                     (inflow * 0.92 + (level_frac - target) * p.rated_flow_m3s * 1.6)
                         .max(q_firm.min(p.rated_flow_m3s)),
                     p.rated_flow_m3s * 0.04, p.rated_flow_m3s);
                 q_turb = q_turb.min(inflow + 0.3 * storage * 1e6 / (30.4 * 86400.0));
-                let level_m = level_frac * p.height_m;
-                let q_spill = spillway_flow(2.1, p.spill_width_m,
-                    level_m - p.spill_crest_frac * p.height_m);
                 let q_env_actual = p.env_flow_m3s.min(
                     (inflow + storage * 1e6 / (30.4 * 86400.0) - q_turb).max(0.0));
+                let q_spill = long_step_spill(p, p.storage_max_mm3, storage,
+                    inflow - q_turb - q_env_actual, 30.4 * 86400.0);
                 let q_out = q_turb + q_spill + q_env_actual;
                 storage = (storage + (inflow - q_out) * 30.4 * 86400.0 / 1e6)
                     .clamp(0.0, p.storage_max_mm3 * 1.02);
@@ -3177,7 +3290,7 @@ pub fn stochastic_hydrology(p: &Params, sp: &StochasticParams) -> StochasticResu
         let idx = if hi > lo { (((e - lo) / (hi - lo)) * 20.0) as usize } else { 0 };
         hist[idx.min(19)] += 1.0;
     }
-    let mut band = |q: f64| {
+    let band = |q: f64| {
         let mut out = [0.0; 12];
         for m in 0..12 {
             let mut v = storage_by_month[m].clone();
@@ -3787,8 +3900,9 @@ fn fem3d_solve(p: &Params, fp: &Fem3dParams, straightened: bool) -> Fem3dSolutio
         else { foundation_y += ry; }
     }
     let total_weight: f64 = -force.iter().skip(2).step_by(3).sum::<f64>();
+    let applied_y: f64 = force.iter().skip(1).step_by(3).sum();
     let equilibrium_error = ((reaction_z - total_weight).abs() / total_weight.max(1.0))
-        .max((reaction_total_y.abs() - total_hydro * 0.92).abs() / total_hydro.max(1.0) * 0.0);
+        .max((reaction_total_y + applied_y).abs() / applied_y.abs().max(1.0));
     let arch_share = {
         let a = abutment_y.abs() + abutment_x_abs * 0.5;
         let f = foundation_y.abs();
@@ -3867,8 +3981,7 @@ fn fem3d_solve(p: &Params, fp: &Fem3dParams, straightened: bool) -> Fem3dSolutio
                 let (txy, tyz, tzx) = (stress[3], stress[4], stress[5]);
                 let vm = (0.5 * ((sx-sy).powi(2) + (sy-sz).powi(2) + (sz-sx).powi(2))
                     + 3.0 * (txy.powi(2) + tyz.powi(2) + tzx.powi(2))).sqrt();
-                // Max principal approx via Gershgorin bound on diagonal+shear
-                let princ = sx.max(sy).max(sz) + (txy.abs() + tyz.abs() + tzx.abs()) * 0.5;
+                let (princ, _) = principal_stresses(&stress);
                 max_vm = max_vm.max(vm);
                 max_tensile = max_tensile.max(princ);
                 if it == nt - 2 { vm_grid[iz][ia] = vm; }
@@ -4198,10 +4311,11 @@ pub fn morphodynamics(p: &Params, mp: &MorphParams) -> MorphResult {
             let level = if flushing { surface - p.height_m * 0.82 }
                 else if sluicing { surface - p.height_m * 0.25 }
                 else { surface };
-            let c_inlet = c_mean * c_factor * (q_factor).sqrt() / 1.94; // seasonal mass normalisation
+            let c_inlet = c_mean * c_factor * (q_factor).sqrt() / 2.055; // seasonal mass normalisation
             let season_seconds = 365.25 * 86400.0 / 4.0;
             mass_in += c_inlet * q * season_seconds;
             // March downstream per lateral row (quasi-steady advection).
+            let outlet_rows = (0..ny).filter(|iy| active[(nx - 1) * ny + iy]).count().max(1) as f64;
             for iy in 0..ny {
                 let y = -max_half_width + (iy as f64 + 0.5) * dy;
                 let mut conc = c_inlet;
@@ -4226,7 +4340,8 @@ pub fn morphodynamics(p: &Params, mp: &MorphParams) -> MorphResult {
                     let ero = if tau > tau_ero {
                         2.0e-4 * (tau - tau_ero) // kg/m2/s
                     } else { 0.0 };
-                    let net = dep - ero;
+                    // Cannot deposit more sediment than the flow carries.
+                    let net = (dep - ero).min(conc * v.max(0.002) * depth / dx);
                     // Exner update over the season
                     let dz = net * season_seconds / rho_bulk;
                     bed[idx] = (bed[idx] + dz.clamp(-2.0, 2.0))
@@ -4236,7 +4351,7 @@ pub fn morphodynamics(p: &Params, mp: &MorphParams) -> MorphResult {
                     let d_conc = -net * dx / (v.max(0.002) * depth);
                     conc = (conc + d_conc).max(0.0);
                     if ix == nx - 1 {
-                        mass_out += conc * q * season_seconds / ny as f64;
+                        mass_out += conc * q * season_seconds / outlet_rows;
                     }
                 }
             }
@@ -5036,27 +5151,32 @@ fn run_mpc(p: &Params, env: &OpEnv, days: usize, horizon: usize, skill: f64) -> 
         }
         // DP backward over storage levels
         let dv = env.storage_max / (levels - 1) as f64;
-        let water_value = p.price_per_mwh * 2.4; // $ per Mm3 terminal approx
+        // Terminal value of stored water, $/Mm3: energy it can still generate.
+        let water_value = p.price_per_mwh * 0.9 * power_mw(1e6 / 3600.0, env.head * 0.9, 0.9);
         let mut value: Vec<f64> = (0..levels).map(|l| l as f64 * dv * water_value).collect();
-        let mut first_action = 0.5;
-        for h in (0..horizon).rev() {
+        // Interpolate between storage levels: one day moves the pool by less
+        // than half a grid cell, so rounding would make water look free.
+        let interp = |value: &[f64], v: f64| -> f64 {
+            let x = (v / dv).clamp(0.0, (levels - 1) as f64);
+            let i = (x as usize).min(levels - 2);
+            value[i] + (value[i + 1] - value[i]) * (x - i as f64)
+        };
+        for h in (1..horizon).rev() {
             let mut new_value = vec![f64::NEG_INFINITY; levels];
             for l in 0..levels {
-                let s = l as f64 * dv;
                 for &a in &actions {
-                    let (ns, reward, _) = forecast.step(h, s, a);
-                    let nl = ((ns / dv).round() as usize).min(levels - 1);
-                    let total = reward + value[nl];
-                    if total > new_value[l] {
-                        new_value[l] = total;
-                        if h == 0 {
-                            let cur_level = ((storage / dv).round() as usize).min(levels - 1);
-                            if l == cur_level { first_action = a; }
-                        }
-                    }
+                    let (ns, reward, _) = forecast.step(h, l as f64 * dv, a);
+                    new_value[l] = new_value[l].max(reward + interp(&value, ns));
                 }
             }
             value = new_value;
+        }
+        let mut first_action = 0.5;
+        let mut best = f64::NEG_INFINITY;
+        for &a in &actions {
+            let (ns, reward, _) = forecast.step(0, storage, a);
+            let total = reward + interp(&value, ns);
+            if total > best { best = total; first_action = a; }
         }
         let (ns, reward, sp) = env.step(day, storage, first_action);
         revenue += reward;
@@ -5349,6 +5469,7 @@ pub fn spillway_hydraulics(p: &Params, discharge_m3s: f64, part_load_frac: f64) 
     let unit_q = q / p.spill_width_m.max(1.0);
     let drop = p.height_m * 0.9;
     let chute_len = drop * 1.9;
+    let chute_cos = (1.0 - 1.0f64 / (1.9 * 1.9)).sqrt(); // slope from drop/length
     let mut velocity_profile = [0.0; 40];
     let mut cavitation_profile = [0.0; 40];
     let (mut v_max, mut sigma_min) = (0.0f64, f64::INFINITY);
@@ -5357,7 +5478,7 @@ pub fn spillway_hydraulics(p: &Params, discharge_m3s: f64, part_load_frac: f64) 
         let v = (2.0 * G * drop * frac).sqrt() * 0.92; // friction losses
         velocity_profile[i] = v;
         let depth = unit_q / v.max(0.5);
-        let pressure_head = 10.3 + depth * frac.cos() - 0.24; // atm - vapour
+        let pressure_head = 10.3 + depth * chute_cos - 0.24; // atm - vapour
         let sigma = pressure_head / (v * v / (2.0 * G)).max(0.01);
         cavitation_profile[i] = sigma;
         v_max = v_max.max(v);
@@ -5574,7 +5695,7 @@ pub fn portfolio_optimisation(p: &Params, price_spread: f64) -> PortfolioResult 
         let mut storage = [storages_max[0] * 0.75, storages_max[1] * 0.75, storages_max[2] * 0.75];
         let mut pumped = 40.0f64; // Mm3 upper pond
         let (mut revenue, mut energy, mut spill) = (0.0, 0.0, 0.0);
-        let mut upstream_release = 0.0;
+        let mut upstream = [0.0f64; 2]; // previous day's releases of dams 1, 2
         for day in 0..days {
             let seasonal = 1.0 + p.inflow_seasonality
                 * ((day as f64 - 105.0) / 365.0 * std::f64::consts::TAU).cos();
@@ -5584,7 +5705,7 @@ pub fn portfolio_optimisation(p: &Params, price_spread: f64) -> PortfolioResult 
                 * (1.0 - 0.25 * ((day as f64 - 105.0) / 365.0 * std::f64::consts::TAU).cos());
             let price_peak = price_day * (1.0 + price_spread);
             let price_off = price_day * (1.0 - price_spread * 0.7);
-            let inflows = [inflow0, inflow0 * 0.22 + upstream_release, inflow0 * 0.15];
+            let inflows = [inflow0, inflow0 * 0.22 + upstream[0], inflow0 * 0.15 + upstream[1]];
             let mut releases = [0.0; 3];
             for dam in 0..3 {
                 let frac = storage[dam] / storages_max[dam];
@@ -5603,7 +5724,7 @@ pub fn portfolio_optimisation(p: &Params, price_spread: f64) -> PortfolioResult 
                     * [1.0, 0.8, 0.65][dam])
                     .min(inflows[dam] + storage[dam] * 1e6 / 86400.0);
             }
-            upstream_release = releases[0] * 0.9 + releases[1] * 0.1;
+            let mut spilled = [0.0f64; 3];
             for dam in 0..3 {
                 let power = power_mw(releases[dam], heads[dam], 0.9);
                 // Peak-shifting: coordinated concentrates generation at peak
@@ -5613,14 +5734,17 @@ pub fn portfolio_optimisation(p: &Params, price_spread: f64) -> PortfolioResult 
                 energy += power * 24.0 / 1000.0;
                 storage[dam] += (inflows[dam] - releases[dam]) * 86400.0 / 1e6;
                 if storage[dam] > storages_max[dam] {
-                    spill += storage[dam] - storages_max[dam];
+                    let over = storage[dam] - storages_max[dam];
+                    spill += over;
+                    spilled[dam] = over * 1e6 / 86400.0;
                     storage[dam] = storages_max[dam];
                 }
                 storage[dam] = storage[dam].max(0.0);
             }
+            upstream = [releases[0] + spilled[0], releases[1] + spilled[1]];
             // Pumped storage arbitrage (coordinated only sizes it fully)
             let cycle = if coordinated { 6.0 } else { 2.5 }; // Mm3/day
-            let pump_power = power_mw(cycle * 1e6 / (8.0 * 3600.0), heads[0], 0.88);
+            let pump_power = power_mw(cycle * 1e6 / (8.0 * 3600.0), heads[0], 1.0) / 0.88;
             let gen_power = power_mw(cycle * 1e6 / (6.0 * 3600.0), heads[0], 0.9);
             revenue += gen_power * 6.0 * price_peak - pump_power * 8.0 * price_off;
             energy += gen_power * 6.0 / 1000.0 - pump_power * 8.0 / 1000.0;
@@ -9662,15 +9786,23 @@ pub fn load_flow(p: &Params, load_mw: f64) -> LoadFlowResult {
                 }
             }
         }
-        // Newton step: state -= dx where J dx = f and f = spec - calc,
-        // d(calc)/dx = -J, so correction is +dx... verify sign by descent:
-        let candidate = [state[0] + a[0][3], state[1] + a[1][3], state[2] + a[2][3]];
-        let cand_mismatch = mismatch(&candidate).iter()
-            .map(|v| v.abs()).fold(0.0, f64::max);
-        if cand_mismatch < final_mismatch {
-            state = candidate;
-        } else {
-            state = [state[0] - a[0][3], state[1] - a[1][3], state[2] - a[2][3]];
+        // Newton: f + J·dx = 0, halving the step if the mismatch grows.
+        let mut scale = 1.0;
+        for _ in 0..8 {
+            let candidate = [state[0] - scale * a[0][3], state[1] - scale * a[1][3],
+                state[2] - scale * a[2][3]];
+            let next = mismatch(&candidate).iter().map(|v| v.abs()).fold(0.0, f64::max);
+            if next < final_mismatch || scale < 0.01 { state = candidate; break; }
+            scale *= 0.5;
+        }
+    }
+    // Real losses: sum of the three bus injections.
+    let (v, th) = (voltages(&state), angles(&state));
+    let mut losses_pu = 0.0;
+    for i in 0..3 {
+        for j in 0..3 {
+            let d = th[i] - th[j];
+            losses_pu += v[i] * v[j] * (g[i][j] * d.cos() + b[i][j] * d.sin());
         }
     }
     LoadFlowResult {
@@ -9680,8 +9812,7 @@ pub fn load_flow(p: &Params, load_mw: f64) -> LoadFlowResult {
         voltage_pq: state[2],
         angle_pv_deg: state[0].to_degrees(),
         angle_pq_deg: state[1].to_degrees(),
-        losses_mw: (p_spec[1] + p_spec[2]) * 100.0 * 0.0
-            + hydro_mw * 0.018,
+        losses_mw: losses_pu * 100.0,
     }
 }
 
@@ -9727,7 +9858,8 @@ pub fn groundwater(p: &Params, pumping_m3s: f64) -> GroundwaterResult {
                     + old[idx - w] + old[idx + w]);
             }
         }
-        head[well] -= pump * 4.5;
+        // Node balance: Q/(4T) with the same transmissivity as Theis.
+        head[well] -= pump * 86400.0 / (4.0 * 2500.0);
         // Constant-head boundaries stay at 50 (edges untouched)
     }
     let max_dd = 50.0 - head.iter().cloned().fold(f64::MAX, f64::min);

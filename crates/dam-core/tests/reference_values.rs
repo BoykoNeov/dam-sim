@@ -3279,3 +3279,127 @@ fn v30_ten_items() {
     assert!(release_checklist().steps >= 0.0);
     assert!(packaging_audit().files >= 0.0);
 }
+
+// ---------- Regression tests for the December 2026 physics fixes ----------
+
+#[test]
+fn principal_stresses_and_eigen_solver_match_closed_forms() {
+    // Pure shear τ: principals are ±τ.
+    let (hi, lo) = principal_stresses(&[0.0, 0.0, 0.0, 5.0, 0.0, 0.0]);
+    approx(hi, 5.0, 1e-9, "pure shear max");
+    approx(lo, -5.0, 1e-9, "pure shear min");
+    // Mohr's circle in the xy plane: centre 40, radius 50.
+    let (hi, lo) = principal_stresses(&[80.0, 0.0, 10.0, 30.0, 0.0, 0.0]);
+    approx(hi, 90.0, 1e-9, "mohr max");
+    approx(lo, -10.0, 1e-9, "mohr min");
+    let (hi, lo) = principal_stresses(&[7.0, 7.0, 7.0, 0.0, 0.0, 0.0]);
+    approx(hi, 7.0, 1e-12, "hydrostatic max");
+    approx(lo, 7.0, 1e-12, "hydrostatic min");
+    // Fixed-fixed spring chain: λ = 2 − 2cos(kπ/4), k = 1..3.
+    let m = vec![vec![2.0, -1.0, 0.0], vec![-1.0, 2.0, -1.0], vec![0.0, -1.0, 2.0]];
+    let (mut vals, vecs) = wall3d::symmetric_eigen(&m);
+    for (k, &val) in vals.iter().enumerate() {
+        for i in 0..3 {
+            let mv: f64 = (0..3).map(|j| m[i][j] * vecs[j][k]).sum();
+            approx(mv, val * vecs[i][k], 1e-9, "eigenpair residual");
+        }
+    }
+    vals.sort_by(f64::total_cmp);
+    for (k, v) in vals.iter().enumerate() {
+        let want = 2.0 - 2.0 * ((k + 1) as f64 * std::f64::consts::PI / 4.0).cos();
+        approx(*v, want, 1e-9, "spring chain eigenvalue");
+    }
+}
+
+#[test]
+fn stability_lever_arms_follow_section_shape() {
+    let mut p = Params::default();
+    (p.height_m, p.base_width_m, p.tailwater_m) = (60.0, 48.0, 0.0);
+    // Triangle with vertical upstream face: centroid 2B/3 from the toe, H/3 up.
+    p.crest_width_m = 0.0;
+    let (w, arm, z) = section_weight(&p);
+    approx(w, 0.5 * 48.0 * 60.0 * p.concrete_density * G / 1e6, 1e-9, "triangle weight");
+    approx(arm, 32.0, 1e-9, "triangle arm");
+    approx(z, 20.0, 1e-9, "triangle height");
+    // Rectangle: B/2 and H/2.
+    p.crest_width_m = 48.0;
+    let (_, arm, z) = section_weight(&p);
+    approx(arm, 24.0, 1e-9, "rectangle arm");
+    approx(z, 30.0, 1e-9, "rectangle height");
+    // Triangular uplift acts 2B/3 from the toe; equal heads give B/2.
+    let (u, arm) = base_uplift(&p, 60.0, 0.0);
+    approx(u, 0.5 * RHO * G * 60.0 * 48.0 / 1e6, 1e-9, "undrained uplift");
+    approx(arm, 32.0, 1e-9, "uplift arm");
+    p.tailwater_m = 60.0;
+    approx(base_uplift(&p, 60.0, 0.0).1, 24.0, 1e-9, "uniform uplift arm");
+}
+
+#[test]
+fn detailed_hydrology_is_unbiased_and_flows_close_the_balance() {
+    let mut p = Params::default();
+    p.tiers.hydrology = 3;
+    let mut s = State::default();
+    let mut inflow = 0.0;
+    let days = 365 * 6;
+    for d in 0..days + 365 {
+        let v0 = s.volume_mm3;
+        let o = step(&p, &mut s, 1.0 / 24.0 * 1.0);
+        // Reported flows must explain the storage change of a single substep.
+        let net = o.inflow_m3s + o.rain_m3s - o.evap_m3s - o.turbine_flow_m3s
+            - o.spill_m3s - o.env_flow_m3s - o.overtopping_m3s;
+        approx(s.volume_mm3 - v0, net * 3600.0 / 1e6, 1e-6, "flows close balance");
+        let o = step(&p, &mut s, 23.0 / 24.0);
+        if d >= 365 { inflow += o.inflow_m3s / days as f64; }
+    }
+    let ratio = inflow / p.mean_inflow_m3s;
+    assert!(ratio > 0.85 && ratio < 1.15, "tier-3 mean inflow ratio {ratio}");
+}
+
+#[test]
+fn partial_valve_closure_ends_at_target_flow() {
+    let p = Params::default();
+    let q0 = p.rated_flow_m3s;
+    let r = water_hammer(&p, &TransientParams { q_initial_total: q0,
+        q_final_total: 0.5 * q0, closure_time_s: 60.0, surge_area_m2: 0.0,
+        ..TransientParams::default() });
+    let last = *r.valve_flow_series.last().unwrap();
+    assert!((last / q0 - 0.5).abs() < 0.04, "final flow ratio {}", last / q0);
+}
+
+#[test]
+fn load_flow_converges_with_physical_losses() {
+    let p = Params::default();
+    let r = load_flow(&p, 250.0);
+    assert!(r.mismatch < 1e-6, "mismatch {}", r.mismatch);
+    assert!(r.iterations <= 10.0, "newton iterations {}", r.iterations);
+    assert!(r.losses_mw > 0.0 && r.losses_mw < 30.0, "losses {}", r.losses_mw);
+    let heavy = load_flow(&p, 500.0);
+    assert!(heavy.losses_mw > 0.0 && heavy.losses_mw != r.losses_mw);
+}
+
+#[test]
+fn long_step_spill_never_drains_below_crest() {
+    let p = Params::default();
+    let crest = p.storage_max_mm3 * volume_frac_from_level_frac(p.spill_crest_frac);
+    let month = 30.4 * 86400.0;
+    approx(long_step_spill(&p, p.storage_max_mm3, crest, 0.0, month), 0.0, 1e-9, "at crest");
+    approx(long_step_spill(&p, p.storage_max_mm3, crest * 0.5, 50.0, month), 0.0, 1e-9, "below crest");
+    let q = long_step_spill(&p, p.storage_max_mm3, crest + 10.0, 0.0, month);
+    approx(q * month / 1e6, 10.0, 1e-9, "surplus only");
+}
+
+#[test]
+fn wall3d_dynamics_are_consistent() {
+    let p = Params::default();
+    let run = |pga: f64, water: f64| wall3d(&p, &Wall3dParams { density: 1, dyn_on: true,
+        damage_on: false, pga_g: pga, water_frac: water, ..Default::default() });
+    let (a, b) = (run(0.1, 0.95), run(0.2, 0.95));
+    // Linear structure: base shear scales with PGA.
+    let peak = |r: &Wall3dResult| r.dyn_series.iter().map(|s| s[3].abs()).fold(0.0, f64::max);
+    approx(peak(&b) / peak(&a), 2.0, 1e-6, "linear dynamic scaling");
+    for w in a.modal_freqs_hz.windows(2) { assert!(w[0] <= w[1], "modes sorted"); }
+    // Added water mass lowers the fundamental frequency.
+    let empty = run(0.1, 0.0);
+    assert!(empty.modal_freqs_hz[0] > a.modal_freqs_hz[0] * 1.02,
+        "empty {} full {}", empty.modal_freqs_hz[0], a.modal_freqs_hz[0]);
+}
