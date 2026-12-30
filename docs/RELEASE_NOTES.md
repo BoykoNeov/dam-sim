@@ -1,3 +1,27 @@
+# Lab audit (30 December 2026)
+All 588 lab functions were run on varied inputs to find outputs that never
+change.
+- About 50 labs that returned typed-in results now calculate them: mesh
+  refinement, solver iterations, contact, pore pressure, fragility, seismic
+  hazard, stochastic operation, water pressure in earthquakes, reservoir
+  through-flow, validation summary, sensitivity shares and others.
+- 558 outputs are still typed-in numbers. The page marks each with "†".
+  `scripts/audit-labs.mjs` finds them and writes the list into `web/app.js`;
+  `--check` fails if the list is out of date.
+- The MPC lab counts the days on which the environmental flow is met.
+- The 3D wall no longer crashes at some dam heights.
+- The natural frequency of the dam in "Modal analysis" was about ten times
+  too low. It now follows Fenves & Chopra.
+- The model's April-September flow share is 0.55, not 0.67: the check used a
+  different season from the simulator. Scaling plants by a common factor
+  makes the validation error worse (4.8 % against 3.9 %), not better.
+- "Architecture studio" showed another function's numbers; it now runs its own lab.
+- 26 exports that only stated project facts (test counts, speed-ups, file
+  counts) are removed. The page measures size, timing and accessibility live.
+- The last lab cards follow the 3D-wall sliders.
+
+Verification: 152 reference tests, 981 WASM, 516 UI and 1,164 DOM checks.
+
 # Correction release after v3.0.0 (30 December 2026)
 Physics
 - 3D wall: thermal strain, uplift, added mass, massless rock and modal
@@ -23,8 +47,8 @@ Page
 - Labs run when first seen, so the page opens at once. The offline worker
   prefers the network and drops old caches.
 
-Known limits: many frontier labs still return representative constants;
-`env_compliance_mpc` is fixed at 1.0; the 3D-wall figures in older notes
+Known limits at that point: many frontier labs returned constants and
+`env_compliance_mpc` was fixed at 1.0 (see above); the 3D-wall figures in older notes
 predate this release. The FMU must be rebuilt from this source.
 Verification: 148 reference tests, 1 unit test and 2 FMU tests; 981 WASM,
 542 UI and 1,164 DOM checks.

@@ -1480,6 +1480,8 @@ fn post_meta_diagnostics_grid() {
     let m_empty = modal_analysis(&p, 0.1);
     assert!(m.frequencies_hz[0] < m_empty.frequencies_hz[0],
         "reservoir added mass lowers frequency");
+    // Fenves & Chopra: a 120 m section vibrates at a few Hz.
+    assert!((2.5..5.0).contains(&modal_analysis(&Params::default(), 0.0).frequencies_hz[0]));
     let g = gpr_halfcell(&p, 0.7);
     assert!(g.corrosion_potential_mv < -350.0);
     let uh = gauging_unit_hydrograph(&p, 80.0);
@@ -2510,7 +2512,7 @@ fn detailed_simulation_round() {
 
 #[test]
 fn beyond_detailed_round() {
-    let r = beyond_detailed();
+    let r = beyond_detailed(120.0, 110.0);
     assert_eq!(r.promoted_count, 82.0);
     assert!(r.dispatch_gain_frac > 0.0 && r.dispatch_gain_frac < 0.13);
     assert!(r.withdrawal_depth_m > 5.0);

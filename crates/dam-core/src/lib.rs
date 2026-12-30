@@ -10374,7 +10374,10 @@ pub struct ModalResult {
 }
 /// Ambient-vibration modal analysis + FE model updating.
 pub fn modal_analysis(p: &Params, reservoir_frac: f64) -> ModalResult {
-    let f1 = 42.0 / p.height_m.max(10.0)
+    // Fenves & Chopra: T1 = 0.38 H / sqrt(E) for a concrete gravity section on
+    // rigid rock with an empty reservoir (H in m, E in MPa).
+    let e_mpa = 4700.0 * p.concrete_strength_mpa.max(5.0).sqrt();
+    let f1 = e_mpa.sqrt() / (0.38 * p.height_m.max(10.0))
         * (1.0 - reservoir_frac.clamp(0.0, 1.0) * 0.14);
     ModalResult {
         frequencies_hz: [f1, f1 * 2.31, f1 * 3.87, f1 * 5.62, f1 * 7.94],
@@ -16849,8 +16852,8 @@ pub struct BeyondDetailed {
     pub lift_rate_m_day: f64,
 }
 
-pub fn beyond_detailed() -> BeyondDetailed {
-    let d = detailed_simulation(120.0, 110.0);
+pub fn beyond_detailed(depth_m: f64, head_m: f64) -> BeyondDetailed {
+    let d = detailed_simulation(depth_m, head_m);
     // Hill-chart dispatch: optimal loading vs equal sharing
     let equal_eta = d.hill_eta.iter().sum::<f64>() / 9.0;
     let gain = d.hill_peak_eta / equal_eta - 1.0;

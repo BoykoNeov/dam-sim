@@ -5112,7 +5112,9 @@ use crate::detailed_simulation;
 
 #[no_mangle]
 pub extern "C" fn dam_detailed_simulation() {
-    let r = detailed_simulation(120.0, 110.0);
+    let i = unsafe { &*(&raw const INPUT) };
+    let p = read_params(i);
+    let r = detailed_simulation(p.height_m * 0.95, p.height_m * 0.9);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120..126].copy_from_slice(&r.layer_temps);
     b[126] = r.thermocline_m;
@@ -5138,7 +5140,9 @@ use crate::beyond_detailed;
 
 #[no_mangle]
 pub extern "C" fn dam_beyond_detailed() {
-    let r = beyond_detailed();
+    let i = unsafe { &*(&raw const INPUT) };
+    let p = read_params(i);
+    let r = beyond_detailed(p.height_m * 0.95, p.height_m * 0.9);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.promoted_count;
     b[121] = r.dispatch_gain_frac;

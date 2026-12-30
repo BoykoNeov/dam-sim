@@ -8,3 +8,8 @@ require on-device confirmation.
 ## v3.0 QA (30 Dec 2026)
 142 Rust tests, 969 WASM checks, 542 UI checks, 659 DOM
 smoke checks, 616 exports, 89-field ABI schema.
+
+## Lab audit (30 Dec 2026)
+152 Rust reference tests, 981 WASM checks, 516 UI checks, 1,164 DOM
+smoke checks, 588 exports. `scripts/audit-labs.mjs --check` verifies that
+typed-in lab outputs are marked on the page.

@@ -386,7 +386,7 @@
           <button id="xrBtn">🥽 VR (WebXR)</button>
         </div>
         <div class="btnrow">
-          <input id="noteInput" type="text" placeholder="Design-review annotation…" style="flex:1">
+          <input id="noteInput" aria-label="Design-review annotation" type="text" placeholder="Design-review annotation…" style="flex:1">
           <button id="noteBtn">📌 Annotate</button>
           <button id="saveDesignBtn">💾 Save competing design</button>
         </div>
@@ -412,7 +412,7 @@
         <div class="btnrow">
           <input id="usgsSite" value="09380000" size="10" title="USGS site number">
           <button id="usgsBtn">Fetch USGS flow</button>
-          <input id="latInput" value="36.0" size="6"><input id="lonInput" value="-114.7" size="7">
+          <input id="latInput" aria-label="Latitude" value="36.0" size="6"><input id="lonInput" aria-label="Longitude" value="-114.7" size="7">
           <button id="climateBtn">Fetch climate (Open-Meteo)</button>
         </div>
         <p class="hint" id="realMetrics">Load a real dam's geometry, pull live USGS discharge into mean inflow, or fetch reanalysis climate for a lat/lon. Terrain DEM import is in the catchment lab above.</p>
@@ -525,7 +525,7 @@
           <button id="rtcAnswerBtn">👥 Accept offer / answer</button>
           <button id="gpuBtn">⚡ WebGPU compute check</button>
         </div>
-        <textarea id="rtcSignal" rows="3" style="width:100%" placeholder="WebRTC signalling: create offer → send text to peer → peer pastes, clicks Accept → sends answer back → paste answer and click Accept again."></textarea>
+        <textarea id="rtcSignal" aria-label="WebRTC signalling text" rows="3" style="width:100%" placeholder="WebRTC signalling: create offer → send text to peer → peer pastes, clicks Accept → sends answer back → paste answer and click Accept again."></textarea>
         <div class="btnrow">
           <button id="pwaBtn">📱 Install / offline</button>
           <button id="a11yBtn">♿ Accessibility summary</button>
@@ -642,7 +642,7 @@
     <div class="row2">
       <div class="card"><h2>🧭 Post-ultimate labs</h2>
         <div class="btnrow">
-          <input id="paletteInput" list="paletteList" placeholder="⌘ Command palette — type a lab name…" style="flex:1;min-width:220px">
+          <input id="paletteInput" aria-label="Command palette" list="paletteList" placeholder="⌘ Command palette — type a lab name…" style="flex:1;min-width:220px">
           <datalist id="paletteList"></datalist>
           <button id="paletteGo">Run</button>
           <button id="favBtn">★ Favourite</button>
@@ -736,7 +736,7 @@
           <button id="rolesBtn">🎭 Cooperative roles</button>
         </div>
         <div class="btnrow">
-          <input id="glossaryInput" placeholder="Glossary search…" style="flex:1;min-width:180px">
+          <input id="glossaryInput" aria-label="Glossary search" placeholder="Glossary search…" style="flex:1;min-width:180px">
           <button id="glossaryBtn">Define</button>
         </div>
         <canvas id="transUltChart" width="480" height="210"></canvas>
@@ -786,7 +786,7 @@
           <button id="changelogBtn">📜 Changelog</button>
         </div>
         <div class="btnrow">
-          <input id="helpInput" placeholder="Help search — e.g. spillway, risk, fish…" style="flex:1;min-width:180px">
+          <input id="helpInput" aria-label="Help search" placeholder="Help search — e.g. spillway, risk, fish…" style="flex:1;min-width:180px">
           <button id="helpBtn">Search help</button>
         </div>
         <canvas id="metaUltChart" width="480" height="210"></canvas>
@@ -913,7 +913,7 @@
         </div>
         <canvas id="ultraChart" width="480" height="300"></canvas>
         <p class="hint" id="ultraMetrics">Electrical depth, field methods, climate/hydrology data, product maturity, human/culture.</p>
-        <input type="file" id="importFile" accept=".csv,text/csv" hidden>
+        <input type="file" id="importFile" aria-label="Import CSV file" accept=".csv,text/csv" hidden>
       </div>
     </div>
 

@@ -707,4 +707,10 @@ for (const name of ["dam_unified_step","dam_unified_run"]) {
   const g = lab("dam_glen_canyon", {});
   ok(Math.abs(g[123]) < 25, `glen error ${g[123]}`);
 }
+{
+  // A button that names an export the core lacks fails only when pressed.
+  const named = new Set([...appJs.matchAll(/["'`](dam_[a-z0-9_]+)["'`]/g)].map(m => m[1]));
+  const missing = [...named].filter(n => typeof instance.exports[n] !== "function");
+  ok(missing.length === 0, `page calls missing exports: ${missing}`);
+}
 console.log(`verify-wasm: ${checks} checks passed`);
