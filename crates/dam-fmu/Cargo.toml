@@ -1,0 +1,9 @@
+[package]
+name = "dam-fmu"
+version = "1.4.0"
+edition = "2021"
+description = "Generated FMI 3.0 co-simulation FMU for the dam simulator reservoir model"
+license = "MIT OR Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]

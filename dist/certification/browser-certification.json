@@ -1,0 +1,5 @@
+{
+  "status": "not-run",
+  "reason": "playwright is not installed; run npm i -D playwright && npx playwright install chromium",
+  "target": "dist/index.html"
+}

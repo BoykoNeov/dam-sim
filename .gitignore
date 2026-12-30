@@ -1,0 +1,4 @@
+target/
+data/raw/
+web/pkg/*.wasm
+*.tar.gz

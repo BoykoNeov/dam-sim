@@ -1,0 +1,107 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "dam-sim-1.4.0",
+  "documentNamespace": "https://example.invalid/dam-sim/sbom/1.4.0",
+  "creationInfo": {
+    "created": "2026-12-30T00:00:00Z",
+    "creators": [
+      "Tool: dam-sim generate-sbom.py"
+    ]
+  },
+  "packages": [
+    {
+      "name": "dist/index.html",
+      "SPDXID": "SPDXRef-dist-index-html",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "5c03e525f2a67c6cda089e215454791c3ddc2ad042a52c0e003437d9e8c88079"
+        }
+      ]
+    },
+    {
+      "name": "Cargo.toml",
+      "SPDXID": "SPDXRef-Cargo-toml",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "54f4eafcbed53dec6037837279f0d8e6b6d6cd23c82dbcbf3b7351c74c28ae1c"
+        }
+      ]
+    },
+    {
+      "name": "Cargo.lock",
+      "SPDXID": "SPDXRef-Cargo-lock",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "37ff5ea5e83e864570e3934d9b930e123dd65297772bafe5126b643d1768d8cb"
+        }
+      ]
+    },
+    {
+      "name": "crates/dam-core/Cargo.toml",
+      "SPDXID": "SPDXRef-crates-dam-core-Cargo-toml",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f439c4f4e2eda04721778baf488bed35633be1522b40ef44e443a3570b491156"
+        }
+      ]
+    },
+    {
+      "name": "crates/dam-fmi/Cargo.toml",
+      "SPDXID": "SPDXRef-crates-dam-fmi-Cargo-toml",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f7b05782dd1978540110fac707ef49bd6d17f2d9ccac6eae947f362fc2bcb82e"
+        }
+      ]
+    },
+    {
+      "name": "crates/dam-fmu/Cargo.toml",
+      "SPDXID": "SPDXRef-crates-dam-fmu-Cargo-toml",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d7f7e19143a7eb9d3ff58cff3f6d192e782dfb7b460551be4273411b9e761597"
+        }
+      ]
+    },
+    {
+      "name": "sdk/abi-schema.json",
+      "SPDXID": "SPDXRef-sdk-abi-schema-json",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "b4e14a9114741424ab991de68991755207682334a4f5a19bff1856d1eb22208e"
+        }
+      ]
+    }
+  ],
+  "hasExtractedLicensingInfos": []
+}

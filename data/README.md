@@ -1,0 +1,35 @@
+# Hoover / Lake Mead monthly dataset 2015-2024
+
+Retrieved 30 Dec 2026 from U.S. Bureau of Reclamation RISE
+(https://data.usbr.gov/rise/api/result, Accept: application/vnd.api+json):
+- item 5347 Hoover Power Plant Monthly Plant Net Generation-kWh
+  (values dated the 1st represent that month's total; converted to GWh)
+- item 6123 Lake Mead daily elevation, ft (calendar-month mean)
+- item 6124 Lake Mead daily storage, acre-feet (calendar-month mean)
+- item 6125 Lake Mead daily total release, cfs (calendar-month mean)
+
+120 months, no missing months or days (3,653 daily records per daily
+item). Generation duplicates in RISE (50 dates, identical values)
+were de-duplicated. USBR disclaimer: "Data are provisional and
+subject to revision unless otherwise noted." No status flags marked
+values revised/estimated; daily resultType was "observed".
+Anomalies kept as returned: Dec 2019 generation/release dip
+(80.5 GWh, 3,575 cfs) and Dec 2024 elevation/storage jump.
+Reproduce with scripts/fetch-hoover-rise.py.
+
+# Grand Coulee / Roosevelt monthly dataset 2015-2024
+
+Retrieved 30 Dec 2026 from USBR RISE. No daily elevation/release
+item exists for this site, so: generation item 5259 (monthly net
+kWh -> GWh), elevation item 5253 (monthly END-OF-MONTH forebay ft,
+not a daily mean), storage item 134213 (daily acre-feet,
+calendar-month mean; 3,644 usable of 3,653 days, incomplete months
+2019-11, 2021-11, 2022-11), release derived from items 5262+5256
+monthly volumes over calendar seconds. Tailwater reference 957 ft
+from item 5254 monthly tailrace (mean 956.9, two low outliers
+excluded). Five months have confirmed bad near-zero volume values
+in the API (2019-03, 2021-02, 2021-09, 2022-04, 2023-08); they are
+kept in the CSV and excluded from transfer scoring. Annual
+generation 15.4-21.2 TWh, all years distinct, no duplicate
+(generation,elevation) pairs. Provisional data. Reproduce with
+scripts/fetch-coulee-rise.py.

@@ -1,0 +1,9 @@
+[package]
+name = "dam-core"
+version = "0.1.0"
+edition = "2021"
+description = "Dam and hydropower simulation core: reservoir, structure, hydrodynamics, turbine, electrical, management, maintenance, economics. No dependencies; compiles to WebAssembly."
+license = "MIT OR Apache-2.0"
+
+[lib]
+crate-type = ["rlib", "cdylib"]

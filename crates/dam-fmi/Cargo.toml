@@ -1,0 +1,8 @@
+[package]
+name = "dam-fmi"
+version = "1.4.0"
+edition = "2021"
+description = "Native FMI 3.0 co-simulation master with rollback and adaptive communication steps"
+license = "MIT OR Apache-2.0"
+
+[dependencies]

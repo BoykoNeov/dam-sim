@@ -1,0 +1,10 @@
+[
+ {"name":"Colorado drought","plant":"Hoover","inflow_frac":0.55,"years":5,
+  "note":"Lake Mead decline analog"},
+ {"name":"Columbia freshet","plant":"Grand Coulee","inflow_frac":1.6,"years":1,
+  "note":"Spring snowmelt flood season"},
+ {"name":"Parana flood","plant":"Itaipu","inflow_frac":1.45,"years":1,
+  "note":"Wet-year spill management"},
+ {"name":"Nile low flood","plant":"Aswan","inflow_frac":0.7,"years":3,
+  "note":"Irrigation-first operation under shortage"}
+]

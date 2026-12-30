@@ -1,0 +1,167 @@
+# Release Notes — v3.0.0 (30 December 2026)
+Milestone consolidation release.
+Verification: 142 Rust tests, 969 WASM checks, 542 UI checks,
+659 DOM smoke checks, 616 exports, 89-field ABI schema.
+
+# Release Notes — v2.9.0 (30 December 2026)
+v2.9 frontier.
+Verification: 141 Rust tests, 969 WASM checks, 521 UI checks,
+659 DOM smoke checks, 606 exports, 89-field ABI schema.
+
+# Release Notes — v2.8.0 (30 December 2026)
+v2.8 frontier: Glen monthly, hex20 viewer, GMG pc4, contact
+damage, Biot live, hazard risk, MPC ops, worker exec, bundle
+slimming, i18n extraction.
+Verification: 140 Rust tests, 969 WASM checks, 500 UI checks,
+659 DOM smoke checks, 596 exports, 89-field ABI schema.
+
+# Release Notes — v2.7.0 (30 December 2026)
+Frontier after depth: Glen Canyon site, hex20 assembly, GMG
+prototype, contact penalty, Biot unified, hazard integration,
+MPC stochastic, worker pool, bundle audit, a11y/i18n.
+Verification: 139 Rust tests, 969 WASM checks, 479 UI checks,
+659 DOM smoke checks, 586 exports, 89-field ABI schema.
+
+# Release Notes — v2.6.0 (30 December 2026)
+Depth frontier: hex20 wall, GMG solver, Saltelli real solves,
+contact geometry, Biot transient, fragility logic tree,
+MPC+price, validation v3, threads benchmark, Pages hardening.
+Verification: 138 Rust tests, 968 WASM checks, 458 UI checks,
+659 DOM smoke checks, 576 exports, 89-field ABI schema.
+
+# Release Notes — v2.5.0 (30 December 2026)
+Publish frontier: GitHub-ready repository, hex20 multi-element,
+GMG wall estimate, Saltelli Sobol, contact mesh, Biot wall,
+fragility 30, MPC operations, validation report v2, SIMD
+benchmark.
+Verification: 137 Rust tests, 966 WASM checks, 437 UI checks,
+659 DOM smoke checks, 566 exports, 89-field ABI schema.
+
+# Release Notes — v2.4.0 (30 December 2026)
+Real-solver frontier: hex20 element, geometric multigrid
+V-cycle, calibration guard, independent Python FEM cross-check,
+augmented-Lagrangian contact, Biot coupling, seismic fragility,
+joint optimisation, Sobol UQ, release data.
+Verification: 136 Rust tests, 964 WASM checks, 415 UI checks,
+659 DOM smoke checks, 556 exports, 89-field ABI schema.
+
+# Release Notes — v2.3.0 (30 December 2026)
+Twin frontier: water-swing calibration, hex20 estimate, GMG
+estimate, external comparison, CFD-lite, inundation, robust
+optimisation, EnKF twin, multi-language report, plugin API v2.
+Verification: 135 Rust tests, 961 WASM checks, 393 UI checks,
+659 DOM smoke checks, 546 exports, 89-field ABI schema.
+
+# Release Notes — v2.2.0 (30 December 2026)
+Calibration frontier: thermal calibration, deck verification,
+hex20 benchmark, AMG preconditioner, reservoir field, vibration
+coupling, 3D cascade, sensor CSV inverse, expert report,
+accessibility audit/fixes.
+Verification: 134 Rust tests, 959 WASM checks, 371 UI checks,
+659 DOM smoke checks, 536 exports, 88-field ABI schema.
+
+# Release Notes — v2.1.0 (30 December 2026)
+Integration frontier: live 3D coupling, graded mesh, deflation
+preconditioner, Hoover pendulum fit, transient THM PDE, spillway
+coupling, runner Campbell, plant dashboard, story mode,
+performance pack.
+Verification: 133 Rust tests, 956 WASM checks, 348 UI checks,
+659 DOM smoke checks, 526 exports, 87-field ABI schema.
+
+# Release Notes — v2.0.0 (30 December 2026)
+Quality & coupling: Richardson convergence, block-Jacobi solver,
+Hoover seasonal validation, frictional contact, direct vs modal
+time-history, CFD coupling, foundation treatment, rehabilitation,
+climate cycles, CalculiX deck export.
+Verification: 132 Rust tests, 953 WASM checks, 326 UI checks,
+659 DOM smoke checks, 516 exports, 85-field ABI schema.
+
+# Release Notes — v1.9.0 (30 December 2026)
+Beyond 3D: unified-solver feed, Hoover/Coulee presets, WebGPU
+readiness, plasticity, overtopping, internal erosion, compound
+hazard, shape optimisation, STL/VTK export, benchmark certificate.
+Gravity-wall double-curvature geometry bug fixed.
+Verification: 131 Rust tests, 950 WASM checks, 304 UI checks,
+659 DOM smoke checks, 506 exports, 84-field ABI schema.
+
+# Release Notes — v1.8.0 (30 December 2026)
+3D interaction frontier: nonlinear contact iteration, record-suite
+fragility, transient THM, acoustic FSI, construction sequence,
+inverse identification, fracture, valley coupling, UQ
+sensitivities, sensor placement twin.
+Verification: 130 Rust tests, 947 WASM checks, 282 UI checks,
+659 DOM smoke checks, 496 exports, 83-field ABI schema.
+
+# Release Notes — v1.7.0 (30 December 2026)
+Rock mass + fault + time-history seismic for the 3D wall: meshed
+foundation/abutment rock, fault-plane weakened band with slip
+estimate, modal Ritz dynamics (synthetic accelerogram, added water
+mass, damping control), peak response/residual damage, rock
+rendering, time-history chart and mesh playback.
+Verification: 129 Rust tests, 943 headless WASM checks, 260 UI
+checks, 659 DOM smoke checks, 486 exports, 79-field ABI schema.
+
+# Release Notes — v1.6.0 (30 December 2026)
+Detailed 3D dam wall: parametric double-curvature arch/gravity/
+arch-gravity geometry in a V/U valley, hex8 FEM (884-4,158 nodes),
+hydrostatic, self-weight, seepage pore-pressure field with drains,
+thermal eigenstrain, pseudo-static seismic + Westergaard, ice,
+sediment, contraction joints, creep, secant tensile damage, spring
+foundation/abutments, arch load share, uplift, Rayleigh first
+frequency. WebGL viewer: per-node field colouring, deformed shape,
+height slice, wireframe, orbit/zoom/pinch, fill+quake animation,
+2D fallback. Default crown 60.6 mm mesh-converged.
+Verification: 128 Rust tests, 939 headless WASM checks, 254 UI
+checks, 659 DOM smoke checks, 486 exports, 70-field ABI schema.
+
+# Release Notes — v1.5.0 (30 December 2026)
+Transfer & operations frontier: Grand Coulee monthly dataset
+2015-2024 (USBR RISE, provisional; end-of-month elevation, derived
+release, five bad volume months excluded) with Hoover parameter
+transfer MAPE 18.1% vs 4.4% fitted; SMC state-space calibration;
+graded literature evidence; twin-vs-legacy differentiation agreement;
+live-twin skill scoreboard; Colorado cascade; spatial live coupling;
+robust decision + sensor VOI; classroom scoring; plugin contract +
+offline sync. Verification: 127 Rust tests, 934 headless WASM
+checks, 244 UI checks, 659 DOM smoke checks, 485 WASM exports,
+56-field ABI schema. Known limits: transfer penalty is real and
+unexplained beyond pumping/net effects; classroom cohort simulated;
+multi-user presence and store signing remain follow-ups.
+
+# Release Notes — v1.4.0 (30 December 2026)
+Evidence & execution frontier: real Hoover/Lake Mead monthly dataset
+2015-2024 (USBR RISE, provisional) with holdout calibration
+(test MAPE 8.0%), joint identifiability calibration, passport
+evidence packs, forward-mode autodiff unified twin + gradient
+optimisation, native FMI 3 master executing generated FMU, hardened
+live connectors, browser certification CI, worker-pool performance,
+EN/ES/BG critical flows, SBOM + reproducible build + update manifest.
+Verification: 120 Rust tests, 924 headless WASM checks, 223 UI
+checks, 659 DOM smoke checks, 475 WASM exports, 47-field ABI schema.
+Known limits: autodiff is a differentiable twin, not the legacy
+solver; FMU master imports stored-entry zips, FMI subset; ENTSO-E
+status-check only; signing conditional on certificates; full ES/BG
+extraction and on-device QA still open.
+
+# Release Notes — v1.0.0 (30 December 2026)
+Rust core -> WebAssembly, single-file web view (699 KiB),
+Windows/macOS/Linux/Android browsers, portable zip, Tauri scaffold.
+8 subsystems x 4 fidelity tiers, unified solver, 72 toggleable
+submodels, hundreds of labs, real-world validation vs 7 plants.
+Verification: Rust tests, headless WASM/UI/DOM checks (see README).
+Known limits: reduced-order labs; ecology/market/governance
+unvalidated; monthly series validation partial (seasonal patterns).
+
+
+# Release Notes — v1.3.0 (30 December 2026)
+Credibility & co-simulation frontier: 158-entry passport, typed
+dimensional safety, generated ABI schema, Bayesian calibration with
+discrepancy, EnKF assimilation, coupled adjoint + unified sensitivities,
+reverse stress testing, adaptive multiresolution co-simulation,
+external co-simulation/FMI 3.0/replay capsules, portfolio twin and
+assurance case. Verification: 113 Rust tests, 919 headless WASM checks,
+199 UI checks, 659 DOM smoke checks, 470 WASM exports.
+Known limits: passport grades disclose 24 unvalidated entries; demo
+calibration series is synthetic; full-solver sensitivities are scaled
+differences, not autodiff; browser does not execute native FMUs;
+device/browser features still need Boyko's device QA.
