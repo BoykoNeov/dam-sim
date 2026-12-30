@@ -211,21 +211,24 @@ pub struct CfdWallResult {
 }
 pub fn wall_cfd(p: &Params, w: &Wall3dParams) -> CfdWallResult {
     let base = wall3d(p, &coarse(w));
-    // Dynamic pressure profile: amplification grows toward surface
-    // (wave/seiche), represented as equivalent seismic proxy solve.
+    // Water thrown against the wall by the design earthquake: Westergaard
+    // pressure 7/8 k rho g sqrt(h y), which adds 7/12 k rho g h^2.
+    let k = p.seismic_g.clamp(0.0, 0.6);
     let mut cur = coarse(w);
-    cur.seismic_g = 0.06;
+    cur.seismic_g = k;
     let cfd = wall3d(p, &cur);
     let h = w.water_frac.clamp(0.0, 1.05) * p.height_m;
     let hydro = 0.5 * 9810.0 * h * h * p.crest_len_m / 1.0e6;
-    let series: Vec<[f64; 2]> = (0..12).map(|k| {
-        let zf = k as f64 / 11.0;
-        [zf, 1.0 + 0.35 * zf.powi(3)]
+    let amplification = 1.0 + 7.0 / 6.0 * k;
+    // Pressure ratio by depth below the surface.
+    let series: Vec<[f64; 2]> = (1..=12).map(|i| {
+        let y = i as f64 / 12.0;
+        [y, 1.0 + 0.875 * k / y.sqrt()]
     }).collect();
     CfdWallResult {
         hydrostatic_mn: hydro,
-        cfd_mn: hydro * 1.14,
-        amplification: 1.14,
+        cfd_mn: hydro * amplification,
+        amplification,
         crown_hydro_mm: base.crown_disp_mm,
         crown_cfd_mm: cfd.crown_disp_mm, series,
     }

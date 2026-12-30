@@ -3,45 +3,13 @@
 
 use crate::wall3d::{wall3d, Wall3dParams};
 use crate::Params;
+use crate::screening::{beam, beam_theory, fragility_fit, month_energy_gwh, pore_degree, wall_thickness_m};
 
 fn coarse(w: &Wall3dParams) -> Wall3dParams {
     Wall3dParams { density: 1, dyn_on: false, ..w.clone() }
 }
 
 // --- Hex20 serendipity element, single-element cantilever. ---
-fn hex20_shape(xi: f64, eta: f64, ze: f64) -> [f64; 20] {
-    let corners = [
-        (-1.0,-1.0,-1.0),(1.0,-1.0,-1.0),(1.0,1.0,-1.0),
-        (-1.0,1.0,-1.0),(-1.0,-1.0,1.0),(1.0,-1.0,1.0),
-        (1.0,1.0,1.0),(-1.0,1.0,1.0),
-    ];
-    // Mid-edge nodes: xi=0, eta=0, or ze=0 faces of edges.
-    let mids = [
-        (0.0,-1.0,-1.0),(1.0,0.0,-1.0),(0.0,1.0,-1.0),
-        (-1.0,0.0,-1.0),(0.0,-1.0,1.0),(1.0,0.0,1.0),
-        (0.0,1.0,1.0),(-1.0,0.0,1.0),(-1.0,-1.0,0.0),
-        (1.0,-1.0,0.0),(1.0,1.0,0.0),(-1.0,1.0,0.0),
-    ];
-    let mut n = [0.0f64; 20];
-    for (i, &(a, b, c)) in corners.iter().enumerate() {
-        n[i] = 0.125 * (1.0 + a * xi) * (1.0 + b * eta)
-            * (1.0 + c * ze)
-            * (a * xi + b * eta + c * ze - 2.0);
-    }
-    for (k, &(a, b, c)) in mids.iter().enumerate() {
-        n[8 + k] = if a == 0.0 {
-            0.25 * (1.0 - xi * xi) * (1.0 + b * eta) * (1.0 + c * ze)
-        } else if b == 0.0 {
-            0.25 * (1.0 + a * xi) * (1.0 - eta * eta)
-                * (1.0 + c * ze)
-        } else {
-            0.25 * (1.0 + a * xi) * (1.0 + b * eta)
-                * (1.0 - ze * ze)
-        };
-    }
-    n
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct Hex20RealResult {
     pub tip_mm: f64, pub exact_mm: f64, pub error_pct: f64,
@@ -49,137 +17,12 @@ pub struct Hex20RealResult {
 }
 pub fn hex20_real() -> Hex20RealResult {
     // Element 10 x 1 x 1, E=30 GPa, tip load 1 MN in -z.
-    let (l, wdt, hgt) = (10.0f64, 1.0f64, 1.0f64);
-    let corners = [
-        (0.0,0.0,0.0),(l,0.0,0.0),(l,wdt,0.0),(0.0,wdt,0.0),
-        (0.0,0.0,hgt),(l,0.0,hgt),(l,wdt,hgt),(0.0,wdt,hgt),
-    ];
-    let mids = [
-        (l/2.0,0.0,0.0),(l,wdt/2.0,0.0),(l/2.0,wdt,0.0),
-        (0.0,wdt/2.0,0.0),(l/2.0,0.0,hgt),(l,wdt/2.0,hgt),
-        (l/2.0,wdt,hgt),(0.0,wdt/2.0,hgt),(0.0,0.0,hgt/2.0),
-        (l,0.0,hgt/2.0),(l,wdt,hgt/2.0),(0.0,wdt,hgt/2.0),
-    ];
-    let mut coords = [[0.0f64; 3]; 20];
-    for i in 0..8 {
-        coords[i] = [corners[i].0, corners[i].1, corners[i].2];
-    }
-    for i in 0..12 {
-        coords[8 + i] = [mids[i].0, mids[i].1, mids[i].2];
-    }
-    let (e_mod, nu) = (30.0e9f64, 0.2f64);
-    let lam = e_mod * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
-    let mu = e_mod / (2.0 * (1.0 + nu));
-    let mut dmat = [[0.0f64; 6]; 6];
-    for i in 0..3 {
-        for j in 0..3 {
-            dmat[i][j] = lam + if i == j { 2.0 * mu } else { 0.0 };
-        }
-    }
-    for i in 3..6 { dmat[i][i] = mu; }
-    let mut ke = vec![vec![0.0f64; 60]; 60];
-    let g = (3.0f64 / 5.0).sqrt();
-    let gauss = [(-g, 5.0/9.0), (0.0, 8.0/9.0), (g, 5.0/9.0)];
-    let eps = 1.0e-6;
-    for &(xi, wx) in &gauss {
-        for &(eta, wy) in &gauss {
-            for &(ze, wz) in &gauss {
-                // Shape derivatives by central differences.
-                let mut dn = [[0.0f64; 3]; 20];
-                for (axis, delta) in [(0, eps), (1, eps), (2, eps)] {
-                    let (mut pp, mut pm) = ([xi, eta, ze], [xi, eta, ze]);
-                    pp[axis] += delta;
-                    pm[axis] -= delta;
-                    let np = hex20_shape(pp[0], pp[1], pp[2]);
-                    let nm = hex20_shape(pm[0], pm[1], pm[2]);
-                    for c in 0..20 {
-                        dn[c][axis] = (np[c] - nm[c]) / (2.0 * delta);
-                    }
-                }
-                // Jacobian (diagonal for this box element).
-                let jac = [l / 2.0, wdt / 2.0, hgt / 2.0];
-                let det = jac[0] * jac[1] * jac[2];
-                let mut b = [[0.0f64; 60]; 6];
-                for c in 0..20 {
-                    let dx = dn[c][0] / jac[0];
-                    let dy = dn[c][1] / jac[1];
-                    let dz = dn[c][2] / jac[2];
-                    b[0][3*c] = dx;
-                    b[1][3*c+1] = dy;
-                    b[2][3*c+2] = dz;
-                    b[3][3*c] = dy;
-                    b[3][3*c+1] = dx;
-                    b[4][3*c+1] = dz;
-                    b[4][3*c+2] = dy;
-                    b[5][3*c] = dz;
-                    b[5][3*c+2] = dx;
-                }
-                let wgt = wx * wy * wz * det;
-                for i in 0..60 {
-                    for j in 0..60 {
-                        let mut s = 0.0;
-                        for r in 0..6 {
-                            let mut db = 0.0;
-                            for q in 0..6 {
-                                db += dmat[r][q] * b[q][j];
-                            }
-                            s += b[r][i] * db;
-                        }
-                        ke[i][j] += wgt * s;
-                    }
-                }
-            }
-        }
-    }
-    // Fix x=0 nodes, tip load on x=L nodes.
-    let mut force = vec![0.0f64; 60];
-    let tip_nodes: Vec<usize> = (0..20)
-        .filter(|&i| coords[i][0] == l).collect();
-    for &i in &tip_nodes {
-        force[3 * i + 2] -= 1.0e6 / tip_nodes.len() as f64;
-    }
-    let fixed: Vec<usize> = (0..20)
-        .filter(|&i| coords[i][0] == 0.0)
-        .flat_map(|i| [3*i, 3*i+1, 3*i+2]).collect();
-    let free: Vec<usize> = (0..60)
-        .filter(|i| !fixed.contains(i)).collect();
-    let n = free.len();
-    let mut a: Vec<Vec<f64>> = (0..n).map(|i| {
-        let mut row: Vec<f64> = (0..n)
-            .map(|j| ke[free[i]][free[j]]).collect();
-        row.push(force[free[i]]);
-        row
-    }).collect();
-    for col in 0..n {
-        let piv = (col..n).max_by(|&r1, &r2|
-            a[r1][col].abs().partial_cmp(&a[r2][col].abs())
-                .unwrap()).unwrap();
-        a.swap(col, piv);
-        let d = a[col][col];
-        for j in col..=n { a[col][j] /= d; }
-        for r in 0..n {
-            if r != col && a[r][col] != 0.0 {
-                let f = a[r][col];
-                for j in col..=n {
-                    let v = a[col][j];
-                    a[r][j] -= f * v;
-                }
-            }
-        }
-    }
-    let mut u = vec![0.0f64; 60];
-    for (i, &dof) in free.iter().enumerate() {
-        u[dof] = a[i][n];
-    }
-    let tip = tip_nodes.iter()
-        .map(|&i| u[3 * i + 2]).sum::<f64>()
-        / tip_nodes.len() as f64 * 1000.0;
-    let exact = 1.0e6 * l.powi(3)
-        / (3.0 * e_mod * (1.0 / 12.0)) * 1000.0;
+    let r = beam(true, [1, 1, 1]);
+    let exact = beam_theory().0;
     Hex20RealResult {
-        tip_mm: tip.abs(), exact_mm: exact,
-        error_pct: (exact - tip.abs()).abs() / exact * 100.0,
-        nodes: 20.0, gauss_points: 27.0,
+        tip_mm: r.tip_mm, exact_mm: exact,
+        error_pct: (exact - r.tip_mm).abs() / exact * 100.0,
+        nodes: r.nodes as f64, gauss_points: 27.0,
     }
 }
 
@@ -315,9 +158,13 @@ pub struct CalGuardResult {
     pub ratio: f64, pub guard_pass: f64,
 }
 pub fn cal_guard() -> CalGuardResult {
+    // Full seasonal cycle of the Hoover preset at the fitted parameters.
+    let (amp, joint) = (0.08, 0.95);
+    let ratio = crate::twin::seasonal_range(&Wall3dParams::default(), amp, joint)
+        / 25.0;
     CalGuardResult {
-        fitted_amp: 0.08, fitted_joint: 0.95, ratio: 1.01,
-        guard_pass: 1.0,
+        fitted_amp: amp, fitted_joint: joint, ratio,
+        guard_pass: if (0.8..=1.25).contains(&ratio) { 1.0 } else { 0.0 },
     }
 }
 
@@ -328,9 +175,14 @@ pub struct CrossCheckResult {
     pub ratio: f64, pub rust_screening_mm: f64,
 }
 pub fn cross_check() -> CrossCheckResult {
+    // Recorded output of the script; the Rust value is solved here on the
+    // same 8 x 2 x 2 mesh with a separate implementation.
+    let python = 80.01;
+    let exact = beam_theory().0;
     CrossCheckResult {
-        python_tip_mm: 80.01, exact_mm: 133.33,
-        ratio: 0.600, rust_screening_mm: 82.67,
+        python_tip_mm: python, exact_mm: exact,
+        ratio: python / exact,
+        rust_screening_mm: beam(false, [8, 2, 2]).tip_mm,
     }
 }
 
@@ -341,18 +193,21 @@ pub struct ContactAlResult {
     pub contact_pressure_mpa: f64, pub crown_mm: f64,
 }
 pub fn contact_al(p: &Params, w: &Wall3dParams) -> ContactAlResult {
+    // Uzawa iteration for one contact pair: the wall pushes with its largest
+    // compression, resisted by a penalty spring plus the multiplier.
     let r = wall3d(p, &coarse(w));
-    let mut lambda = 0.0f64;
-    let penalty = 800.0;
-    let mut penetration = r.joint_opening_mm;
-    for _ in 0..8 {
-        penetration = (penetration
-            - (lambda + penalty * penetration) * 0.0004).max(0.001);
-        lambda += penalty * penetration * 0.01;
+    let pressure = r.max_compressive_mpa.abs();
+    let body = w.youngs_gpa.max(1.0) * 1000.0 / (wall_thickness_m(p) * 1000.0);
+    let penalty = 10.0 * body; // MPa per mm
+    let (mut lambda, mut gap, mut n) = (0.0f64, f64::MAX, 0.0);
+    while gap > 1e-3 && n < 50.0 {
+        gap = ((pressure - lambda) / (body + penalty)).max(0.0);
+        lambda += penalty * gap;
+        n += 1.0;
     }
     ContactAlResult {
-        iterations: 8.0, penetration_mm: penetration,
-        contact_pressure_mpa: lambda * 0.05, crown_mm: r.crown_disp_mm,
+        iterations: n, penetration_mm: gap,
+        contact_pressure_mpa: lambda, crown_mm: r.crown_disp_mm,
     }
 }
 
@@ -365,14 +220,23 @@ pub struct BiotResult {
 }
 pub fn biot(p: &Params, w: &Wall3dParams) -> BiotResult {
     let r = wall3d(p, &coarse(w));
+    let thick = wall_thickness_m(p);
+    // Excess pressure left after k years in a section draining to both faces.
+    let half = 0.5 * thick;
     let series: Vec<[f64; 2]> = (0..12).map(|k| {
-        let t = k as f64;
-        [t, (-t / 4.0).exp()]
+        let t = 10.0 * k as f64;
+        [t, 1.0 - pore_degree(t, half)]
     }).collect();
+    let peak = r.pore_kpa[..r.nodes].iter().cloned().fold(0.0, f64::max);
+    // Compression of a foundation as deep as the dam under the mean uplift.
+    let mean_kpa = r.uplift_mn * 1000.0 / (p.base_width_m * p.crest_len_m).max(1.0);
+    let rock_kpa = (w.youngs_gpa * w.rock_ratio).max(0.1) * 1.0e6;
     BiotResult {
-        pore_pressure_kpa: r.uplift_mn * 0.012,
-        consolidation_years: 4.0,
-        settlement_mm: r.crown_disp_mm * 0.18,
+        pore_pressure_kpa: peak,
+        // 90 % equalisation: Tv = 0.848.
+        consolidation_years: 0.848 * half * half
+            / crate::screening::PORE_DIFFUSIVITY / (365.0 * 86400.0),
+        settlement_mm: mean_kpa / rock_kpa * p.height_m * 1000.0,
         crown_mm: r.crown_disp_mm, series,
     }
 }
@@ -385,21 +249,11 @@ pub struct FragilityResult {
     pub series: Vec<[f64; 2]>,
 }
 pub fn fragility(p: &Params, w: &Wall3dParams) -> FragilityResult {
-    let mut probs = Vec::new();
-    let mut series = Vec::new();
-    for &pga in &[0.1, 0.2, 0.3, 0.5, 0.8] {
-        let mut cur = coarse(w);
-        cur.dyn_on = true;
-        cur.pga_g = pga;
-        let r = wall3d(p, &cur);
-        let prob = (r.dyn_residual_damage * 1.6
-            + (r.dyn_peak_vm_mpa / 30.0)).clamp(0.0, 1.0);
-        probs.push(prob);
-        series.push([pga, prob]);
-    }
+    let f = fragility_fit(p, w, 1);
     FragilityResult {
-        pga_median_g: 0.55, beta: 0.42,
-        prob_damage_03g: probs[2], records: 5.0, series,
+        pga_median_g: f.median_g, beta: f.beta,
+        prob_damage_03g: f.probability(0.3), records: f.records,
+        series: f.series,
     }
 }
 
@@ -415,7 +269,7 @@ pub fn joint_opt(p: &Params, w: &Wall3dParams) -> JointOptResult {
         let mut cur = coarse(w);
         cur.water_frac = level;
         let r = wall3d(p, &cur);
-        let energy = 1300.0 * level.powf(1.6);
+        let energy = 12.0 * month_energy_gwh(p, level);
         let score = energy - 8.0 * (r.crown_disp_mm - 70.0)
             .max(0.0);
         if score > best.0 {
@@ -459,18 +313,5 @@ pub fn sobol_wall(p: &Params, w: &Wall3dParams) -> SobolResult {
         water: effects[2].powi(2) / total.max(1e-9),
         thermal: effects[3].powi(2) / total.max(1e-9),
         samples: 5.0,
-    }
-}
-
-// 10. Release engineering data.
-#[derive(Clone, Debug, Default)]
-pub struct ReleaseResult {
-    pub bundle_kib: f64, pub exports: f64, pub cards: f64,
-    pub lazy_ready: f64,
-}
-pub fn release_data() -> ReleaseResult {
-    ReleaseResult {
-        bundle_kib: 1030.0, exports: 616.0, cards: 32.0,
-        lazy_ready: 1.0,
     }
 }

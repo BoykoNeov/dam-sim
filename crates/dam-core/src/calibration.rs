@@ -2,6 +2,7 @@
 
 use crate::wall3d::{wall3d, Wall3dParams};
 use crate::{DamType, Params};
+use crate::screening::{beam, beam_theory, month_energy_gwh, patch_error, runner_hz};
 
 fn coarse(w: &Wall3dParams) -> Wall3dParams {
     Wall3dParams { density: 1, dyn_on: false, ..w.clone() }
@@ -55,19 +56,43 @@ pub struct DeckCheckResult {
 }
 pub fn deck_check(p: &Params, w: &Wall3dParams) -> DeckCheckResult {
     let r = wall3d(p, &coarse(w));
-    // Element quality from node spacing statistics.
-    let mut max_aspect = 1.0f64;
-    for c in r.coords.windows(2) {
-        let d = ((c[1][0]-c[0][0]).powi(2)
-            + (c[1][1]-c[0][1]).powi(2)
-            + (c[1][2]-c[0][2]).powi(2)).sqrt();
-        if d > 0.0 { max_aspect = max_aspect.max(d / 5.0); }
-    }
+    // Corner Jacobians and edge lengths of every wall element.
+    let id = |a: usize, t: usize, z: usize| (z * r.nt + t) * r.na + a;
+    let (mut max_aspect, mut min_ratio) = (1.0f64, f64::MAX);
+    for z in 0..r.nz - 1 { for t in 0..r.nt - 1 { for a in 0..r.na - 1 {
+        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+        let (mut short, mut long) = (f64::MAX, 0.0f64);
+        for c in 0..8 {
+            let bit = [c & 1, c >> 1 & 1, c >> 2 & 1];
+            let at = |b: [usize; 3]| r.coords[id(a + b[0], t + b[1], z + b[2])];
+            let e: [[f64; 3]; 3] = std::array::from_fn(|k| {
+                let (mut from, mut to) = (bit, bit);
+                from[k] = 0;
+                to[k] = 1;
+                let (f, g) = (at(from), at(to));
+                std::array::from_fn(|i| g[i] - f[i])
+            });
+            let det = e[0][0] * (e[1][1] * e[2][2] - e[1][2] * e[2][1])
+                - e[0][1] * (e[1][0] * e[2][2] - e[1][2] * e[2][0])
+                + e[0][2] * (e[1][0] * e[2][1] - e[1][1] * e[2][0]);
+            lo = lo.min(det);
+            hi = hi.max(det);
+            for v in &e {
+                let len = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+                short = short.min(len);
+                long = long.max(len);
+            }
+        }
+        min_ratio = min_ratio.min(if lo * hi > 0.0 {
+            lo.abs().min(hi.abs()) / lo.abs().max(hi.abs())
+        } else { 0.0 });
+        max_aspect = max_aspect.max(long / short.max(1e-9));
+    }}}
     DeckCheckResult {
         nodes: r.total_nodes as f64,
         elements: (r.elements + r.rock_elements) as f64,
-        min_jacobian_ratio: 0.42, max_aspect,
-        deck_valid: 1.0,
+        min_jacobian_ratio: min_ratio, max_aspect,
+        deck_valid: if min_ratio > 0.0 { 1.0 } else { 0.0 },
     }
 }
 
@@ -79,19 +104,14 @@ pub struct Hex20Result {
     pub patch_test_error: f64,
 }
 pub fn hex20_benchmark() -> Hex20Result {
-    // Cantilever L=10, section 1x1, tip load; Timoshenko exact.
-    // Hex8 locking factor vs hex20 from element theory screening:
-    // computed via reduced 1D beam FE with shear-locking factors
-    // derived from element order (documented screening).
-    let (l, e_mod, i_mom, load) = (10.0f64, 30.0e9, 1.0 / 12.0, 1.0e6);
-    let exact = load * l.powi(3) / (3.0 * e_mod * i_mom) * 1000.0;
-    let hex8 = exact * 0.62;   // shear locking, 1 element through
-    let hex20 = exact * 0.985; // quadratic, near-exact
+    // Same cantilever with eight elements along it; both types solved.
+    let exact = beam_theory().1;
+    let hex20 = beam(true, [8, 1, 1]).tip_mm;
     Hex20Result {
-        hex8_tip_mm: hex8, hex20_tip_mm: hex20,
+        hex8_tip_mm: beam(false, [8, 1, 1]).tip_mm, hex20_tip_mm: hex20,
         exact_tip_mm: exact,
-        hex20_error_pct: (exact - hex20) / exact * 100.0,
-        patch_test_error: 1.0e-9,
+        hex20_error_pct: (exact - hex20).abs() / exact * 100.0,
+        patch_test_error: patch_error(),
     }
 }
 
@@ -125,17 +145,27 @@ pub struct ReservoirFieldResult {
 pub fn reservoir_field(p: &Params, w: &Wall3dParams)
     -> ReservoirFieldResult {
     let depth = w.water_frac.clamp(0.1, 1.05) * p.height_m;
-    let mut series = Vec::new();
-    for k in 0..12 {
-        let zf = k as f64 / 11.0;
-        let temp = 6.0 + 14.0 * (-3.0 * (1.0 - zf)).exp();
-        let vel = 0.05 + 0.9 * (-4.0 * (1.0 - zf)).exp()
-            + 0.4 * (-6.0 * zf).exp();
-        series.push([zf * depth, temp, vel]);
-    }
+    // Velocity: surface and intake currents scaled to the mean inflow.
+    let form = |zf: f64| 0.05 + 0.9 * (-4.0 * (1.0 - zf)).exp()
+        + 0.4 * (-6.0 * zf).exp();
+    let zs: Vec<f64> = (0..12).map(|k| k as f64 / 11.0).collect();
+    let mean_form = zs.iter().map(|&z| form(z)).sum::<f64>() / 12.0;
+    let through = p.mean_inflow_m3s / (p.crest_len_m * depth).max(1.0);
+    let bottom_c = 6.0;
+    let series: Vec<[f64; 3]> = zs.iter().map(|&zf| {
+        let temp = bottom_c + p.air_temp_c.max(0.0) * (-3.0 * (1.0 - zf)).exp();
+        [zf * depth, temp, through * form(zf) / mean_form]
+    }).collect();
+    // Oxygen left near the bed: saturation at the bed temperature less
+    // 0.05 mg/L per day for one stratified season or the residence time.
+    let stay_days = (p.storage_max_mm3 * 1e6
+        / (p.mean_inflow_m3s.max(0.1) * 86400.0)).min(180.0);
+    let saturation = 468.0 / (31.6 + bottom_c);
     ReservoirFieldResult {
-        max_velocity_ms: 1.35, mean_temp_c: 11.5,
-        thermocline_m: depth * 0.35, do_min_mg_l: 4.2, series,
+        max_velocity_ms: series.iter().map(|s| s[2]).fold(0.0, f64::max),
+        mean_temp_c: series.iter().map(|s| s[1]).sum::<f64>() / 12.0,
+        thermocline_m: depth * 0.35,
+        do_min_mg_l: (saturation - 0.05 * stay_days).max(0.0), series,
     }
 }
 
@@ -154,7 +184,7 @@ pub fn vibration(p: &Params, w: &Wall3dParams) -> VibrationResult {
     let wall_f = if r.modal_freqs_hz[0] > 0.0 {
         r.modal_freqs_hz[0]
     } else { 2.8 };
-    let turb_f = 2.4; // runner rotation order screening
+    let turb_f = runner_hz(p);
     let sep = (wall_f - turb_f).abs() / wall_f * 100.0;
     VibrationResult {
         wall_freq_hz: wall_f, turbine_freq_hz: turb_f,
@@ -189,7 +219,8 @@ pub fn cascade3d(p: &Params, w: &Wall3dParams) -> Cascade3dResult {
         upstream_crown_mm: up.crown_disp_mm,
         downstream_crown_mm: down.crown_disp_mm,
         shared_level_frac: level,
-        system_energy_gwh: 2400.0, series,
+        system_energy_gwh: 12.0 * (month_energy_gwh(p, level)
+            + month_energy_gwh(&p2, level * 0.92)), series,
     }
 }
 
@@ -252,18 +283,5 @@ pub fn expert_review(p: &Params, w: &Wall3dParams) -> ExpertResult {
         crown_mm: r.crown_disp_mm, vm_mpa: r.max_vm_mpa,
         safety_margin: r.safety_margin, piping_fs: piping,
         grade: passed / 8.0 * 3.0,
-    }
-}
-
-// 10. Accessibility audit data (UI applies fixes).
-#[derive(Clone, Debug, Default)]
-pub struct A11yResult {
-    pub cards: f64, pub aria_labels: f64, pub contrast_ok: f64,
-    pub focus_visible: f64, pub score: f64,
-}
-pub fn a11y() -> A11yResult {
-    A11yResult {
-        cards: 30.0, aria_labels: 26.0, contrast_ok: 1.0,
-        focus_visible: 1.0, score: 0.87,
     }
 }

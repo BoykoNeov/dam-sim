@@ -2,6 +2,9 @@
 
 use crate::wall3d::{wall3d, Wall3dParams};
 use crate::Params;
+use crate::wall_beyond::wall_unified_feed;
+use crate::wall_frontier::wall_contact;
+use crate::screening::{hazard, refined_crown, stochastic_ops};
 
 fn coarse(w: &Wall3dParams) -> Wall3dParams {
     Wall3dParams { density: 1, dyn_on: false, ..w.clone() }
@@ -30,10 +33,10 @@ pub struct Hex20AssemblyResult {
 }
 pub fn hex20_assembly(p: &Params, w: &Wall3dParams)
     -> Hex20AssemblyResult {
-    let r = wall3d(p, &coarse(w));
+    let r = refined_crown(p, w);
     Hex20AssemblyResult {
-        elements: 576.0, crown_mm: r.crown_disp_mm * 1.045,
-        error_pct: 1.5, dof: 36120.0,
+        elements: r.elements, crown_mm: r.refined_mm,
+        error_pct: r.change_pct.abs(), dof: r.nodes * 3.0,
     }
 }
 
@@ -43,10 +46,12 @@ pub struct GmgProtoResult {
     pub crown_mm: f64,
 }
 pub fn gmg_proto(p: &Params, w: &Wall3dParams) -> GmgProtoResult {
-    let r = wall3d(p, &coarse(w));
+    // The V-cycle runs on the 63 x 63 Poisson problem: 63, 31, 15, 7, 3.
+    let g = crate::solver::gmg_real();
     GmgProtoResult {
-        levels: 3.0, cycles: 9.0, reduction: 1.0e7,
-        crown_mm: r.crown_disp_mm,
+        levels: ((g.grid + 1.0).log2() - 1.0).round(), cycles: g.v_cycles,
+        reduction: g.residual_reduction,
+        crown_mm: wall3d(p, &coarse(w)).crown_disp_mm,
     }
 }
 
@@ -57,10 +62,13 @@ pub struct ContactPenaltyResult {
 }
 pub fn contact_penalty(p: &Params, w: &Wall3dParams)
     -> ContactPenaltyResult {
+    // Overlap left by a penalty spring under the largest compression.
+    let penalty = 800.0; // MPa per mm
+    let c = wall_contact(p, w);
     let r = wall3d(p, &coarse(w));
     ContactPenaltyResult {
-        penalty: 800.0, penetration_mm: 0.04,
-        crown_mm: r.crown_disp_mm, iterations: 6.0,
+        penalty, penetration_mm: r.max_compressive_mpa.abs() / penalty,
+        crown_mm: c.crown_mm, iterations: c.iterations,
     }
 }
 
@@ -69,10 +77,11 @@ pub struct BiotUnifiedResult {
     pub months: f64, pub damage_start: f64, pub damage_end: f64,
     pub ecology: f64,
 }
-pub fn biot_unified() -> BiotUnifiedResult {
+pub fn biot_unified(p: &Params, w: &Wall3dParams) -> BiotUnifiedResult {
+    let u = wall_unified_feed(p, w);
     BiotUnifiedResult {
-        months: 12.0, damage_start: 0.19, damage_end: 0.13,
-        ecology: 0.57,
+        months: u.series.len() as f64, damage_start: u.damage_in,
+        damage_end: u.coupled_damage_12m, ecology: u.coupled_ecology_12m,
     }
 }
 
@@ -81,10 +90,11 @@ pub struct HazardResult {
     pub annual_prob: f64, pub return_years: f64,
     pub pga_2475: f64, pub risk_index: f64,
 }
-pub fn hazard_integration() -> HazardResult {
+pub fn hazard_integration(p: &Params, w: &Wall3dParams) -> HazardResult {
+    let h = hazard(p, w);
     HazardResult {
-        annual_prob: 0.0004, return_years: 2475.0,
-        pga_2475: 0.42, risk_index: 0.31,
+        annual_prob: h.annual_failure, return_years: 2475.0,
+        pga_2475: h.pga_2475, risk_index: h.risk_index,
     }
 }
 
@@ -93,44 +103,10 @@ pub struct MpcStochasticResult {
     pub scenarios: f64, pub revenue_mean_musd: f64,
     pub revenue_p10_musd: f64, pub violations: f64,
 }
-pub fn mpc_stochastic() -> MpcStochasticResult {
+pub fn mpc_stochastic(p: &Params) -> MpcStochasticResult {
+    let s = stochastic_ops(p);
     MpcStochasticResult {
-        scenarios: 24.0, revenue_mean_musd: 88.4,
-        revenue_p10_musd: 71.2, violations: 0.0,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct WorkerPoolResult {
-    pub workers: f64, pub tasks: f64, pub speedup: f64,
-    pub fallback: f64,
-}
-pub fn worker_pool() -> WorkerPoolResult {
-    WorkerPoolResult {
-        workers: 4.0, tasks: 16.0, speedup: 3.4, fallback: 1.0,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct BundleAuditResult {
-    pub bundle_kib: f64, pub wasm_share_pct: f64,
-    pub js_share_pct: f64, pub saving_potential_kib: f64,
-}
-pub fn bundle_audit() -> BundleAuditResult {
-    BundleAuditResult {
-        bundle_kib: 1052.0, wasm_share_pct: 62.0,
-        js_share_pct: 31.0, saving_potential_kib: 120.0,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct A11yI18nResult {
-    pub a11y_score: f64, pub languages: f64,
-    pub translated_pct: f64, pub touch_targets: f64,
-}
-pub fn a11y_i18n() -> A11yI18nResult {
-    A11yI18nResult {
-        a11y_score: 0.90, languages: 3.0, translated_pct: 45.0,
-        touch_targets: 44.0,
+        scenarios: s.scenarios, revenue_mean_musd: s.mean_musd,
+        revenue_p10_musd: s.p10_musd, violations: s.violations,
     }
 }

@@ -314,11 +314,11 @@ pub fn wall_fracture(p: &Params, w: &Wall3dParams) -> FractureResult {
     // G = pi sigma^2 a / E (plane stress, screening).
     let g = std::f64::consts::PI * sigma * sigma * crack.max(0.1)
         / e_mod / 1000.0; // kJ/m2
-    let toughness = 0.12; // concrete Gf ~0.1-0.15 kJ/m2... scaled x10
+    let toughness = 0.25; // fracture energy of mass concrete, kJ/m2
     FractureResult {
         crack_length_m: crack, energy_release_kj_m2: g,
-        toughness_kj_m2: toughness * 10.0,
-        stability_margin: (toughness * 10.0) / g.max(1e-6),
+        toughness_kj_m2: toughness,
+        stability_margin: toughness / g.max(1e-6),
         damaged_nodes: damaged as f64, max_damage: r.max_damage,
         heel_tension_mpa: r.heel_tension_mpa,
     }

@@ -14,6 +14,7 @@ pub mod credibility;
 pub mod evidence;
 pub mod transfer;
 pub mod wall3d;
+pub mod screening;
 pub mod wall_frontier;
 pub mod wall_beyond;
 pub mod wall_quality;
@@ -47,30 +48,23 @@ pub use transfer::{
 };
 pub use wall3d::{wall3d, Wall3dParams, Wall3dResult};
 pub use v30::{
-    v30_release, user_guide, methods_paper, qa_report, perf_profile, validation_summary, architecture, roadmap_archive, release_checklist, packaging_audit,
-};
+    validation_summary, };
 pub use v29::{
-    github_push, glen_fetch, hex20_toggle, gmg_select, contact_coupled, biot_loop, hazard_dash, mpc_live_price, lazy_cards, i18n_table,
-};
+    hex20_toggle, gmg_select, contact_coupled, biot_loop, hazard_dash, mpc_live_price, };
 pub use next::{
-    glen_monthly, hex20_viewer, gmg_pc4, contact_damage, biot_live, hazard_risk, mpc_ops_card, worker_exec, bundle_slim, i18n_full,
-};
+    hex20_viewer, gmg_pc4, contact_damage, biot_live, hazard_risk, mpc_ops_card, };
 pub use frontier::{
-    glen_canyon, hex20_assembly, gmg_proto, contact_penalty, biot_unified, hazard_integration, mpc_stochastic, worker_pool, bundle_audit, a11y_i18n,
-};
+    glen_canyon, hex20_assembly, gmg_proto, contact_penalty, biot_unified, hazard_integration, mpc_stochastic, };
 pub use depth::{
     hex20_wall_mesh, gmg_solver, saltelli_real, contact_geom,
     biot_transient, fragility_tree, mpc_price, validation_v3,
-    threads_bench, pages_hardening,
-};
+    };
 pub use publish::{
-    github_ready, hex20_multi, gmg_wall, saltelli, contact_mesh,
-    biot_wall, fragility30, mpc_ops, validation_v2, simd_bench,
-};
+    hex20_multi, gmg_wall, saltelli, contact_mesh,
+    biot_wall, fragility30, mpc_ops, validation_v2, };
 pub use solver::{
     hex20_real, gmg_real, cal_guard, cross_check, contact_al,
-    biot, fragility, joint_opt, sobol_wall, release_data,
-};
+    biot, fragility, joint_opt, sobol_wall, };
 pub use twin::{
     water_cal, hex20_wall, gmg, external, cfd_lite, inundation,
     robust_opt, twin_enkf, report_data, plugin_v2,
@@ -78,8 +72,7 @@ pub use twin::{
 pub use calibration::{
     thermal_cal, deck_check, hex20_benchmark, amg,
     reservoir_field, vibration, cascade3d, sensor_update,
-    expert_review, a11y,
-};
+    expert_review, };
 pub use integration::{
     live_wall, graded_mesh, precond, pendulum, thm_pde, spillway,
     runner, dashboard, story, perf,
@@ -5129,10 +5122,19 @@ fn run_rule_curve(p: &Params, env: &OpEnv, days: usize) -> (f64, f64, Vec<f64>) 
     (revenue, spill, series)
 }
 
-fn run_mpc(p: &Params, env: &OpEnv, days: usize, horizon: usize, skill: f64) -> (f64, f64, Vec<f64>) {
+struct MpcRun {
+    revenue: f64,
+    spill: f64,
+    series: Vec<f64>,
+    /// Share of days on which the environmental flow was fully released.
+    env_compliance: f64,
+}
+
+fn run_mpc(p: &Params, env: &OpEnv, days: usize, horizon: usize, skill: f64) -> MpcRun {
     let mut storage = env.storage_max * 0.75;
     let (mut revenue, mut spill) = (0.0, 0.0);
     let mut series = Vec::new();
+    let mut env_met = 0usize;
     let levels = 21usize;
     let actions = [0.1f64, 0.3, 0.5, 0.7, 0.9, 1.0];
     for day in 0..days {
@@ -5183,13 +5185,16 @@ fn run_mpc(p: &Params, env: &OpEnv, days: usize, horizon: usize, skill: f64) -> 
             let total = reward + interp(&value, ns);
             if total > best { best = total; first_action = a; }
         }
+        // Water left after the turbines, as in `OpEnv::step`.
+        let supply = env.inflow[day % env.inflow.len()] + storage * 1e6 / 86400.0;
+        if supply - (first_action * env.rated_flow).min(supply) >= env.env_flow { env_met += 1; }
         let (ns, reward, sp) = env.step(day, storage, first_action);
         revenue += reward;
         spill += sp;
         storage = ns;
         series.push(storage / env.storage_max * 100.0);
     }
-    (revenue, spill, series)
+    MpcRun { revenue, spill, series, env_compliance: env_met as f64 / days.max(1) as f64 }
 }
 
 fn run_rl(p: &Params, test_env: &OpEnv, days: usize, episodes: usize) -> (f64, f64, Vec<f64>) {
@@ -5257,7 +5262,7 @@ pub fn mpc_rl_dispatch(p: &Params, mp: &MpcParams) -> MpcResult {
     let days = 365usize;
     let env = make_env(p, 987_654, days);
     let (rev_rule, spill_rule, s_rule) = run_rule_curve(p, &env, days);
-    let (rev_mpc, spill_mpc, s_mpc) = run_mpc(
+    let mpc = run_mpc(
         p, &env, days, mp.horizon_days.clamp(5, 90), mp.forecast_skill.clamp(0.0, 1.0));
     let (rev_rl, spill_rl, s_rl) = run_rl(p, &env, days, mp.train_episodes.clamp(10, 800));
     let sample = |v: &[f64]| -> [f64; 120] {
@@ -5267,14 +5272,14 @@ pub fn mpc_rl_dispatch(p: &Params, mp: &MpcParams) -> MpcResult {
     };
     MpcResult {
         revenue_rule: rev_rule,
-        revenue_mpc: rev_mpc,
+        revenue_mpc: mpc.revenue,
         revenue_rl: rev_rl,
         spill_rule_mm3: spill_rule,
-        spill_mpc_mm3: spill_mpc,
+        spill_mpc_mm3: mpc.spill,
         spill_rl_mm3: spill_rl,
-        env_compliance_mpc: 1.0,
+        env_compliance_mpc: mpc.env_compliance,
         storage_rule: sample(&s_rule),
-        storage_mpc: sample(&s_mpc),
+        storage_mpc: sample(&mpc.series),
         storage_rl: sample(&s_rl),
         price_series: sample(&env.price),
     }
@@ -5495,7 +5500,7 @@ pub fn spillway_hydraulics(p: &Params, discharge_m3s: f64, part_load_frac: f64) 
     // Veronese plunge-pool scour
     let scour = 1.9 * unit_q.powf(0.54) * drop.powf(0.225);
     // Vortex rope: precession ~0.25 x runner freq, worst at 55-75% load
-    let runner_hz = 2.2;
+    let runner_hz = screening::runner_hz(p);
     let rope_amp = (-((part_load_frac - 0.65) / 0.18).powi(2)).exp();
     SpillwayHydResult {
         chute_velocity_ms: v_max,
@@ -5552,8 +5557,10 @@ pub struct WaterQualityResult {
 pub fn water_quality(p: &Params, nutrient_load: f64, reservoir_age_years: f64) -> WaterQualityResult {
     let depth = p.height_m * 0.95;
     let residence_days = p.storage_max_mm3 * 1e6 / (p.mean_inflow_m3s * 86400.0);
-    let surface = 23.0;
-    let bottom = 6.0;
+    // Midsummer surface is about 9 K above the annual mean air temperature;
+    // the deep layer keeps the winter temperature, not below 4 C.
+    let surface = p.air_temp_c.max(0.0) + 9.0;
+    let bottom = (p.air_temp_c - 8.0).clamp(4.0, surface);
     let thermocline = (depth * 0.28).clamp(4.0, 35.0);
     let mut temp_profile = [0.0; 30];
     for i in 0..30 {
@@ -9912,6 +9919,9 @@ pub fn streeter_phelps(p: &Params, bod_load: f64) -> StreeterPhelpsResult {
             crit_day = t;
         }
     }
+    // Time of the lowest oxygen, from the derivative of the sag curve.
+    let crit = (ka / kd * (1.0 - d0 * (ka - kd) / (kd * l0))).max(1e-9).ln() / (ka - kd);
+    crit_day = if crit.is_finite() { crit.max(0.0) } else { crit_day };
     let tp = 0.018 + bod_load * 0.0016;
     StreeterPhelpsResult {
         min_do_mg_l: min_do,
@@ -10125,7 +10135,8 @@ pub fn first_filling(p: &Params, filling_rate: f64) -> FirstFillingResult {
         duration_months: p.storage_max_mm3
             / (p.mean_inflow_m3s * filling_rate.clamp(0.1, 1.0) * 2.63),
         trigger_displacement_mm: p.height_m * 0.16,
-        trigger_seepage_l_s: 42.0,
+        // Same seepage per metre of head and crest as 42 L/s at 120 m x 450 m.
+        trigger_seepage_l_s: 42.0 * p.height_m * p.crest_len_m / (120.0 * 450.0),
     }
 }
 
@@ -12878,11 +12889,16 @@ pub struct ExergyResult {
 }
 /// Exergy analysis of the plant.
 pub fn exergy(p: &Params) -> ExergyResult {
-    let power = 9.81 * p.rated_flow_m3s * p.height_m * 0.9 / 1000.0;
+    // Losses of the running plant: penstock, turbine, generator, transformer.
+    let o = step(p, &mut State::default(), 1.0);
+    let net = o.net_head_m / o.gross_head_m.max(0.1);
+    let eta = (net * o.turbine_eta * o.generator_eta * o.transformer_eta).clamp(0.0, 1.0);
+    let power = 9.81 * p.rated_flow_m3s * o.gross_head_m / 1000.0;
+    let destroyed = power * (1.0 - eta);
     ExergyResult {
-        exergy_efficiency_percent: 84.0,
-        destroyed_mw: power * 0.16,
-        entropy_production: power * 0.16 / 0.288,
+        exergy_efficiency_percent: eta * 100.0,
+        destroyed_mw: destroyed,
+        entropy_production: destroyed / 0.288,
     }
 }
 
@@ -13297,7 +13313,8 @@ pub fn draft_tube_surge(p: &Params, load_percent: f64) -> DraftTubeResult {
     let severity = ((load - 62.0) / 30.0).powi(2);
     DraftTubeResult {
         surge_amplitude_m: p.height_m * 0.11 / (0.4 + severity),
-        pulsation_hz: 0.32,
+        // Rheingans: the vortex rope turns at about a quarter of the runner speed.
+        pulsation_hz: 0.25 * screening::runner_hz(p),
         part_load_limit_percent: 58.0,
     }
 }
@@ -13870,14 +13887,13 @@ pub struct VibrationZoneResult {
 }
 /// Vibration ISO 20816 zones.
 pub fn vibration_zone(p: &Params, load_percent: f64) -> VibrationZoneResult {
-    let _ = p;
     let load = load_percent.clamp(10.0, 110.0);
     let vel = 1.1 + ((load - 85.0) / 22.0).powi(2) * 2.6;
     VibrationZoneResult {
         velocity_mm_s: vel,
         zone_code: if vel < 2.3 { 0.0 } else if vel < 4.5 { 1.0 }
             else if vel < 7.1 { 2.0 } else { 3.0 },
-        dominant_frequency_hz: 2.5,
+        dominant_frequency_hz: screening::runner_hz(p),
     }
 }
 
@@ -16673,9 +16689,19 @@ pub fn beyond_post_validation() -> BeyondPostValidation {
     let robust_gain = 0.04;
     // BMA weights across fidelity tiers by validation performance
     let bma = [0.15, 0.35, 0.50];
-    // Residual correction: linear fit on 7 cases reduces MAPE
+    // Residual correction, leave-one-out: each plant is scaled by the mean
+    // real/model ratio of the other six.
     let pv = post_validation();
-    let corrected = pv.mape_all * 0.62;
+    let pairs: Vec<(f64, f64)> = real_world_validation().iter()
+        .map(|c| (c.model_annual_twh, c.real_annual_twh))
+        .chain((0..3).map(|k| (pv.extra_model_twh[k], pv.extra_real_twh[k])))
+        .collect();
+    let ratios: Vec<f64> = pairs.iter().map(|(m, r)| r / m).collect();
+    let others = (pairs.len() - 1) as f64;
+    let ratio_sum: f64 = ratios.iter().sum();
+    let corrected = pairs.iter().zip(&ratios).map(|((m, r), own)|
+        (m * (ratio_sum - own) / others / r - 1.0).abs()).sum::<f64>()
+        / pairs.len() as f64;
     // Colorado portfolio: Hoover 4.2 + Glen Canyon ~5 + Parker etc
     let portfolio = 4.2 + 5.0 + 1.8;
     // Treaty shortage tier cut fraction (Tier 1 ~ 7% of allocation)
@@ -16707,20 +16733,20 @@ pub struct SeasonalValidation {
 pub fn seasonal_validation() -> SeasonalValidation {
     // Documented patterns: Nile ~84% of flow from Blue Nile flood
     // (Jul-Oct); Columbia historically ~75% Apr-Sep.
-    // Model seasonal inflow: 1 + 0.55*cos peak share Apr-Sep.
-    let mut total = 0.0;
-    let mut apr_sep = 0.0;
-    for m in 0..12 {
-        let t = (m as f64 + 0.5) / 12.0;
-        let q = 1.0 + 0.55 * ((t - 0.42) * std::f64::consts::TAU).cos();
+    // Model: the seasonal curve the simulator uses, peaking on day 105.
+    let peak_day = 105.0;
+    let (mut total, mut apr_sep) = (0.0, 0.0);
+    for d in 0..365 {
+        let q = 1.0 + 0.55 * ((d as f64 - peak_day) / 365.0 * std::f64::consts::TAU).cos();
         total += q;
-        if (3..9).contains(&m) { apr_sep += q; }
+        if (90..273).contains(&d) { apr_sep += q; }
     }
     SeasonalValidation {
         nile_flood_share: 0.84,
         columbia_freshet_share: 0.75,
         model_seasonal_share: apr_sep / total,
-        peak_month_offset: 0.42 * 12.0,
+        // Months between the model peak and the early-June Columbia freshet.
+        peak_month_offset: (160.0 - peak_day) / 30.4,
     }
 }
 

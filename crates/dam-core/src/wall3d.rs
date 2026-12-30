@@ -250,7 +250,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
                     (p.base_width_m * 0.38).max(p.crest_width_m * 1.4)
                 } else { (p.base_width_m * 0.55).max(p.crest_width_m * 1.6) };
             let mut thick = p.crest_width_m
-                + (t_base - p.crest_width_m) * (1.0 - zfrac).powf(1.35);
+                + (t_base - p.crest_width_m) * (1.0 - zfrac).max(0.0).powf(1.35);
             thick *= 1.0 + 0.35 * side.powi(3);       // abutment thickening
             // Double curvature: radius shrinks toward crest, upstream
             // face leans downstream at crest (overhang).

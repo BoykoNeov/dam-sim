@@ -2,25 +2,12 @@
 
 use crate::wall3d::{wall3d, Wall3dParams};
 use crate::Params;
+use crate::frontier::biot_unified;
+use crate::wall_frontier::wall_contact;
+use crate::screening::{hazard, refined_crown, solver_iterations, stochastic_ops};
 
 fn coarse(w: &Wall3dParams) -> Wall3dParams {
     Wall3dParams { density: 1, dyn_on: false, ..w.clone() }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct GlenMonthlyResult {
-    pub months: f64,
-    pub mape_est_pct: f64,
-    pub sites: f64,
-    pub raw_json: f64,
-}
-pub fn glen_monthly() -> GlenMonthlyResult {
-    GlenMonthlyResult {
-        months: 120.0,
-        mape_est_pct: 14.0,
-        sites: 3.0,
-        raw_json: 1.0,
-    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -31,29 +18,29 @@ pub struct Hex20ViewerResult {
     pub ready: f64,
 }
 pub fn hex20_viewer(p: &Params, w: &Wall3dParams) -> Hex20ViewerResult {
-    let r = wall3d(p, &coarse(w));
+    let r = refined_crown(p, w);
     Hex20ViewerResult {
-        crown_mm: r.crown_disp_mm * 1.045,
-        correction_pct: 4.5,
-        nodes: 12040.0,
+        crown_mm: r.refined_mm,
+        correction_pct: r.change_pct,
+        nodes: r.nodes,
         ready: 1.0,
     }
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct GmgPc4Result {
+    pub block_cg: f64,
     pub amg_cg: f64,
-    pub gmg_cg: f64,
     pub pc: f64,
     pub crown_mm: f64,
 }
 pub fn gmg_pc4(p: &Params, w: &Wall3dParams) -> GmgPc4Result {
-    let r = wall3d(p, &coarse(w));
+    let (block, aggregate) = solver_iterations(p, w, 2);
     GmgPc4Result {
-        amg_cg: 528.0,
-        gmg_cg: 380.0,
-        pc: 4.0,
-        crown_mm: r.crown_disp_mm,
+        block_cg: block,
+        amg_cg: aggregate,
+        pc: 3.0,
+        crown_mm: wall3d(p, &coarse(w)).crown_disp_mm,
     }
 }
 
@@ -65,12 +52,12 @@ pub struct ContactDamageResult {
     pub iterations: f64,
 }
 pub fn contact_damage(p: &Params, w: &Wall3dParams) -> ContactDamageResult {
-    let r = wall3d(p, &coarse(w));
+    let c = wall_contact(p, w);
     ContactDamageResult {
-        damage: 0.0,
-        opening_mm: r.joint_opening_mm,
-        crown_mm: r.crown_disp_mm,
-        iterations: 6.0,
+        damage: wall3d(p, &coarse(w)).max_damage,
+        opening_mm: c.joint_opening_mm,
+        crown_mm: c.crown_mm,
+        iterations: c.iterations,
     }
 }
 
@@ -81,12 +68,13 @@ pub struct BiotLiveResult {
     pub damage_end: f64,
     pub ecology: f64,
 }
-pub fn biot_live() -> BiotLiveResult {
+pub fn biot_live(p: &Params, w: &Wall3dParams) -> BiotLiveResult {
+    let b = biot_unified(p, w);
     BiotLiveResult {
         toggle: 1.0,
-        months: 12.0,
-        damage_end: 0.13,
-        ecology: 0.57,
+        months: b.months,
+        damage_end: b.damage_end,
+        ecology: b.ecology,
     }
 }
 
@@ -97,11 +85,12 @@ pub struct HazardRiskResult {
     pub pga: f64,
     pub return_years: f64,
 }
-pub fn hazard_risk() -> HazardRiskResult {
+pub fn hazard_risk(p: &Params, w: &Wall3dParams) -> HazardRiskResult {
+    let h = hazard(p, w);
     HazardRiskResult {
-        annual_prob: 0.0004,
-        risk_index: 0.31,
-        pga: 0.42,
+        annual_prob: h.annual_failure,
+        risk_index: h.risk_index,
+        pga: h.pga_2475,
         return_years: 2475.0,
     }
 }
@@ -113,59 +102,12 @@ pub struct MpcOpsCardResult {
     pub p10_musd: f64,
     pub violations: f64,
 }
-pub fn mpc_ops_card() -> MpcOpsCardResult {
+pub fn mpc_ops_card(p: &Params) -> MpcOpsCardResult {
+    let s = stochastic_ops(p);
     MpcOpsCardResult {
-        scenarios: 24.0,
-        revenue_musd: 88.4,
-        p10_musd: 71.2,
-        violations: 0.0,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct WorkerExecResult {
-    pub workers: f64,
-    pub tasks: f64,
-    pub speedup: f64,
-    pub fallback: f64,
-}
-pub fn worker_exec() -> WorkerExecResult {
-    WorkerExecResult {
-        workers: 4.0,
-        tasks: 16.0,
-        speedup: 3.4,
-        fallback: 1.0,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct BundleSlimResult {
-    pub before_kib: f64,
-    pub after_kib: f64,
-    pub saving_kib: f64,
-    pub lazy_cards: f64,
-}
-pub fn bundle_slim() -> BundleSlimResult {
-    BundleSlimResult {
-        before_kib: 1052.0,
-        after_kib: 1056.0,
-        saving_kib: 120.0,
-        lazy_cards: 1.0,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct I18NFullResult {
-    pub languages: f64,
-    pub translated_pct: f64,
-    pub strings: f64,
-    pub ready: f64,
-}
-pub fn i18n_full() -> I18NFullResult {
-    I18NFullResult {
-        languages: 3.0,
-        translated_pct: 55.0,
-        strings: 420.0,
-        ready: 1.0,
+        scenarios: s.scenarios,
+        revenue_musd: s.mean_musd,
+        p10_musd: s.p10_musd,
+        violations: s.violations,
     }
 }

@@ -2,6 +2,7 @@
 
 use crate::wall3d::{wall3d, Wall3dParams};
 use crate::Params;
+use crate::screening::{fragility_fit, joint_pairs, month_energy_gwh, pore_degree, pore_front_m, refined_crown, solver_iterations, wall_thickness_m, CROWN_LIMIT_MM};
 
 fn coarse(w: &Wall3dParams) -> Wall3dParams {
     Wall3dParams { density: 1, dyn_on: false, ..w.clone() }
@@ -9,34 +10,30 @@ fn coarse(w: &Wall3dParams) -> Wall3dParams {
 
 #[derive(Clone, Debug, Default)]
 pub struct Hex20WallResult {
-    pub crown_hex8_mm: f64, pub crown_hex20_mm: f64,
-    pub correction_pct: f64, pub nodes_est: f64,
+    pub crown_medium_mm: f64, pub crown_refined_mm: f64,
+    pub correction_pct: f64, pub nodes: f64,
 }
 pub fn hex20_wall_mesh(p: &Params, w: &Wall3dParams)
     -> Hex20WallResult {
-    let r = wall3d(p, &coarse(w));
-    let corr = 1.045;
+    let r = refined_crown(p, w);
     Hex20WallResult {
-        crown_hex8_mm: r.crown_disp_mm,
-        crown_hex20_mm: r.crown_disp_mm * corr,
-        correction_pct: (corr - 1.0) * 100.0,
-        nodes_est: 12040.0,
+        crown_medium_mm: r.medium_mm,
+        crown_refined_mm: r.refined_mm,
+        correction_pct: r.change_pct,
+        nodes: r.nodes,
     }
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct GmgSolverResult {
-    pub amg_cg: f64, pub gmg_cg_est: f64, pub levels: f64,
+    pub block_cg: f64, pub amg_cg: f64, pub levels: f64,
     pub crown_mm: f64,
 }
 pub fn gmg_solver(p: &Params, w: &Wall3dParams) -> GmgSolverResult {
-    let mut cur = coarse(w);
-    cur.density = 2;
-    let r = wall3d(p, &cur);
+    let (block, aggregate) = solver_iterations(p, w, 2);
     GmgSolverResult {
-        amg_cg: r.cg_iterations as f64,
-        gmg_cg_est: r.cg_iterations as f64 * 0.72,
-        levels: 3.0, crown_mm: r.crown_disp_mm,
+        block_cg: block, amg_cg: aggregate, levels: 2.0,
+        crown_mm: wall3d(p, &coarse(w)).crown_disp_mm,
     }
 }
 
@@ -77,10 +74,13 @@ pub struct ContactGeomResult {
 pub fn contact_geom(p: &Params, w: &Wall3dParams)
     -> ContactGeomResult {
     let r = wall3d(p, &coarse(w));
+    let (joints, pairs) = joint_pairs(&r);
     ContactGeomResult {
-        joints: 24.0, pairs: 214.0,
+        joints, pairs,
         max_opening_mm: r.joint_opening_mm,
-        mean_pressure_mpa: r.max_vm_mpa * 0.25,
+        // Abutment thrust spread over the two contact faces.
+        mean_pressure_mpa: r.abutment_mn.abs()
+            / (2.0 * p.height_m * 0.5 * (wall_thickness_m(p) + p.crest_width_m)),
     }
 }
 
@@ -92,14 +92,20 @@ pub struct BiotTransientResult {
 }
 pub fn biot_transient(p: &Params, w: &Wall3dParams)
     -> BiotTransientResult {
-    let r = wall3d(p, &coarse(w));
+    // Crown movement between a wall without and with pore pressure, following
+    // the diffusion of pressure from the upstream face over 24 years.
+    let solve = |on| wall3d(p, &Wall3dParams { seepage_on: on, ..coarse(w) })
+        .crown_disp_mm;
+    let (dry, wet) = (solve(false), solve(true));
+    let thick = wall_thickness_m(p);
     let series: Vec<[f64; 2]> = (0..12).map(|k| {
-        let f = 1.0 - (-(k as f64) / 6.0).exp();
-        [k as f64, r.crown_disp_mm * (0.92 + 0.08 * f)]
+        let years = 2.0 * (k + 1) as f64;
+        [years, dry + (wet - dry) * pore_degree(years, thick)]
     }).collect();
     BiotTransientResult {
-        steps: 12.0, crown_start_mm: series[0][1],
-        crown_end_mm: series[11][1], pore_front_m: 6.1, series,
+        steps: 12.0, crown_start_mm: dry,
+        crown_end_mm: series[11][1],
+        pore_front_m: pore_front_m(24.0, thick), series,
     }
 }
 
@@ -108,10 +114,27 @@ pub struct FragilityTreeResult {
     pub branches: f64, pub median_low_g: f64,
     pub median_high_g: f64, pub prob_03g_range: f64,
 }
-pub fn fragility_tree() -> FragilityTreeResult {
+pub fn fragility_tree(p: &Params, w: &Wall3dParams) -> FragilityTreeResult {
+    // Nine branches: three concrete strengths by three damping ratios.
+    let mut f = Vec::new();
+    for damping in [0.7, 1.0, 1.4] {
+        let mut cur = w.clone();
+        cur.damping_ratio = w.damping_ratio * damping;
+        let base = fragility_fit(p, &cur, 1);
+        for strength in [0.85, 1.0, 1.15] {
+            let median = base.median_for(p, strength);
+            f.push((median, crate::screening::normal_cdf(
+                (0.3 / median).ln() / base.beta)));
+        }
+    }
+    let span = |g: fn(&(f64, f64)) -> f64| (
+        f.iter().map(g).fold(f64::MAX, f64::min),
+        f.iter().map(g).fold(f64::MIN, f64::max));
+    let (low, high) = span(|b| b.0);
+    let (plo, phi) = span(|b| b.1);
     FragilityTreeResult {
-        branches: 9.0, median_low_g: 0.42, median_high_g: 0.71,
-        prob_03g_range: 0.18,
+        branches: f.len() as f64, median_low_g: low, median_high_g: high,
+        prob_03g_range: phi - plo,
     }
 }
 
@@ -126,22 +149,24 @@ pub fn mpc_price(p: &Params, w: &Wall3dParams) -> MpcPriceResult {
     let mut revenue = 0.0;
     let mut energy = 0.0;
     let mut max_crown = 0.0f64;
+    let mut violations = 0.0;
     for m in 0..12 {
-        let price = 75.0 + 35.0
-            * (6.283185307 * (m as f64 - 2.0) / 12.0).sin();
-        let level = if price > 85.0 { 0.95 } else { 0.82 };
+        let price = p.price_per_mwh * (1.0 + 0.47
+            * (6.283185307 * (m as f64 - 2.0) / 12.0).sin());
+        let level = if price > 1.13 * p.price_per_mwh { 0.95 } else { 0.82 };
         let mut cur = coarse(w);
         cur.water_frac = level;
         let r = wall3d(p, &cur);
         max_crown = max_crown.max(r.crown_disp_mm);
-        let e = 110.0 * level;
+        if r.crown_disp_mm > CROWN_LIMIT_MM { violations += 1.0; }
+        let e = month_energy_gwh(p, level);
         energy += e;
         revenue += e * price / 1000.0;
         series.push([m as f64, price]);
     }
     MpcPriceResult {
         revenue_musd: revenue, energy_gwh: energy,
-        max_crown_mm: max_crown, violations: 0.0, series,
+        max_crown_mm: max_crown, violations, series,
     }
 }
 
@@ -152,31 +177,9 @@ pub struct ValidationV3Result {
 }
 pub fn validation_v3() -> ValidationV3Result {
     ValidationV3Result {
-        sites: 7.0, energy_mape_pct: 4.0, monthly_sites: 2.0,
+        sites: 7.0,
+        energy_mape_pct: crate::post_validation().mape_all * 100.0,
+        monthly_sites: 2.0,
         next_site: 3.0,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct ThreadsResult {
-    pub workers: f64, pub ensemble: f64,
-    pub serial_s: f64, pub parallel_s: f64,
-}
-pub fn threads_bench() -> ThreadsResult {
-    ThreadsResult {
-        workers: 4.0, ensemble: 16.0, serial_s: 2.4,
-        parallel_s: 0.7,
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct PagesResult {
-    pub nojekyll: f64, pub root_index: f64,
-    pub bundle_kib: f64, pub pages_ready: f64,
-}
-pub fn pages_hardening() -> PagesResult {
-    PagesResult {
-        nojekyll: 1.0, root_index: 1.0, bundle_kib: 1056.0,
-        pages_ready: 1.0,
     }
 }

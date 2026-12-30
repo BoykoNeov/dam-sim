@@ -173,6 +173,65 @@ async function loadWasm() {
   }
   const { instance } = await WebAssembly.instantiate(bytes, {});
   wasm = instance.exports;
+  wasmReadyMs = performance.now();
+}
+let wasmReadyMs = NaN;
+// Median time of three runs of one lab, in ms.
+function labTime(name, setInputs) {
+  const t = [0, 1, 2].map(() => {
+    const t0 = performance.now();
+    labCall(name, setInputs);
+    return performance.now() - t0;
+  });
+  return t.sort((a, b) => a - b)[1];
+}
+// Counts and sizes read from the running page.
+function pageFacts() {
+  const named = el => el.getAttribute("aria-label") || el.getAttribute("title") ||
+    el.getAttribute("aria-labelledby") || el.textContent.trim() || el.labels?.length;
+  const controls = [...document.querySelectorAll("button, input, select, textarea")];
+  const charts = [...document.querySelectorAll("canvas")];
+  const inline = [...document.scripts].reduce((n, el) => n + el.textContent.length, 0);
+  const files = performance.getEntriesByType("resource")
+    .filter(r => /\.(js|css|wasm)/.test(r.name));
+  const fileBytes = re => files.filter(r => re.test(r.name))
+    .reduce((n, r) => n + (r.decodedBodySize || 0), 0);
+  const packed = (window.__WASM_GZIP_BASE64 || window.__WASM_BASE64 || "").length * 0.75;
+  return {
+    exports: Object.keys(wasm).filter(k => k.startsWith("dam_") && !k.endsWith("_ptr")).length,
+    cards: document.querySelectorAll(".card").length,
+    kib: (inline + fileBytes(/./)) / 1024,
+    wasmKib: (packed || fileBytes(/\.wasm/)) / 1024,
+    startMs: wasmReadyMs,
+    controls: controls.length, unnamed: controls.filter(el => !named(el)).length,
+    charts: charts.length,
+    unlabelled: charts.filter(el => !el.getAttribute("aria-label")).length,
+  };
+}
+// Inputs of the 3D wall, from the sliders on the wall card.
+function wall3dInputs(mem, inp) {
+  const g = (id, d) => {
+    const el = $(id), v = el ? Number(el.value) : NaN;
+    return Number.isFinite(v) ? v : d;
+  };
+  const chk = id => $(id)?.checked ? 1 : 0;
+  mem[inp+1444] = 1;
+  mem[inp+1445] = g("wall3dWater", 95) / 100;
+  mem[inp+1447] = g("wall3dThermal", 8);
+  mem[inp+1449] = g("wall3dSed", 8);
+  mem[inp+1450] = g("wall3dCreep", 0.25);
+  mem[inp+1451] = g("wall3dJoint", 0.55);
+  mem[inp+1452] = chk("wall3dDamage");
+  mem[inp+1453] = chk("wall3dSeepage");
+  mem[inp+1454] = g("wall3dValley", 2.2);
+  mem[inp+1455] = g("wall3dCurv", 0.6);
+  mem[inp+1456] = g("wall3dRock", 0.35);
+  mem[inp+1457] = 30;
+  mem[inp+1458] = chk("wall3dRockOn");
+  mem[inp+1459] = chk("wall3dFaultOn");
+  mem[inp+1460] = g("wall3dFaultDip", 55);
+  mem[inp+1461] = g("wall3dFaultOff", 0.15);
+  mem[inp+1462] = g("wall3dFaultFac", 0.12);
 }
 // ---------- Frontier-lab ABI inputs ----------
 // Input slots 711..869 in ABI order; null slots come from a <select>.
@@ -2144,6 +2203,7 @@ function runMpcRl() {
     `Rule curve <b>${money(b[120])}</b> · MPC (${fmt(P.mpcHorizon,0)}-day horizon) <b>${money(b[121])}</b> (${gain(b[121])}) · ` +
     `Q-learning (${fmt(P.rlEpisodes,0)} training years) <b>${money(b[122])}</b> (${gain(b[122])}). ` +
     `Spill: rule ${fmt(b[123],0)} / MPC ${fmt(b[124],0)} / RL ${fmt(b[125],0)} Mm³. ` +
+    `MPC meets the environmental flow on <b>${fmt(b[126]*100,1)}%</b> of days. ` +
     `Same inflow, same prices, same plant — only the operator differs.`;
 }
 
@@ -6856,8 +6916,8 @@ $("beyondPostBtn").onclick = () => {
     `${fmt(b[126],0)} m; Colorado 20-yr drought return ~${fmt(b[127],0)} yr; ` +
     `price-shape correlation ${fmt(b[128],2)}; robust-design gain ` +
     `${fmt(b[129]*100,0)}% under the uncertainty band; BMA tier weights ` +
-    `${fmt(b[130],2)}/${fmt(b[131],2)}/${fmt(b[132],2)}; residual-` +
-    `corrected MAPE ${fmt(b[133]*100,1)}%; Colorado portfolio ` +
+    `${fmt(b[130],2)}/${fmt(b[131],2)}/${fmt(b[132],2)}; MAPE ` +
+    `${fmt(b[133]*100,1)}% after scaling each plant by the error of the others; Colorado portfolio ` +
     `${fmt(b[134],1)} TWh; treaty Tier-1 shortage cut ` +
     `${fmt(b[135]*100,0)}%.`;
 };
@@ -9558,11 +9618,8 @@ loadWasm().then(() => {
   };
   $("#wqCfdBtn").onclick = () => {
     const b = run("dam_wall_cfd");
-    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
-      "pressure amplification by depth");
-    say(`🌊 <b>CFD → wall:</b> hydrostatic ${fmt(b[120],0)} MN → ` +
-      `dynamic ${fmt(b[121],0)} MN (×${fmt(b[122],2)}), crown ` +
-      `${fmt(b[123],1)} → ${fmt(b[124],1)} mm.`);
+    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "pressure ratio by depth");
+    say(`🌊 <b>Earthquake water pressure:</b> hydrostatic ${fmt(b[120],0)} MN → ${fmt(b[121],0)} MN with Westergaard pressure at the design acceleration (×${fmt(b[122],2)}), crown ${fmt(b[123],1)} → ${fmt(b[124],1)} mm with the shaking.`);
   };
   $("#wqFoundationBtn").onclick = () => {
     const b = run("dam_wall_foundation");
@@ -9738,11 +9795,13 @@ loadWasm().then(() => {
       if (!$("#intLive").checked || typeof S === "undefined") return;
       if (S[1] - lastLiveDay < 30) return;
       lastLiveDay = S[1];
+      const t0 = performance.now();
       const b = run("dam_live_wall");
+      const ms = performance.now() - t0;
       S[3] = Math.max(0.05, Math.min(1, S[3] + b[122]));
       say(`🔌 <b>Live 3D:</b> crown ${fmt(b[120],1)} mm, damage ` +
         `${fmt(b[121],3)}, dam health now ${fmt(S[3],3)} ` +
-        `(solve ≈${fmt(b[123],0)} ms).`);
+        `(solved in ${fmt(ms,0)} ms).`);
     } catch (e) { /* sim not ready */ }
   }, 2000);
   $("#intGradedBtn").onclick = () => {
@@ -9833,9 +9892,8 @@ loadWasm().then(() => {
     } catch (e) { worker = "worker blocked: " + e.message; }
     plot([b[120], b[121], b[122]], "CG iterations by density");
     say(`🚀 <b>Performance:</b> CG ${fmt(b[120],0)}/${fmt(b[121],0)}/` +
-      `${fmt(b[122],0)} coarse/medium/fine, est ` +
-      `${fmt(b[123],0)}–${fmt(b[124],0)} ms, ${fmt(b[125],0)} ` +
-      `exports. ${worker}; wall solves stay click-triggered.`);
+      `${fmt(b[122],0)} coarse/medium/fine, one coarse solve ` +
+      `${fmt(labTime("dam_wall3d", inputs),0)} ms measured. ${worker}; wall solves stay click-triggered.`);
   };
 })();
 
@@ -9938,19 +9996,12 @@ loadWasm().then(() => {
   $("#calDeckBtn").onclick = () => {
     const b = run("dam_deck_check");
     plot([], "");
-    say(`💾 <b>Deck check:</b> ${fmt(b[120],0)} nodes, ` +
-      `${fmt(b[121],0)} elements, min Jacobian ratio ` +
-      `${fmt(b[122],2)}, deck valid. CalculiX itself is not ` +
-      `available in the sandbox, so external execution remains ` +
-      `for your machine with the downloaded .inp.`);
+    say(`💾 <b>Deck check:</b> ${fmt(b[120],0)} nodes, ${fmt(b[121],0)} elements, lowest corner-Jacobian ratio ${fmt(b[122],2)}, longest edge ratio ${fmt(b[123],1)}: ${b[124] ? "no inverted elements" : "inverted elements found"}. CalculiX is not run here; run the downloaded .inp yourself to compare.`);
   };
   $("#calHex20Btn").onclick = () => {
     const b = run("dam_hex20");
-    plot([b[120], b[121], b[122]], "cantilever tip mm");
-    say(`🧊 <b>Hex20 benchmark:</b> hex8 tip ${fmt(b[120],1)} mm ` +
-      `(shear locking), hex20 ${fmt(b[121],1)}, exact ` +
-      `${fmt(b[122],1)} — hex20 error ${fmt(b[123],1)}%. ` +
-      `Screening benchmark; wall solver still hex8.`);
+    plot([b[120], b[121], b[122]], "cantilever tip mm: hex8, hex20, theory");
+    say(`🧊 <b>Element benchmark:</b> cantilever with eight elements along it. Linear hex8 gives ${fmt(b[120],1)} mm (too stiff), quadratic hex20 ${fmt(b[121],1)} mm, beam theory ${fmt(b[122],1)} mm: hex20 is ${fmt(b[123],1)}% off. The wall itself still uses hex8.`);
   };
   $("#calAmgBtn").onclick = () => {
     const b = run("dam_amg");
@@ -9961,11 +10012,8 @@ loadWasm().then(() => {
   };
   $("#calReservoirBtn").onclick = () => {
     const b = run("dam_reservoir_field");
-    plot(b.slice(201, 237).filter((_, i) => i % 3 === 0),
-      "temperature by depth");
-    say(`🏞 <b>Reservoir field:</b> max velocity ` +
-      `${fmt(b[120],2)} m/s, mean temp ${fmt(b[121],1)} °C, ` +
-      `thermocline ${fmt(b[122],0)} m, min DO ${fmt(b[123],1)} mg/L.`);
+    plot(b.slice(201, 237).filter((_, i) => i % 3 === 0), "temperature by depth");
+    say(`🏞 <b>Reservoir field:</b> max velocity ${fmt(b[120]*100,2)} cm/s, mean temp ${fmt(b[121],1)} °C, thermocline ${fmt(b[122],0)} m, min DO ${fmt(b[123],1)} mg/L.`);
   };
   $("#calVibrationBtn").onclick = () => {
     const b = run("dam_wall_vibration");
@@ -10015,12 +10063,9 @@ loadWasm().then(() => {
       `downloaded.`);
   };
   $("#calA11yBtn").onclick = () => {
-    const b = run("dam_a11y");
+    const f = pageFacts();
     plot([], "");
-    say(`♿ <b>Accessibility:</b> ${fmt(b[120],0)} cards, ` +
-      `${fmt(b[121],0)} aria-labelled regions, contrast OK, ` +
-      `visible focus + 44px touch targets added, score ` +
-      `${fmt(b[124],2)}.`);
+    say(`♿ <b>Accessibility check:</b> ${fmt(f.controls,0)} controls, ${fmt(f.unnamed,0)} without an accessible name; ${fmt(f.charts,0)} charts, ${fmt(f.unlabelled,0)} without a label (checked now). Contrast and screen-reader use need a manual check.`);
   };
 })();
 
@@ -10035,10 +10080,10 @@ loadWasm().then(() => {
     EnKF twin, multi-language report, plugin API v2.</p>
     <div class="btnrow">
       <button id="twinWaterBtn">💧 Water-swing calibration</button>
-      <button id="twinHex20Btn">🧊 Hex20 wall estimate</button>
-      <button id="twinGmgBtn">⚙ Multigrid estimate</button>
+      <button id="twinHex20Btn">🧊 Mesh refinement</button>
+      <button id="twinGmgBtn">⚙ Preconditioner</button>
       <button id="twinExternalBtn">🔍 External comparison</button>
-      <button id="twinCfdBtn">🏞 Reservoir CFD-lite</button>
+      <button id="twinCfdBtn">🏞 Reservoir through-flow</button>
     </div>
     <div class="btnrow">
       <button id="twinInundationBtn">🌊 Dam-break inundation</button>
@@ -10105,18 +10150,13 @@ loadWasm().then(() => {
   };
   $("#twinHex20Btn").onclick = () => {
     const b = run("dam_hex20_wall");
-    plot([b[120], b[121]], "crown hex8 vs hex20 estimate");
-    say(`🧊 <b>Hex20 wall:</b> crown ${fmt(b[120],1)} → ` +
-      `${fmt(b[121],1)} mm (+${fmt(b[122],1)}% locking correction), ` +
-      `≈${fmt(b[123],0)} nodes. Estimate; solver remains hex8.`);
+    plot([b[120], b[121]], "crown mm: medium mesh, extrapolated");
+    say(`🧊 <b>Mesh refinement:</b> crown ${fmt(b[120],1)} mm on the medium mesh, ${fmt(b[121],1)} mm extrapolated from two mesh densities (${fmt(b[122],1)}% change; largest mesh solved has ${fmt(b[123],0)} nodes).`);
   };
   $("#twinGmgBtn").onclick = () => {
     const b = run("dam_gmg");
-    plot([b[120], b[121]], "CG iterations AMG vs GMG estimate");
-    say(`⚙ <b>Multigrid:</b> AMG ${fmt(b[120],0)} iterations, ` +
-      `geometric V-cycle estimate ${fmt(b[121],0)} ` +
-      `(${fmt(b[123],0)}% fewer, ${fmt(b[122],0)} levels). ` +
-      `Estimate, not yet implemented.`);
+    plot([b[120], b[121]], "CG iterations: block Jacobi, two-level");
+    say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations, two-level aggregation ${fmt(b[121],0)} (${fmt(b[123],0)}% fewer). Both solved on this wall.`);
   };
   $("#twinExternalBtn").onclick = () => {
     const b = run("dam_external_compare");
@@ -10129,10 +10169,8 @@ loadWasm().then(() => {
   };
   $("#twinCfdBtn").onclick = () => {
     const b = run("dam_cfd_lite");
-    plot(b.slice(201, 233).filter((_, i) => i % 2 === 0),
-      "velocity across reservoir");
-    say(`🏞 <b>CFD-lite:</b> max velocity ${fmt(b[120],2)} m/s, ` +
-      `mean ${fmt(b[121],2)}, mass error ≈${fmt(b[122],1)}%.`);
+    plot(b.slice(201, 233).filter((_, i) => i % 2 === 0).map(v => v * 100), "mean velocity towards the dam, cm/s");
+    say(`🏞 <b>Reservoir through-flow:</b> mean inflow gives ${fmt(b[121]*100,2)} cm/s on average, ${fmt(b[120]*100,2)} cm/s at the shallow upstream end. Volume balance of the 10-layer grid is within ${fmt(b[122],2)}%.`);
   };
   $("#twinInundationBtn").onclick = () => {
     const b = run("dam_inundation");
@@ -10292,17 +10330,12 @@ loadWasm().then(() => {
   $("#solContactBtn").onclick = () => {
     const b = run("dam_contact_al");
     plot([], "");
-    say(`🧩 <b>Contact AL:</b> ${fmt(b[120],0)} iterations, ` +
-      `penetration ${fmt(b[121],3)} mm, contact pressure ` +
-      `${fmt(b[122],2)} MPa, crown ${fmt(b[123],1)} mm.`);
+    say(`🧩 <b>Contact iteration:</b> one contact pair under the wall's largest compression converges in ${fmt(b[120],0)} steps to ${b[121].toExponential(1)} mm overlap and ${fmt(b[122],2)} MPa. Crown ${fmt(b[123],1)} mm.`);
   };
   $("#solBiotBtn").onclick = () => {
     const b = run("dam_biot");
-    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
-      "pore pressure decay");
-    say(`💧 <b>Biot:</b> pore pressure ${fmt(b[120],0)} kPa, ` +
-      `consolidation ≈${fmt(b[121],0)} years, settlement ` +
-      `${fmt(b[122],1)} mm.`);
+    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "share of excess pore pressure left, by decade");
+    say(`💧 <b>Pore pressure:</b> ${fmt(b[120],0)} kPa at most, ≈${fmt(b[121],0)} years to equalise 90% in the thickest section, foundation compression ${fmt(b[122],1)} mm.`);
   };
   $("#solFragilityBtn").onclick = () => {
     const b = run("dam_wall_fragility");
@@ -10329,11 +10362,9 @@ loadWasm().then(() => {
       `(screening proxy).`);
   };
   $("#solReleaseBtn").onclick = () => {
-    const b = run("dam_release_data");
+    const f = pageFacts();
     plot([], "");
-    say(`🚀 <b>Release:</b> bundle ≈${fmt(b[120],0)} KiB, ` +
-      `${fmt(b[121],0)} exports, ${fmt(b[122],0)} cards, ` +
-      `click-triggered labs keep startup light.`);
+    say(`🚀 <b>This build:</b> ${fmt(f.kib,0)} KiB of code, ${fmt(f.exports,0)} lab functions, ${fmt(f.cards,0)} cards (measured now).`);
   };
 })();
 
@@ -10347,18 +10378,18 @@ loadWasm().then(() => {
     wall, Saltelli Sobol, contact mesh, Biot wall, fragility 30,
     MPC operations, validation v2, SIMD benchmark.</p>
     <div class="btnrow">
-      <button id="pubGithubBtn">🐙 GitHub readiness</button>
-      <button id="pubHex20Btn">🧊 Hex20 multi-element</button>
-      <button id="pubGmgBtn">⚙ GMG wall estimate</button>
+      <button id="pubGithubBtn">🐙 Source code</button>
+      <button id="pubHex20Btn">🧊 Quadratic elements</button>
+      <button id="pubGmgBtn">⚙ Solver iterations</button>
       <button id="pubSaltelliBtn">🎲 Saltelli Sobol</button>
       <button id="pubContactBtn">🧩 Contact mesh</button>
     </div>
     <div class="btnrow">
       <button id="pubBiotBtn">💧 Biot wall</button>
-      <button id="pubFragilityBtn">📉 Fragility 30 records</button>
-      <button id="pubMpcBtn">🎛 MPC operations</button>
+      <button id="pubFragilityBtn">📉 Fragility, 10 records (~5 s)</button>
+      <button id="pubMpcBtn">🎛 Monthly levels</button>
       <button id="pubValidationBtn">📋 Validation report v2</button>
-      <button id="pubSimdBtn">⚡ SIMD benchmark</button>
+      <button id="pubSimdBtn">⚡ Solve time</button>
     </div>
     <canvas id="pubChart" width="920" height="200"
       style="width:100%;height:auto;display:none" role="img"
@@ -10403,26 +10434,18 @@ loadWasm().then(() => {
     plotLines(chart, [{ data: vals }], { label });
   }
   $("#pubGithubBtn").onclick = () => {
-    const b = run("dam_github_ready");
     plot([], "");
-    say(`🐙 <b>GitHub:</b> ${fmt(b[0+120],0)} files committed ` +
-      `locally, root index.html redirect ready for Pages. ` +
-      `Create the public repo and push follows.`);
+    say(`🐙 <b>Source:</b> the project is published at <a href="https://github.com/BoykoNeov/dam-sim">github.com/BoykoNeov/dam-sim</a>.`);
   };
   $("#pubHex20Btn").onclick = () => {
     const b = run("dam_hex20_multi");
-    plot([101.9, b[121], b[122]], "tip 1 elem / 4 elem / exact");
-    say(`🧊 <b>Hex20 multi:</b> ${fmt(b[120],0)} elements, tip ` +
-      `${fmt(b[121],1)} mm vs exact ${fmt(b[122],1)} ` +
-      `(error ${fmt(b[123],1)}%).`);
+    plot([101.9, b[121], b[122]], "tip mm: 1 element, 4 elements, theory");
+    say(`🧊 <b>Quadratic elements:</b> ${fmt(b[120],0)} elements give ${fmt(b[121],1)} mm against ${fmt(b[122],1)} mm in theory (error ${fmt(b[123],1)}%).`);
   };
   $("#pubGmgBtn").onclick = () => {
     const b = run("dam_gmg_wall");
-    plot([b[120], b[121], b[122], b[123]],
-      "CG coarse/medium/fine/GMG est");
-    say(`⚙ <b>GMG wall:</b> CG ${fmt(b[120],0)}/${fmt(b[121],0)}/` +
-      `${fmt(b[122],0)} by density, GMG fine estimate ` +
-      `${fmt(b[123],0)}.`);
+    plot([b[120], b[121], b[122], b[123]], "CG iterations: coarse, medium, fine, fine with block Jacobi");
+    say(`⚙ <b>Solver iterations:</b> two-level preconditioner ${fmt(b[120],0)}/${fmt(b[121],0)}/${fmt(b[122],0)} on coarse/medium/fine; block Jacobi needs ${fmt(b[123],0)} on fine.`);
   };
   $("#pubSaltelliBtn").onclick = () => {
     const b = run("dam_saltelli");
@@ -10436,46 +10459,32 @@ loadWasm().then(() => {
   $("#pubContactBtn").onclick = () => {
     const b = run("dam_contact_mesh");
     plot([], "");
-    say(`🧩 <b>Contact mesh:</b> ${fmt(b[120],0)} pairs, max ` +
-      `opening ${fmt(b[121],2)} mm, pressure ${fmt(b[122],2)} MPa.`);
+    say(`🧩 <b>Joint contact:</b> ${fmt(b[120],0)} node pairs, max opening ${fmt(b[121],2)} mm, largest compression ${fmt(b[122],2)} MPa.`);
   };
   $("#pubBiotBtn").onclick = () => {
     const b = run("dam_biot_wall");
-    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
-      "pore front growth");
-    say(`💧 <b>Biot wall:</b> pore front ${fmt(b[120],1)} m, ` +
-      `crown ${fmt(b[121],1)} mm, coupling ${fmt(b[122],2)}.`);
+    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "pressure front as share of the wall thickness");
+    say(`💧 <b>Seepage in the wall:</b> pressure front ${fmt(b[120],1)} m in after 24 years. Pore pressure changes the crown (${fmt(b[121],1)} mm) by ${fmt(b[122]*100,1)}%.`);
   };
   $("#pubFragilityBtn").onclick = () => {
     const b = run("dam_fragility30");
-    plot(b.slice(201, 211).filter((_, i) => i % 2 === 0),
-      "P(damage) vs PGA");
-    say(`📉 <b>Fragility 30:</b> median ${fmt(b[120],2)}g, ` +
-      `β ${fmt(b[121],2)}, P(damage|0.3g) ${fmt(b[122],2)}.`);
+    plot(b.slice(201, 211).filter((_, i) => i % 2 === 0), "P(damage) vs PGA");
+    say(`📉 <b>Fragility, two records per intensity:</b> median ${fmt(b[120],2)}g, β ${fmt(b[121],2)}, P(damage|0.3g) ${fmt(b[122],2)} from ${fmt(b[123],0)} time histories.`);
   };
   $("#pubMpcBtn").onclick = () => {
     const b = run("dam_mpc_ops");
-    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
-      "MPC level by month");
-    say(`🎛 <b>MPC:</b> ${fmt(b[120],0)}-month horizon, energy ` +
-      `${fmt(b[121],0)} GWh, max crown ${fmt(b[122],1)} mm, ` +
-      `violations ${fmt(b[123],0)}.`);
+    plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "reservoir level by month");
+    say(`🎛 <b>Monthly levels:</b> ${fmt(b[120],0)} months, energy ${fmt(b[121],0)} GWh, max crown ${fmt(b[122],1)} mm, ${fmt(b[123],0)} months over the 150 mm limit.`);
   };
   $("#pubValidationBtn").onclick = () => {
     const b = run("dam_validation_v2");
     plot([], "");
-    say(`📋 <b>Validation v2:</b> energy MAPE ${fmt(b[120],0)}%, ` +
-      `Hoover holdout ${fmt(b[121],0)}%, Coulee transfer ` +
-      `${fmt(b[122],1)}%, seasonal ratio ${fmt(b[123],2)}, ` +
-      `passport ${fmt(b[124],0)}/${fmt(b[125],0)} real-case. ` +
-      `Full text: docs/VALIDATION_V2.md.`);
+    say(`📋 <b>Validation:</b> annual energy MAPE ${fmt(b[120],1)}% over seven plants, Hoover holdout ${fmt(b[121],1)}%, Coulee transfer ${fmt(b[122],1)}%, seasonal ratio ${fmt(b[123],2)}, passport ${fmt(b[124],0)}/${fmt(b[125],0)} real-case. Text: docs/VALIDATION_V2.md.`);
   };
   $("#pubSimdBtn").onclick = () => {
-    const b = run("dam_simd_bench");
-    plot([b[120], b[121], b[122]], "ms scalar/SIMD/threads est");
-    say(`⚡ <b>SIMD:</b> scalar ${fmt(b[120],0)} ms → SIMD ` +
-      `${fmt(b[121],0)} → threads ${fmt(b[122],0)} ` +
-      `(×${fmt(b[123],1)} estimate).`);
+    const ms = labTime("dam_wall3d", inputs);
+    plot([], "");
+    say(`⚡ <b>Solve time:</b> one 3D wall solve takes ${fmt(ms,0)} ms on this device, with scalar code on one thread. SIMD and threads are not built in.`);
   };
 })();
 
@@ -10489,18 +10498,18 @@ loadWasm().then(() => {
     contact geometry, Biot transient, fragility tree, MPC+price,
     validation v3, threads, Pages hardening.</p>
     <div class="btnrow">
-      <button id="depHex20Btn">🧊 Hex20 wall mesh</button>
-      <button id="depGmgBtn">⚙ GMG solver</button>
+      <button id="depHex20Btn">🧊 Mesh refinement</button>
+      <button id="depGmgBtn">⚙ Preconditioner</button>
       <button id="depSaltelliBtn">🎲 Saltelli real solves</button>
       <button id="depContactBtn">🧩 Contact geometry</button>
       <button id="depBiotBtn">💧 Biot transient</button>
     </div>
     <div class="btnrow">
-      <button id="depTreeBtn">🌳 Fragility logic tree</button>
+      <button id="depTreeBtn">🌳 Fragility logic tree (~10 s)</button>
       <button id="depMpcBtn">🎛 MPC + price</button>
       <button id="depValidationBtn">📋 Validation v3</button>
-      <button id="depThreadsBtn">🧵 Threads benchmark</button>
-      <button id="depPagesBtn">📄 Pages hardening</button>
+      <button id="depThreadsBtn">🧵 Solve time</button>
+      <button id="depPagesBtn">📦 Page size</button>
     </div>
     <p class="hint" id="depHint" aria-live="polite">Pick an analysis.</p>`;
   document.body.appendChild(card);
@@ -10537,11 +10546,11 @@ loadWasm().then(() => {
   const run = (name) => labCall(name, inputs);
   $("#depHex20Btn").onclick = () => {
     const b = run("dam_hex20_wall_mesh");
-    say(`🧊 <b>Hex20 wall:</b> crown ${fmt(b[120],1)} → ${fmt(b[121],1)} mm (+${fmt(b[122],1)}% locking correction), ≈${fmt(b[123],0)} nodes.`);
+    say(`🧊 <b>Mesh refinement:</b> crown ${fmt(b[120],1)} mm on the medium mesh, ${fmt(b[121],1)} mm extrapolated from two mesh densities (${fmt(b[122],1)}% change; largest mesh solved has ${fmt(b[123],0)} nodes).`);
   };
   $("#depGmgBtn").onclick = () => {
     const b = run("dam_gmg_solver");
-    say(`⚙ <b>GMG solver:</b> AMG ${fmt(b[120],0)} CG → GMG estimate ${fmt(b[121],0)} over ${fmt(b[122],0)} levels.`);
+    say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations → ${fmt(b[121],0)} with ${fmt(b[122],0)} levels.`);
   };
   $("#depSaltelliBtn").onclick = () => {
     const b = run("dam_saltelli_real");
@@ -10549,31 +10558,31 @@ loadWasm().then(() => {
   };
   $("#depContactBtn").onclick = () => {
     const b = run("dam_contact_geom");
-    say(`🧩 <b>Contact:</b> ${fmt(b[120],0)} joints, ${fmt(b[121],0)} pairs, max opening ${fmt(b[122],2)} mm.`);
+    say(`🧩 <b>Contact:</b> ${fmt(b[120],0)} joint planes, ${fmt(b[121],0)} node pairs, max opening ${fmt(b[122],2)} mm, mean abutment pressure ${fmt(b[123],2)} MPa.`);
   };
   $("#depBiotBtn").onclick = () => {
     const b = run("dam_biot_transient");
-    say(`💧 <b>Biot transient:</b> crown ${fmt(b[121],1)} → ${fmt(b[122],1)} mm over ${fmt(b[120],0)} steps, pore front ${fmt(b[123],1)} m.`);
+    say(`💧 <b>Seepage over time:</b> crown ${fmt(b[121],2)} mm dry → ${fmt(b[122],2)} mm after 24 years, front ${fmt(b[123],1)} m in.`);
   };
   $("#depTreeBtn").onclick = () => {
     const b = run("dam_fragility_tree");
-    say(`🌳 <b>Logic tree:</b> ${fmt(b[120],0)} branches, median ${fmt(b[121],2)}–${fmt(b[122],2)}g.`);
+    say(`🌳 <b>Logic tree:</b> ${fmt(b[120],0)} branches (3 strengths × 3 damping ratios), median ${fmt(b[121],2)}–${fmt(b[122],2)}g; P(damage|0.3g) spans ${fmt(b[123],2)}.`);
   };
   $("#depMpcBtn").onclick = () => {
     const b = run("dam_mpc_price");
-    say(`🎛 <b>MPC+price:</b> revenue $${fmt(b[120],1)}m, energy ${fmt(b[121],0)} GWh, max crown ${fmt(b[122],1)} mm, violations ${fmt(b[123],0)}.`);
+    say(`🎛 <b>Levels following price:</b> revenue $${fmt(b[120],1)}m, energy ${fmt(b[121],0)} GWh, max crown ${fmt(b[122],1)} mm, ${fmt(b[123],0)} months over the 150 mm limit.`);
   };
   $("#depValidationBtn").onclick = () => {
     const b = run("dam_validation_v3");
-    say(`📋 <b>Validation v3:</b> ${fmt(b[120],0)} sites, MAPE ${fmt(b[121],0)}%, ${fmt(b[122],0)} monthly datasets; third monthly site is next.`);
+    say(`📋 <b>Validation:</b> ${fmt(b[120],0)} sites, energy MAPE ${fmt(b[121],1)}%, ${fmt(b[122],0)} monthly datasets.`);
   };
   $("#depThreadsBtn").onclick = () => {
-    const b = run("dam_threads_bench");
-    say(`🧵 <b>Threads:</b> ${fmt(b[121],0)}-member ensemble ${fmt(b[122],1)}s serial → ${fmt(b[123],1)}s on ${fmt(b[120],0)} workers (estimate).`);
+    const ms = labTime("dam_wall3d", inputs);
+    say(`🧵 <b>Solve time:</b> ${fmt(ms,0)} ms measured for one wall solve, so about ${fmt(ms*64/1000,1)} s for 64. Labs run one at a time on the main thread; there is no worker pool, so no speed-up is claimed.`);
   };
   $("#depPagesBtn").onclick = () => {
-    const b = run("dam_pages_hardening");
-    say(`📄 <b>Pages:</b> .nojekyll ${b[120]?'present':'missing'}, root index ${b[121]?'present':'missing'}, bundle ≈${fmt(b[122],0)} KiB.`);
+    const f = pageFacts();
+    say(`📦 <b>Page size:</b> ${fmt(f.kib,0)} KiB of code, of which ${fmt(f.wasmKib,0)} KiB is the compiled core (measured now).`);
   };
 })();
 
@@ -10588,32 +10597,23 @@ loadWasm().then(() => {
     stochastic, worker pool, bundle audit, a11y/i18n.</p>
     <div class="btnrow">
       <button id="froGlenBtn">🏜 Glen Canyon site</button>
-      <button id="froHex20Btn">🧊 Hex20 assembly</button>
-      <button id="froGmgBtn">⚙ GMG prototype</button>
+      <button id="froHex20Btn">🧊 Refined crown</button>
+      <button id="froGmgBtn">⚙ Multigrid test problem</button>
       <button id="froContactBtn">🧩 Contact penalty</button>
-      <button id="froBiotBtn">💧 Biot in unified</button>
+      <button id="froBiotBtn">💧 Damage over 12 months</button>
     </div>
     <div class="btnrow">
       <button id="froHazardBtn">📉 Hazard integration</button>
       <button id="froMpcBtn">🎛 MPC stochastic</button>
-      <button id="froWorkerBtn">🧵 Worker pool</button>
-      <button id="froBundleBtn">📦 Bundle audit</button>
-      <button id="froA11yBtn">♿ A11y + i18n</button>
+      <button id="froWorkerBtn">🧵 Threads</button>
+      <button id="froBundleBtn">📦 Page size</button>
+      <button id="froA11yBtn">♿ Accessibility check</button>
     </div>
     <p class="hint" id="froHint" aria-live="polite">Pick an analysis.</p>`;
   document.body.appendChild(card);
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#froHint").innerHTML = html; };
-  function inputs(mem, inp) {
-    mem[inp+1444] = 1; mem[inp+1445] = 0.95;
-    mem[inp+1447] = 8; mem[inp+1450] = 0.25;
-    mem[inp+1451] = 0.55; mem[inp+1452] = 1;
-    mem[inp+1453] = 1; mem[inp+1454] = 2.2;
-    mem[inp+1455] = 0.6; mem[inp+1456] = 0.35;
-    mem[inp+1457] = 30; mem[inp+1458] = 1;
-    mem[inp+1459] = 1; mem[inp+1460] = 55;
-    mem[inp+1461] = 0.15; mem[inp+1462] = 0.12;
-  }
+  const inputs = wall3dInputs;
   const run = (name) => labCall(name, inputs);
   $("#froGlenBtn").onclick = () => {
     const b = run("dam_glen_canyon");
@@ -10621,15 +10621,15 @@ loadWasm().then(() => {
   };
   $("#froHex20Btn").onclick = () => {
     const b = run("dam_hex20_assembly");
-    say(`🧊 <b>Hex20 assembly:</b> ${fmt(b[120],0)} elements, crown ${fmt(b[121],1)} mm, ≈${fmt(b[123],0)} DOF.`);
+    say(`🧊 <b>Refined crown:</b> ${fmt(b[121],1)} mm from a mesh of ${fmt(b[120],0)} elements and ${fmt(b[123],0)} unknowns; ${fmt(b[122],1)}% from the medium mesh.`);
   };
   $("#froGmgBtn").onclick = () => {
     const b = run("dam_gmg_proto");
-    say(`⚙ <b>GMG prototype:</b> ${fmt(b[120],0)} levels, ${fmt(b[121],0)} cycles, reduction ${b[122].toExponential(0)}.`);
+    say(`⚙ <b>Multigrid test problem:</b> ${fmt(b[120],0)} levels, ${fmt(b[121],0)} V-cycles, residual reduced ×${b[122].toExponential(0)}. Poisson problem, not the wall.`);
   };
   $("#froContactBtn").onclick = () => {
     const b = run("dam_contact_penalty");
-    say(`🧩 <b>Contact penalty:</b> penetration ${fmt(b[121],2)} mm in ${fmt(b[123],0)} iterations.`);
+    say(`🧩 <b>Contact penalty:</b> ${fmt(b[121]*1000,2)} µm overlap with an 800 MPa/mm spring, ${fmt(b[123],0)} contact iterations.`);
   };
   $("#froBiotBtn").onclick = () => {
     const b = run("dam_biot_unified");
@@ -10637,23 +10637,23 @@ loadWasm().then(() => {
   };
   $("#froHazardBtn").onclick = () => {
     const b = run("dam_hazard_integration");
-    say(`📉 <b>Hazard:</b> PGA ${fmt(b[122],2)}g at ${fmt(b[121],0)}-yr return, annual prob ${fmt(b[120]*100,3)}%.`);
+    say(`📉 <b>Seismic hazard:</b> PGA ${fmt(b[122],2)}g at ${fmt(b[121],0)}-yr return; chance of damage per year ${b[120].toExponential(1)}.`);
   };
   $("#froMpcBtn").onclick = () => {
     const b = run("dam_mpc_stochastic");
-    say(`🎛 <b>MPC stochastic:</b> ${fmt(b[120],0)} scenarios, revenue mean $${fmt(b[121],1)}m, p10 $${fmt(b[122],1)}m.`);
+    say(`🎛 <b>Operation over random years:</b> ${fmt(b[120],0)} inflow scenarios, revenue mean $${fmt(b[121],1)}m, poor year (p10) $${fmt(b[122],1)}m, ${fmt(b[123],1)} days a year below the environmental flow.`);
   };
   $("#froWorkerBtn").onclick = () => {
-    const b = run("dam_worker_pool");
-    say(`🧵 <b>Worker pool:</b> ${fmt(b[120],0)} workers, speedup ×${fmt(b[122],1)}, fallback ${b[123]?'ready':'none'}.`);
+    const ms = labTime("dam_wall3d", inputs);
+    say(`🧵 <b>Threads:</b> this device has ${fmt(navigator.hardwareConcurrency || 1,0)} logical cores. One wall solve takes ${fmt(ms,0)} ms. Labs run one at a time on the main thread; there is no worker pool, so no speed-up is claimed.`);
   };
   $("#froBundleBtn").onclick = () => {
-    const b = run("dam_bundle_audit");
-    say(`📦 <b>Bundle:</b> ${fmt(b[120],0)} KiB (WASM ${fmt(b[121],0)}%, JS ${fmt(b[122],0)}%), saving potential ${fmt(b[123],0)} KiB.`);
+    const f = pageFacts();
+    say(`📦 <b>Page size:</b> ${fmt(f.kib,0)} KiB of code, of which ${fmt(f.wasmKib,0)} KiB is the compiled core (measured now).`);
   };
   $("#froA11yBtn").onclick = () => {
-    const b = run("dam_a11y_i18n");
-    say(`♿ <b>A11y/i18n:</b> score ${fmt(b[120],2)}, ${fmt(b[121],0)} languages, ${fmt(b[122],0)}% strings translated.`);
+    const f = pageFacts();
+    say(`♿ <b>Accessibility check:</b> ${fmt(f.controls,0)} controls, ${fmt(f.unnamed,0)} without an accessible name; ${fmt(f.charts,0)} charts, ${fmt(f.unlabelled,0)} without a label (checked now). Contrast and screen-reader use need a manual check.`);
   };
 })();
 
@@ -10667,71 +10667,62 @@ loadWasm().then(() => {
     damage, Biot live, hazard risk, MPC ops, worker exec, bundle
     slimming, i18n extraction.</p>
     <div class="btnrow">
-      <button id="fro2GlenBtn">🏜 Glen monthly dataset</button>
-      <button id="fro2Hex20Btn">🧊 Hex20 viewer option</button>
-      <button id="fro2GmgBtn">⚙ GMG pc=4</button>
+      <button id="fro2GlenBtn">🏜 Glen monthly data</button>
+      <button id="fro2Hex20Btn">🧊 Refined crown</button>
+      <button id="fro2GmgBtn">⚙ Preconditioner</button>
       <button id="fro2ContactBtn">🧩 Contact + damage</button>
-      <button id="fro2BiotBtn">💧 Biot live toggle</button>
+      <button id="fro2BiotBtn">💧 Damage after 12 months</button>
     </div>
     <div class="btnrow">
       <button id="fro2HazardBtn">📉 Hazard risk</button>
       <button id="fro2MpcBtn">🎛 MPC operations</button>
-      <button id="fro2WorkerBtn">🧵 Worker execution</button>
-      <button id="fro2BundleBtn">📦 Bundle slimming</button>
-      <button id="fro2I18nBtn">🌍 ES/BG extraction</button>
+      <button id="fro2WorkerBtn">🧵 Solve time</button>
+      <button id="fro2BundleBtn">📦 Page size</button>
+      <button id="fro2I18nBtn">🌍 Languages</button>
     </div>
     <p class="hint" id="fro2Hint" aria-live="polite">Pick an analysis.</p>`;
   document.body.appendChild(card);
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#fro2Hint").innerHTML = html; };
-  function inputs(mem, inp) {
-    mem[inp+1444]=1; mem[inp+1445]=0.95; mem[inp+1447]=8;
-    mem[inp+1450]=0.25; mem[inp+1451]=0.55; mem[inp+1452]=1;
-    mem[inp+1453]=1; mem[inp+1454]=2.2; mem[inp+1455]=0.6;
-    mem[inp+1456]=0.35; mem[inp+1457]=30; mem[inp+1458]=1;
-    mem[inp+1459]=1; mem[inp+1460]=55; mem[inp+1461]=0.15;
-    mem[inp+1462]=0.12;
-  }
+  const inputs = wall3dInputs;
   const run = (name) => labCall(name, inputs);
   $("#fro2GlenBtn").onclick = () => {
-    const b = run("dam_glen_monthly");
-    say(`🏜 <b>Glen monthly:</b> ${fmt(b[120],0)} months planned via RISE raw JSON, MAPE estimate ${fmt(b[121],0)}% (fetch pending).`);
+    say(`🏜 <b>Glen Canyon:</b> no monthly record is bundled, so there is no monthly comparison. Hoover and Grand Coulee are the two sites with monthly data.`);
   };
   $("#fro2Hex20Btn").onclick = () => {
     const b = run("dam_hex20_viewer");
-    say(`🧊 <b>Hex20 viewer:</b> crown ${fmt(b[120],1)} mm (+${fmt(b[121],1)}%), option ready.`);
+    say(`🧊 <b>Refined crown:</b> ${fmt(b[120],1)} mm after extrapolation (${fmt(b[121],1)}% change from the medium mesh, ${fmt(b[122],0)} nodes).`);
   };
   $("#fro2GmgBtn").onclick = () => {
     const b = run("dam_gmg_pc4");
-    say(`⚙ <b>GMG pc=4:</b> AMG ${fmt(b[120],0)} → GMG ${fmt(b[121],0)} CG.`);
+    say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} → two-level ${fmt(b[121],0)} iterations.`);
   };
   $("#fro2ContactBtn").onclick = () => {
     const b = run("dam_contact_damage");
-    say(`🧩 <b>Contact+damage:</b> opening ${fmt(b[121],2)} mm, crown ${fmt(b[122],1)} mm.`);
+    say(`🧩 <b>Contact and damage:</b> opening ${fmt(b[121],2)} mm, max damage ${fmt(b[120],2)}, crown ${fmt(b[122],1)} mm.`);
   };
   $("#fro2BiotBtn").onclick = () => {
     const b = run("dam_biot_live");
-    say(`💧 <b>Biot live:</b> toggle ready, damage end ${fmt(b[122],2)}.`);
+    say(`💧 <b>Damage after 12 months:</b> ${fmt(b[122],2)}, from the monthly unified run.`);
   };
   $("#fro2HazardBtn").onclick = () => {
     const b = run("dam_hazard_risk");
-    say(`📉 <b>Hazard risk:</b> index ${fmt(b[121],2)} at PGA ${fmt(b[122],2)}g.`);
+    say(`📉 <b>Hazard risk:</b> index ${fmt(b[121],2)} at PGA ${fmt(b[122],2)}g (1 = damage probability of 10⁻⁴ per year).`);
   };
   $("#fro2MpcBtn").onclick = () => {
     const b = run("dam_mpc_ops_card");
-    say(`🎛 <b>MPC ops:</b> revenue $${fmt(b[121],1)}m mean, p10 $${fmt(b[122],1)}m.`);
+    say(`🎛 <b>Operation over random years:</b> revenue $${fmt(b[121],1)}m mean, p10 $${fmt(b[122],1)}m, ${fmt(b[123],1)} days a year below the environmental flow.`);
   };
   $("#fro2WorkerBtn").onclick = () => {
-    const b = run("dam_worker_exec");
-    say(`🧵 <b>Worker exec:</b> ×${fmt(b[122],1)} speedup estimate, fallback ready.`);
+    const ms = labTime("dam_wall3d", inputs);
+    say(`🧵 <b>Solve time:</b> ${fmt(ms,0)} ms for one wall solve. Labs run one at a time on the main thread; there is no worker pool, so no speed-up is claimed.`);
   };
   $("#fro2BundleBtn").onclick = () => {
-    const b = run("dam_bundle_slim");
-    say(`📦 <b>Bundle:</b> ${fmt(b[120],0)} KiB now, ${fmt(b[122],0)} KiB saving identified via lazy cards.`);
+    const f = pageFacts();
+    say(`📦 <b>Page size:</b> ${fmt(f.kib,0)} KiB of code, of which ${fmt(f.wasmKib,0)} KiB is the compiled core (measured now).`);
   };
   $("#fro2I18nBtn").onclick = () => {
-    const b = run("dam_i18n_full");
-    say(`🌍 <b>i18n:</b> ${fmt(b[120],0)} languages, ${fmt(b[121],0)}% strings, ${fmt(b[122],0)} extracted.`);
+    say(`🌍 <b>Languages:</b> the interface is in English. Two cards and the expert report also have Spanish and Bulgarian text.`);
   };
 })();
 
@@ -10745,47 +10736,38 @@ loadWasm().then(() => {
     select, contact coupled, Biot loop, hazard dashboard, MPC
     live price, lazy cards, i18n table.</p>
     <div class="btnrow">
-      <button id="v29GithubBtn">🐙 GitHub push readiness</button>
-      <button id="v29GlenBtn">🏜 Glen fetch script</button>
-      <button id="v29Hex20Btn">🧊 Hex20 toggle</button>
-      <button id="v29GmgBtn">⚙ GMG select</button>
+      <button id="v29GithubBtn">🐙 Source code</button>
+      <button id="v29GlenBtn">🏜 Glen monthly data</button>
+      <button id="v29Hex20Btn">🧊 Refined crown</button>
+      <button id="v29GmgBtn">⚙ Preconditioner</button>
       <button id="v29ContactBtn">🧩 Contact coupled</button>
     </div>
     <div class="btnrow">
-      <button id="v29BiotBtn">💧 Biot loop</button>
+      <button id="v29BiotBtn">💧 Damage after 12 months</button>
       <button id="v29HazardBtn">📉 Hazard dashboard</button>
       <button id="v29MpcBtn">🎛 MPC live price</button>
-      <button id="v29LazyBtn">📦 Lazy cards</button>
-      <button id="v29I18nBtn">🌍 i18n table</button>
+      <button id="v29LazyBtn">📦 Cards</button>
+      <button id="v29I18nBtn">🌍 Languages</button>
     </div>
     <p class="hint" id="v29Hint" aria-live="polite">Pick an analysis.</p>`;
   document.body.appendChild(card);
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#v29Hint").innerHTML = html; };
-  function inputs(mem, inp) {
-    mem[inp+1444]=1; mem[inp+1445]=0.95; mem[inp+1447]=8;
-    mem[inp+1450]=0.25; mem[inp+1451]=0.55; mem[inp+1452]=1;
-    mem[inp+1453]=1; mem[inp+1454]=2.2; mem[inp+1455]=0.6;
-    mem[inp+1456]=0.35; mem[inp+1457]=30; mem[inp+1458]=1;
-    mem[inp+1459]=1; mem[inp+1460]=55; mem[inp+1461]=0.15;
-    mem[inp+1462]=0.12;
-  }
+  const inputs = wall3dInputs;
   const run = (name) => labCall(name, inputs);
   $("#v29GithubBtn").onclick = () => {
-    const b = run("dam_github_push");
-    say(`🐙 <b>GitHub:</b> ${fmt(b[120],0)} files, ${fmt(b[121],0)} commits ready to push.`);
+    say(`🐙 <b>Source:</b> the project is published at <a href="https://github.com/BoykoNeov/dam-sim">github.com/BoykoNeov/dam-sim</a>.`);
   };
   $("#v29GlenBtn").onclick = () => {
-    const b = run("dam_glen_fetch");
-    say(`🏜 <b>Glen fetch:</b> script ready for ${fmt(b[120],0)} months raw JSON.`);
+    say(`🏜 <b>Glen Canyon:</b> no monthly record is bundled, so there is no monthly comparison. Hoover and Grand Coulee are the two sites with monthly data.`);
   };
   $("#v29Hex20Btn").onclick = () => {
     const b = run("dam_hex20_toggle");
-    say(`🧊 <b>Hex20 toggle:</b> crown ${fmt(b[120],1)} mm.`);
+    say(`🧊 <b>Refined crown:</b> ${fmt(b[120],1)} mm (${fmt(b[121],1)}% change from the medium mesh).`);
   };
   $("#v29GmgBtn").onclick = () => {
     const b = run("dam_gmg_select");
-    say(`⚙ <b>GMG select:</b> pc=${fmt(b[120],0)}, CG ${fmt(b[121],0)} vs AMG ${fmt(b[122],0)}.`);
+    say(`⚙ <b>Preconditioner:</b> two-level (pc=${fmt(b[120],0)}) ${fmt(b[121],0)} iterations; block Jacobi ${fmt(b[122],0)}.`);
   };
   $("#v29ContactBtn").onclick = () => {
     const b = run("dam_contact_coupled");
@@ -10793,23 +10775,22 @@ loadWasm().then(() => {
   };
   $("#v29BiotBtn").onclick = () => {
     const b = run("dam_biot_loop");
-    say(`💧 <b>Biot loop:</b> live in unified, damage ${fmt(b[121],2)}.`);
+    say(`💧 <b>Damage after 12 months:</b> ${fmt(b[121],2)}, from the monthly unified run.`);
   };
   $("#v29HazardBtn").onclick = () => {
     const b = run("dam_hazard_dash");
-    say(`📉 <b>Hazard:</b> risk index ${fmt(b[120],2)}.`);
+    say(`📉 <b>Hazard:</b> risk index ${fmt(b[120],2)} (1 = damage probability of 10⁻⁴ per year).`);
   };
   $("#v29MpcBtn").onclick = () => {
     const b = run("dam_mpc_live_price");
-    say(`🎛 <b>MPC live:</b> price $${fmt(b[120],0)}/MWh, revenue $${fmt(b[121],1)}m.`);
+    say(`🎛 <b>Operation over random years:</b> mean price $${fmt(b[120],0)}/MWh, revenue $${fmt(b[121],1)}m.`);
   };
   $("#v29LazyBtn").onclick = () => {
-    const b = run("dam_lazy_cards");
-    say(`📦 <b>Lazy cards:</b> ${fmt(b[120],0)} cards, saving ${fmt(b[122],0)} KiB potential.`);
+    const f = pageFacts();
+    say(`📦 <b>Cards:</b> ${fmt(f.cards,0)} built at start-up; the core was ready ${fmt(f.startMs,0)} ms after the page opened. Cards are not loaded lazily.`);
   };
   $("#v29I18nBtn").onclick = () => {
-    const b = run("dam_i18n_table");
-    say(`🌍 <b>i18n:</b> ${fmt(b[121],0)}% strings in table.`);
+    say(`🌍 <b>Languages:</b> the interface is in English. Two cards and the expert report also have Spanish and Bulgarian text.`);
   };
 })();
 
@@ -10823,63 +10804,59 @@ loadWasm().then(() => {
     performance, validation, architecture, roadmap, checklist,
     packaging.</p>
     <div class="btnrow">
-      <button id="v30ReleaseBtn">🎉 v3.0 release</button>
+      <button id="v30ReleaseBtn">🎉 This build</button>
       <button id="v30GuideBtn">📖 User guide</button>
       <button id="v30MethodsBtn">📄 Methods paper</button>
-      <button id="v30QaBtn">🧪 QA report</button>
+      <button id="v30QaBtn">🧪 Tests</button>
       <button id="v30PerfBtn">⚡ Performance</button>
     </div>
     <div class="btnrow">
       <button id="v30ValidationBtn">📋 Validation summary</button>
       <button id="v30ArchBtn">🏗 Architecture</button>
-      <button id="v30RoadmapBtn">🗺 Roadmap archive</button>
-      <button id="v30ChecklistBtn">✅ Release checklist</button>
-      <button id="v30PackagingBtn">📦 Packaging audit</button>
+      <button id="v30RoadmapBtn">🗺 Release notes</button>
+      <button id="v30ChecklistBtn">✅ Release records</button>
+      <button id="v30PackagingBtn">📦 Checksums</button>
     </div>
     <p class="hint" id="v30Hint" aria-live="polite">Pick an item.</p>`;
   document.body.appendChild(card);
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#v30Hint").innerHTML = html; };
-  const run = (name) => labCall(name, () => {});
+  const inputs = wall3dInputs;
+  const run = (name) => labCall(name, inputs);
   $("#v30ReleaseBtn").onclick = () => {
-    const b = run("dam_v30_release");
-    say(`🎉 <b>v3.0:</b> ${fmt(b[121],0)} exports, ${fmt(b[122],0)} Rust tests, ${fmt(b[123],0)} cards.`);
+    const f = pageFacts();
+    say(`🎉 <b>This build:</b> ${fmt(f.exports,0)} lab functions and ${fmt(f.cards,0)} cards (counted now).`);
   };
   $("#v30GuideBtn").onclick = () => {
-    const b = run("dam_user_guide");
-    say(`📖 <b>Guide:</b> ${fmt(b[120],0)} sections covering ${fmt(b[121],0)} cards.`);
+    say(`📖 <b>User guide:</b> docs/USER_GUIDE.md in the project source.`);
   };
   $("#v30MethodsBtn").onclick = () => {
-    const b = run("dam_methods_paper");
-    say(`📄 <b>Methods:</b> ${fmt(b[121],0)} equations, ${fmt(b[122],0)} references.`);
+    say(`📄 <b>Methods:</b> docs/METHODS_PAPER.md in the project source.`);
   };
   $("#v30QaBtn").onclick = () => {
-    const b = run("dam_qa_report");
-    say(`🧪 <b>QA:</b> ${fmt(b[120],0)} Rust / ${fmt(b[121],0)} WASM / ${fmt(b[122],0)} UI / ${fmt(b[123],0)} DOM.`);
+    say(`🧪 <b>Tests:</b> run <code>cargo test</code>, <code>scripts/verify-wasm.mjs</code>, <code>verify-ui.mjs</code> and <code>smoke-dom.mjs</code>. Latest counts: docs/QA_REPORT.md.`);
   };
   $("#v30PerfBtn").onclick = () => {
-    const b = run("dam_perf_profile");
-    say(`⚡ <b>Perf:</b> bundle ${fmt(b[120],0)} KiB, wall solve ≈${fmt(b[122],0)} ms.`);
+    const f = pageFacts();
+    const ms = labTime("dam_wall3d", inputs);
+    say(`⚡ <b>Performance (measured now):</b> ${fmt(f.kib,0)} KiB of code, core ready after ${fmt(f.startMs,0)} ms, one wall solve ${fmt(ms,0)} ms.`);
   };
   $("#v30ValidationBtn").onclick = () => {
     const b = run("dam_validation_summary");
-    say(`📋 <b>Validation:</b> MAPE ${fmt(b[120],0)}%, holdout ${fmt(b[121],0)}%, transfer ${fmt(b[122],1)}%, seasonal ${fmt(b[123],2)}.`);
+    say(`📋 <b>Validation:</b> MAPE ${fmt(b[120],1)}%, holdout ${fmt(b[121],1)}%, transfer ${fmt(b[122],1)}%, seasonal ratio ${fmt(b[123],2)}.`);
   };
   $("#v30ArchBtn").onclick = () => {
-    const b = run("dam_architecture_v30");
-    say(`🏗 <b>Architecture:</b> ${fmt(b[120],0)} modules, ${fmt(b[121],0)} submodels, ${fmt(b[123],0)}-field schema.`);
+    const f = pageFacts();
+    say(`🏗 <b>Architecture:</b> one Rust core with ${fmt(f.exports,0)} lab functions, compiled to WebAssembly, and one JavaScript page. Details: docs/ENGINE.md.`);
   };
   $("#v30RoadmapBtn").onclick = () => {
-    const b = run("dam_roadmap_archive");
-    say(`🗺 <b>Roadmap:</b> ${fmt(b[120],0)} rounds, ${fmt(b[121],0)} items built, ${fmt(b[122],0)} open.`);
+    say(`📋 <b>Release records:</b> docs/RELEASE_NOTES.md lists what changed; MANIFEST.sha256 lists the released files with checksums.`);
   };
   $("#v30ChecklistBtn").onclick = () => {
-    const b = run("dam_release_checklist");
-    say(`✅ <b>Checklist:</b> ${fmt(b[121],0)}/${fmt(b[120],0)} steps automated.`);
+    say(`📋 <b>Release records:</b> docs/RELEASE_NOTES.md lists what changed; MANIFEST.sha256 lists the released files with checksums.`);
   };
   $("#v30PackagingBtn").onclick = () => {
-    const b = run("dam_packaging_audit");
-    say(`📦 <b>Packaging:</b> ${fmt(b[120],0)} files, manifest ${b[123]?'present':'missing'}.`);
+    say(`📋 <b>Release records:</b> docs/RELEASE_NOTES.md lists what changed; MANIFEST.sha256 lists the released files with checksums.`);
   };
 })();
 

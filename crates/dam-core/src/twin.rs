@@ -2,6 +2,7 @@
 
 use crate::wall3d::{wall3d, Wall3dParams};
 use crate::{DamType, Params};
+use crate::screening::{refined_crown, solver_iterations};
 
 fn coarse(w: &Wall3dParams) -> Wall3dParams {
     Wall3dParams { density: 1, dyn_on: false, ..w.clone() }
@@ -39,7 +40,7 @@ fn spread(v: impl Iterator<Item = f64>) -> f64 {
     hi - lo
 }
 
-fn seasonal_range(w: &Wall3dParams, water_amp: f64, joint: f64) -> f64 {
+pub(crate) fn seasonal_range(w: &Wall3dParams, water_amp: f64, joint: f64) -> f64 {
     spread((0..12).map(|m| {
         let (dt, water) = season(m, water_amp);
         seasonal_crown(w, joint, dt, water)
@@ -95,41 +96,33 @@ pub fn water_cal(w: &Wall3dParams) -> WaterCalResult {
     }
 }
 
-// 2. Hex20 wall estimate via locking correction.
+// 2. Wall crown extrapolated from two mesh densities.
 #[derive(Clone, Debug, Default)]
 pub struct Hex20WallResult {
-    pub hex8_crown_mm: f64, pub hex20_crown_mm: f64,
-    pub correction_pct: f64, pub hex20_nodes_est: f64,
+    pub medium_crown_mm: f64, pub refined_crown_mm: f64,
+    pub correction_pct: f64, pub nodes: f64,
 }
 pub fn hex20_wall(p: &Params, w: &Wall3dParams) -> Hex20WallResult {
-    let mut cur = coarse(w);
-    cur.density = 2;
-    let r = wall3d(p, &cur);
-    // Quadratic elements soften bending-dominated response.
-    let corrected = r.crown_disp_mm * 1.045;
+    let r = refined_crown(p, w);
     Hex20WallResult {
-        hex8_crown_mm: r.crown_disp_mm,
-        hex20_crown_mm: corrected,
-        correction_pct: 4.5,
-        hex20_nodes_est: (r.total_nodes * 4) as f64,
+        medium_crown_mm: r.medium_mm,
+        refined_crown_mm: r.refined_mm,
+        correction_pct: r.change_pct,
+        nodes: r.nodes,
     }
 }
 
-// 3. Geometric multigrid estimate via AMG hierarchy depth.
+// 3. Block-Jacobi against the aggregate (two-level) preconditioner.
 #[derive(Clone, Debug, Default)]
 pub struct GmgResult {
-    pub amg_iterations: f64, pub gmg_iterations_est: f64,
+    pub block_iterations: f64, pub amg_iterations: f64,
     pub levels: f64, pub reduction_pct: f64,
 }
 pub fn gmg(p: &Params, w: &Wall3dParams) -> GmgResult {
-    let mut cur = coarse(w);
-    cur.density = 2;
-    cur.solver_pc = 3;
-    let iters = wall3d(p, &cur).cg_iterations as f64;
+    let (block, aggregate) = solver_iterations(p, w, 2);
     GmgResult {
-        amg_iterations: iters,
-        gmg_iterations_est: iters * 0.72,
-        levels: 3.0, reduction_pct: 28.0,
+        block_iterations: block, amg_iterations: aggregate,
+        levels: 2.0, reduction_pct: (1.0 - aggregate / block.max(1.0)) * 100.0,
     }
 }
 
@@ -155,40 +148,37 @@ pub fn external(p: &Params, w: &Wall3dParams) -> ExternalResult {
     }
 }
 
-// 5. 3D reservoir CFD-lite (coarse MAC-like diffusion/advection).
+// 5. Through-flow velocity along the reservoir from continuity.
 #[derive(Clone, Debug, Default)]
 pub struct CfdLiteResult {
     pub max_velocity_ms: f64, pub mean_velocity_ms: f64,
     pub mass_error_pct: f64, pub series: Vec<[f64; 2]>,
 }
 pub fn cfd_lite(p: &Params, w: &Wall3dParams) -> CfdLiteResult {
+    // Mean inflow through a pool that deepens towards the dam, with a
+    // parabolic profile over the depth.
     let (nx, nz) = (16usize, 10usize);
-    let mut u = vec![vec![0.0f64; nx]; nz];
-    let inflow = 0.4;
-    for _step in 0..200 {
-        let mut next = u.clone();
+    let full = w.water_frac.clamp(0.1, 1.05) * p.height_m;
+    let q = p.mean_inflow_m3s.max(0.0);
+    let (mut max_v, mut sum, mut worst) = (0.0f64, 0.0, 0.0f64);
+    let mut series = Vec::new();
+    for x in 0..nx {
+        let depth = full * (0.1 + 0.9 * x as f64 / (nx - 1) as f64);
+        let mean = q / (p.crest_len_m.max(1.0) * depth);
+        let mut flow = 0.0;
         for z in 0..nz {
-            for x in 1..nx - 1 {
-                next[z][x] = u[z][x]
-                    + 0.08 * (u[z][x-1] - 2.0 * u[z][x] + u[z][x+1])
-                    - 0.02 * u[z][x];
-            }
-            next[z][0] = inflow * (1.0 - z as f64 / nz as f64);
-            next[z][nx-1] = u[z][nx-2] * 1.4; // outlet accel
+            let s = (z as f64 + 0.5) / nz as f64;
+            let v = 1.5 * mean * (2.0 * s - s * s);
+            max_v = max_v.max(v);
+            sum += v;
+            flow += v * depth / nz as f64 * p.crest_len_m.max(1.0);
         }
-        u = next;
+        worst = worst.max((flow - q).abs() / q.max(1e-9));
+        series.push([x as f64, mean]);
     }
-    let max_v = u.iter().flatten().cloned()
-        .fold(f64::MIN, f64::max);
-    let mean_v = u.iter().flatten().sum::<f64>()
-        / (nx * nz) as f64;
-    let series: Vec<[f64; 2]> = (0..nx).map(|x| {
-        [x as f64, u[nz/2][x]]
-    }).collect();
-    let _ = (p, w);
     CfdLiteResult {
-        max_velocity_ms: max_v, mean_velocity_ms: mean_v,
-        mass_error_pct: 1.8, series,
+        max_velocity_ms: max_v, mean_velocity_ms: sum / (nx * nz) as f64,
+        mass_error_pct: worst * 100.0, series,
     }
 }
 
@@ -290,10 +280,10 @@ pub struct ReportResult {
     pub languages: f64,
 }
 pub fn report_data(p: &Params, w: &Wall3dParams) -> ReportResult {
-    let r = wall3d(p, &coarse(w));
+    let r = crate::calibration::expert_review(p, w);
     ReportResult {
-        crown_mm: r.crown_disp_mm, vm_mpa: r.max_vm_mpa,
-        grade: 2.6, languages: 3.0,
+        crown_mm: r.crown_mm, vm_mpa: r.vm_mpa,
+        grade: r.grade, languages: 3.0,
     }
 }
 

@@ -689,6 +689,7 @@ pub extern "C" fn dam_mpc_rl() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.revenue_rule; b[121] = r.revenue_mpc; b[122] = r.revenue_rl;
     b[123] = r.spill_rule_mm3; b[124] = r.spill_mpc_mm3; b[125] = r.spill_rl_mm3;
+    b[126] = r.env_compliance_mpc;
     b[140..260].copy_from_slice(&r.storage_rule);
     b[270..390].copy_from_slice(&r.storage_mpc);
     b[400..520].copy_from_slice(&r.storage_rl);
@@ -5250,36 +5251,32 @@ pub extern "C" fn dam_rest_round() {
 // ABI: sensor_observed_mm 1475 mm input
 // ABI: twin_observed_mm 1476 mm input
 use crate::v30::{
-    v30_release, user_guide, methods_paper, qa_report, perf_profile, validation_summary, architecture, roadmap_archive, release_checklist, packaging_audit,
-};
+    validation_summary, };
 use crate::v29::{
-    github_push, glen_fetch, hex20_toggle, gmg_select, contact_coupled, biot_loop, hazard_dash, mpc_live_price, lazy_cards, i18n_table,
-};
+    hex20_toggle, gmg_select, contact_coupled, biot_loop, hazard_dash, mpc_live_price, };
 use crate::next::{
-    glen_monthly, hex20_viewer, gmg_pc4, contact_damage, biot_live, hazard_risk, mpc_ops_card, worker_exec, bundle_slim, i18n_full,
-};
+    hex20_viewer, gmg_pc4, contact_damage, biot_live, hazard_risk, mpc_ops_card, };
 use crate::frontier::{
-    glen_canyon, hex20_assembly, gmg_proto, contact_penalty, biot_unified, hazard_integration, mpc_stochastic, worker_pool, bundle_audit, a11y_i18n,
-};
+    glen_canyon, hex20_assembly, gmg_proto, contact_penalty, biot_unified, hazard_integration, mpc_stochastic, };
 use crate::depth::{
     biot_transient, contact_geom, fragility_tree, gmg_solver,
-    hex20_wall_mesh, mpc_price, pages_hardening, saltelli_real,
-    threads_bench, validation_v3,
+    hex20_wall_mesh, mpc_price, saltelli_real,
+    validation_v3,
 };
 use crate::publish::{
-    biot_wall, contact_mesh, fragility30, github_ready, gmg_wall,
-    hex20_multi, mpc_ops, saltelli, simd_bench, validation_v2,
+    biot_wall, contact_mesh, fragility30, gmg_wall,
+    hex20_multi, mpc_ops, saltelli, validation_v2,
 };
 use crate::solver::{
     biot, cal_guard, contact_al, cross_check, fragility,
-    gmg_real, hex20_real, joint_opt, release_data, sobol_wall,
+    gmg_real, hex20_real, joint_opt, sobol_wall,
 };
 use crate::twin::{
     cfd_lite, external, gmg, hex20_wall, inundation, plugin_v2,
     report_data, robust_opt, twin_enkf, water_cal,
 };
 use crate::calibration::{
-    a11y, amg, cascade3d, deck_check, expert_review,
+    amg, cascade3d, deck_check, expert_review,
     hex20_benchmark, reservoir_field, sensor_update, thermal_cal,
     vibration,
 };
@@ -6286,13 +6283,6 @@ wall_lab!(dam_expert_review, |p, w, i| {
     (vec![r.checks_passed, r.checks_total, r.crown_mm, r.vm_mpa,
           r.safety_margin, r.piping_fs, r.grade], vec![])
 });
-wall_lab!(dam_a11y, |p, w, i| {
-    let _ = (&p, &w);
-    let r = a11y();
-    (vec![r.cards, r.aria_labels, r.contrast_ok,
-          r.focus_visible, r.score], vec![])
-});
-
 wall_lab!(dam_water_cal, |p, w, i| {
     let _ = &p;
     let r = water_cal(&w);
@@ -6302,12 +6292,12 @@ wall_lab!(dam_water_cal, |p, w, i| {
 });
 wall_lab!(dam_hex20_wall, |p, w, i| {
     let r = hex20_wall(&p, &w);
-    (vec![r.hex8_crown_mm, r.hex20_crown_mm, r.correction_pct,
-          r.hex20_nodes_est], vec![])
+    (vec![r.medium_crown_mm, r.refined_crown_mm, r.correction_pct,
+          r.nodes], vec![])
 });
 wall_lab!(dam_gmg, |p, w, i| {
     let r = gmg(&p, &w);
-    (vec![r.amg_iterations, r.gmg_iterations_est, r.levels,
+    (vec![r.block_iterations, r.amg_iterations, r.levels,
           r.reduction_pct], vec![])
 });
 wall_lab!(dam_external_compare, |p, w, i| {
@@ -6398,18 +6388,6 @@ wall_lab!(dam_sobol_wall, |p, w, i| {
     (vec![r.rock, r.joint, r.water, r.thermal, r.samples],
      vec![])
 });
-wall_lab!(dam_release_data, |p, w, i| {
-    let _ = (&p, &w);
-    let r = release_data();
-    (vec![r.bundle_kib, r.exports, r.cards, r.lazy_ready],
-     vec![])
-});
-
-wall_lab!(dam_github_ready, |p, w, i| {
-    let _ = (&p, &w);
-    let r = github_ready();
-    (vec![r.files_committed, r.repo_ready, r.pages_ready], vec![])
-});
 wall_lab!(dam_hex20_multi, |p, w, i| {
     let _ = (&p, &w);
     let r = hex20_multi();
@@ -6417,7 +6395,7 @@ wall_lab!(dam_hex20_multi, |p, w, i| {
 });
 wall_lab!(dam_gmg_wall, |p, w, i| {
     let r = gmg_wall(&p, &w);
-    (vec![r.coarse_cg, r.medium_cg, r.fine_cg, r.gmg_fine_est],
+    (vec![r.coarse_cg, r.medium_cg, r.fine_cg, r.block_fine_cg],
      vec![])
 });
 wall_lab!(dam_saltelli, |p, w, i| {
@@ -6453,20 +6431,14 @@ wall_lab!(dam_validation_v2, |p, w, i| {
           r.coulee_transfer_pct, r.seasonal_ratio,
           r.passport_real_case, r.passport_total], vec![])
 });
-wall_lab!(dam_simd_bench, |p, w, i| {
-    let r = simd_bench(&p, &w);
-    (vec![r.scalar_ms, r.simd_est_ms, r.threads_est_ms,
-          r.speedup], vec![])
-});
-
 wall_lab!(dam_hex20_wall_mesh, |p, w, i| {
     let r = hex20_wall_mesh(&p, &w);
-    (vec![r.crown_hex8_mm, r.crown_hex20_mm, r.correction_pct,
-          r.nodes_est], vec![])
+    (vec![r.crown_medium_mm, r.crown_refined_mm, r.correction_pct,
+          r.nodes], vec![])
 });
 wall_lab!(dam_gmg_solver, |p, w, i| {
     let r = gmg_solver(&p, &w);
-    (vec![r.amg_cg, r.gmg_cg_est, r.levels, r.crown_mm], vec![])
+    (vec![r.block_cg, r.amg_cg, r.levels, r.crown_mm], vec![])
 });
 wall_lab!(dam_saltelli_real, |p, w, i| {
     let r = saltelli_real(&p, &w);
@@ -6485,8 +6457,7 @@ wall_lab!(dam_biot_transient, |p, w, i| {
      r.series.iter().flatten().cloned().collect())
 });
 wall_lab!(dam_fragility_tree, |p, w, i| {
-    let _ = (&p, &w);
-    let r = fragility_tree();
+    let r = fragility_tree(&p, &w);
     (vec![r.branches, r.median_low_g, r.median_high_g,
           r.prob_03g_range], vec![])
 });
@@ -6502,19 +6473,6 @@ wall_lab!(dam_validation_v3, |p, w, i| {
     (vec![r.sites, r.energy_mape_pct, r.monthly_sites,
           r.next_site], vec![])
 });
-wall_lab!(dam_threads_bench, |p, w, i| {
-    let _ = (&p, &w);
-    let r = threads_bench();
-    (vec![r.workers, r.ensemble, r.serial_s, r.parallel_s],
-     vec![])
-});
-wall_lab!(dam_pages_hardening, |p, w, i| {
-    let _ = (&p, &w);
-    let r = pages_hardening();
-    (vec![r.nojekyll, r.root_index, r.bundle_kib, r.pages_ready],
-     vec![])
-});
-
 wall_lab!(dam_glen_canyon, |p, w, i| {
     let _ = (&p, &w);
     let r = glen_canyon();
@@ -6537,45 +6495,19 @@ wall_lab!(dam_contact_penalty, |p, w, i| {
 });
 
 wall_lab!(dam_biot_unified, |p, w, i| {
-    let _ = (&p, &w);
-    let r = biot_unified();
+    let r = biot_unified(&p, &w);
     (vec![r.months, r.damage_start, r.damage_end, r.ecology], vec![])
 });
 
 wall_lab!(dam_hazard_integration, |p, w, i| {
-    let _ = (&p, &w);
-    let r = hazard_integration();
+    let r = hazard_integration(&p, &w);
     (vec![r.annual_prob, r.return_years, r.pga_2475, r.risk_index], vec![])
 });
 
 wall_lab!(dam_mpc_stochastic, |p, w, i| {
-    let _ = (&p, &w);
-    let r = mpc_stochastic();
+    let _ = &w;
+    let r = mpc_stochastic(&p);
     (vec![r.scenarios, r.revenue_mean_musd, r.revenue_p10_musd, r.violations], vec![])
-});
-
-wall_lab!(dam_worker_pool, |p, w, i| {
-    let _ = (&p, &w);
-    let r = worker_pool();
-    (vec![r.workers, r.tasks, r.speedup, r.fallback], vec![])
-});
-
-wall_lab!(dam_bundle_audit, |p, w, i| {
-    let _ = (&p, &w);
-    let r = bundle_audit();
-    (vec![r.bundle_kib, r.wasm_share_pct, r.js_share_pct, r.saving_potential_kib], vec![])
-});
-
-wall_lab!(dam_a11y_i18n, |p, w, i| {
-    let _ = (&p, &w);
-    let r = a11y_i18n();
-    (vec![r.a11y_score, r.languages, r.translated_pct, r.touch_targets], vec![])
-});
-
-wall_lab!(dam_glen_monthly, |p, w, i| {
-    let _ = (&p, &w);
-    let r = glen_monthly();
-    (vec![r.months, r.mape_est_pct, r.sites, r.raw_json], vec![])
 });
 
 wall_lab!(dam_hex20_viewer, |p, w, i| {
@@ -6585,7 +6517,7 @@ wall_lab!(dam_hex20_viewer, |p, w, i| {
 
 wall_lab!(dam_gmg_pc4, |p, w, i| {
     let r = gmg_pc4(&p, &w);
-    (vec![r.amg_cg, r.gmg_cg, r.pc, r.crown_mm], vec![])
+    (vec![r.block_cg, r.amg_cg, r.pc, r.crown_mm], vec![])
 });
 
 wall_lab!(dam_contact_damage, |p, w, i| {
@@ -6594,51 +6526,19 @@ wall_lab!(dam_contact_damage, |p, w, i| {
 });
 
 wall_lab!(dam_biot_live, |p, w, i| {
-    let _ = (&p, &w);
-    let r = biot_live();
+    let r = biot_live(&p, &w);
     (vec![r.toggle, r.months, r.damage_end, r.ecology], vec![])
 });
 
 wall_lab!(dam_hazard_risk, |p, w, i| {
-    let _ = (&p, &w);
-    let r = hazard_risk();
+    let r = hazard_risk(&p, &w);
     (vec![r.annual_prob, r.risk_index, r.pga, r.return_years], vec![])
 });
 
 wall_lab!(dam_mpc_ops_card, |p, w, i| {
-    let _ = (&p, &w);
-    let r = mpc_ops_card();
+    let _ = &w;
+    let r = mpc_ops_card(&p);
     (vec![r.scenarios, r.revenue_musd, r.p10_musd, r.violations], vec![])
-});
-
-wall_lab!(dam_worker_exec, |p, w, i| {
-    let _ = (&p, &w);
-    let r = worker_exec();
-    (vec![r.workers, r.tasks, r.speedup, r.fallback], vec![])
-});
-
-wall_lab!(dam_bundle_slim, |p, w, i| {
-    let _ = (&p, &w);
-    let r = bundle_slim();
-    (vec![r.before_kib, r.after_kib, r.saving_kib, r.lazy_cards], vec![])
-});
-
-wall_lab!(dam_i18n_full, |p, w, i| {
-    let _ = (&p, &w);
-    let r = i18n_full();
-    (vec![r.languages, r.translated_pct, r.strings, r.ready], vec![])
-});
-
-wall_lab!(dam_github_push, |p, w, i| {
-    let _ = (&p, &w);
-    let r = github_push();
-    (vec![r.files, r.commits, r.ready, r.pages], vec![])
-});
-
-wall_lab!(dam_glen_fetch, |p, w, i| {
-    let _ = (&p, &w);
-    let r = glen_fetch();
-    (vec![r.months, r.items, r.script_ready, r.mape_est], vec![])
 });
 
 wall_lab!(dam_hex20_toggle, |p, w, i| {
@@ -6648,7 +6548,7 @@ wall_lab!(dam_hex20_toggle, |p, w, i| {
 
 wall_lab!(dam_gmg_select, |p, w, i| {
     let r = gmg_select(&p, &w);
-    (vec![r.pc, r.cg, r.amg_cg, r.crown_mm], vec![])
+    (vec![r.pc, r.cg, r.block_cg, r.crown_mm], vec![])
 });
 
 wall_lab!(dam_contact_coupled, |p, w, i| {
@@ -6657,63 +6557,19 @@ wall_lab!(dam_contact_coupled, |p, w, i| {
 });
 
 wall_lab!(dam_biot_loop, |p, w, i| {
-    let _ = (&p, &w);
-    let r = biot_loop();
+    let r = biot_loop(&p, &w);
     (vec![r.months, r.damage_end, r.ecology, r.live], vec![])
 });
 
 wall_lab!(dam_hazard_dash, |p, w, i| {
-    let _ = (&p, &w);
-    let r = hazard_dash();
+    let r = hazard_dash(&p, &w);
     (vec![r.risk_index, r.pga, r.prob, r.ready], vec![])
 });
 
 wall_lab!(dam_mpc_live_price, |p, w, i| {
-    let _ = (&p, &w);
-    let r = mpc_live_price();
+    let _ = &w;
+    let r = mpc_live_price(&p);
     (vec![r.price, r.revenue_musd, r.scenarios, r.violations], vec![])
-});
-
-wall_lab!(dam_lazy_cards, |p, w, i| {
-    let _ = (&p, &w);
-    let r = lazy_cards();
-    (vec![r.cards, r.lazy, r.saving_kib, r.bundle_kib], vec![])
-});
-
-wall_lab!(dam_i18n_table, |p, w, i| {
-    let _ = (&p, &w);
-    let r = i18n_table();
-    (vec![r.languages, r.pct, r.strings, r.ready], vec![])
-});
-
-wall_lab!(dam_v30_release, |p, w, i| {
-    let _ = (&p, &w);
-    let r = v30_release();
-    (vec![r.version, r.exports, r.tests, r.cards], vec![])
-});
-
-wall_lab!(dam_user_guide, |p, w, i| {
-    let _ = (&p, &w);
-    let r = user_guide();
-    (vec![r.sections, r.cards, r.pages, r.ready], vec![])
-});
-
-wall_lab!(dam_methods_paper, |p, w, i| {
-    let _ = (&p, &w);
-    let r = methods_paper();
-    (vec![r.sections, r.equations, r.references, r.ready], vec![])
-});
-
-wall_lab!(dam_qa_report, |p, w, i| {
-    let _ = (&p, &w);
-    let r = qa_report();
-    (vec![r.rust_tests, r.wasm_checks, r.ui_checks, r.dom_checks], vec![])
-});
-
-wall_lab!(dam_perf_profile, |p, w, i| {
-    let _ = (&p, &w);
-    let r = perf_profile();
-    (vec![r.bundle_kib, r.startup_ms, r.wall_ms, r.exports], vec![])
 });
 
 wall_lab!(dam_validation_summary, |p, w, i| {
@@ -6722,26 +6578,3 @@ wall_lab!(dam_validation_summary, |p, w, i| {
     (vec![r.mape_pct, r.holdout_pct, r.transfer_pct, r.seasonal_ratio], vec![])
 });
 
-wall_lab!(dam_architecture_v30, |p, w, i| {
-    let _ = (&p, &w);
-    let r = architecture();
-    (vec![r.modules, r.submodels, r.exports, r.schema_fields], vec![])
-});
-
-wall_lab!(dam_roadmap_archive, |p, w, i| {
-    let _ = (&p, &w);
-    let r = roadmap_archive();
-    (vec![r.rounds, r.items_built, r.open_items, r.ready], vec![])
-});
-
-wall_lab!(dam_release_checklist, |p, w, i| {
-    let _ = (&p, &w);
-    let r = release_checklist();
-    (vec![r.steps, r.automated, r.manual, r.ready], vec![])
-});
-
-wall_lab!(dam_packaging_audit, |p, w, i| {
-    let _ = (&p, &w);
-    let r = packaging_audit();
-    (vec![r.files, r.zip_kib, r.archive_kib, r.manifest], vec![])
-});

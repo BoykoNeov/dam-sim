@@ -237,12 +237,18 @@ pub struct DashboardResult {
 }
 pub fn dashboard(p: &Params, w: &Wall3dParams) -> DashboardResult {
     let r = wall3d(p, &coarse(w));
+    let o = crate::step(p, &mut crate::State::default(), 1.0);
     let structure = (1.0 - r.max_damage
         - (r.max_vm_mpa / 30.0).min(0.5)).clamp(0.0, 1.0);
-    let turbine = 0.92;
+    // Unit condition times efficiency against a 0.94 best point.
+    let turbine = (o.turbine_health * o.turbine_eta / 0.94).clamp(0.0, 1.0);
     let reservoir = w.water_frac.clamp(0.0, 1.0);
-    let ecology = 0.65;
-    let economics = 0.78;
+    // Tennant: 30 % of the mean flow keeps a good river habitat.
+    let ecology = (p.env_flow_m3s / (0.3 * p.mean_inflow_m3s).max(0.1))
+        .clamp(0.0, 1.0);
+    // Price against levelised cost: 0.5 where they are equal.
+    let economics = p.price_per_mwh
+        / (p.price_per_mwh + o.lcoe_per_mwh.max(0.0)).max(1e-9);
     DashboardResult {
         structure, turbine, reservoir, ecology, economics,
         overall: 0.3 * structure + 0.2 * turbine
