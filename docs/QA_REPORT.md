@@ -10,6 +10,6 @@ require on-device confirmation.
 smoke checks, 616 exports, 89-field ABI schema.
 
 ## Lab audit (30 Dec 2026)
-152 Rust reference tests, 981 WASM checks, 516 UI checks, 1,164 DOM
+152 Rust reference tests, 981 WASM checks, 516 UI checks, 1,167 DOM
 smoke checks, 588 exports. `scripts/audit-labs.mjs --check` verifies that
 typed-in lab outputs are marked on the page.

@@ -463,7 +463,7 @@ function markFixed(name, values) {
 }
 
 // ---------- WASM ----------
-let wasm = null;
+let wasm = null, wasmModule = null;
 async function loadWasm() {
   let bytes;
   if (window.__WASM_GZIP_BASE64) {
@@ -484,19 +484,112 @@ async function loadWasm() {
   } else {
     bytes = await (await fetch("pkg/dam_core.wasm")).arrayBuffer();
   }
-  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const { module, instance } = await WebAssembly.instantiate(bytes, {});
+  wasmModule = module;
   wasm = instance.exports;
   wasmReadyMs = performance.now();
 }
 let wasmReadyMs = NaN;
-// Median time of three runs of one lab, in ms.
-function labTime(name, setInputs) {
-  const t = [0, 1, 2].map(() => {
-    const t0 = performance.now();
-    labCall(name, setInputs);
-    return performance.now() - t0;
+// ---------- Background solver ----------
+// The 3D solves run in worker threads, each with its own copy of the core, so
+// the page keeps moving. If the browser refuses workers they run on the page.
+const CORE_INPUTS = 2048, CORE_OUTPUTS = 131072; // IN_LEN, OUT_LEN in wasm.rs
+const SOLVER_CODE = `let core, ex = null;
+onmessage = ({ data: d }) => {
+  if (d.core) { core = d.core; return; }
+  try {
+    ex = ex || new WebAssembly.Instance(core, {}).exports;
+    const outp = ex.dam_output_ptr() / 8, ms = [];
+    let mem = new Float64Array(ex.memory.buffer);
+    mem.fill(0, outp, outp + ${CORE_OUTPUTS});
+    mem.set(d.inputs, ex.dam_input_ptr() / 8);
+    for (let k = 0; k < d.runs; k++) {
+      const t0 = performance.now();
+      ex[d.name]();
+      ms.push(performance.now() - t0);
+    }
+    mem = new Float64Array(ex.memory.buffer).slice(outp, outp + d.count);
+    postMessage({ values: mem, ms }, [mem.buffer]);
+  } catch (e) {
+    ex = null; // a failed solve can leave the core in a bad state
+    postMessage({ error: String(e && e.message || e) });
+  }
+};`;
+const solver = {
+  size: Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1)),
+  threads: [], queue: [], usable: typeof Worker === "function",
+};
+function solveOnPage(job) {
+  try {
+    const outp = wasm.dam_output_ptr() / 8, ms = [];
+    new Float64Array(wasm.memory.buffer).set(job.inputs, wasm.dam_input_ptr() / 8);
+    for (let k = 0; k < job.runs; k++) {
+      const t0 = performance.now();
+      wasm[job.name]();
+      ms.push(performance.now() - t0);
+    }
+    job.resolve({ values: new Float64Array(wasm.memory.buffer).slice(outp, outp + job.count), ms });
+  } catch (e) { job.reject(e); }
+}
+function solverFailed(e) {
+  console.warn("Background solver not available, solving on the page:", e && e.message || e);
+  solver.usable = false;
+  const jobs = [...solver.threads.map(t => t.job).filter(Boolean), ...solver.queue];
+  solver.threads.forEach(t => t.worker.terminate());
+  solver.threads = []; solver.queue = [];
+  jobs.forEach(solveOnPage);
+}
+function solverThread() {
+  const url = URL.createObjectURL(new Blob([SOLVER_CODE], { type: "text/javascript" }));
+  const thread = { worker: new Worker(url), job: null };
+  thread.worker.onmessage = ({ data }) => {
+    const job = thread.job;
+    thread.job = null;
+    URL.revokeObjectURL(url);
+    if (data.error) job.reject(new Error(data.error)); else job.resolve(data);
+    solverNext();
+  };
+  thread.worker.onerror = thread.worker.onmessageerror = solverFailed;
+  thread.worker.postMessage({ core: wasmModule });
+  solver.threads.push(thread);
+  return thread;
+}
+function solverNext() {
+  if (!solver.usable) { solver.queue.splice(0).forEach(solveOnPage); return; }
+  try {
+    while (solver.queue.length) {
+      const thread = solver.threads.find(t => !t.job) ||
+        (solver.threads.length < solver.size ? solverThread() : null);
+      if (!thread) return;
+      thread.job = solver.queue.shift();
+      const { name, inputs, count, runs } = thread.job;
+      thread.worker.postMessage({ name, inputs, count, runs });
+    }
+  } catch (e) { solverFailed(e); }
+}
+// Runs one core function in the background with the inputs as they are now.
+// Resolves to { values, ms }: raw outputs, and the time of each run.
+async function solveCore(name, setInputs, { count = 8192, runs = 1 } = {}) {
+  if (!wasm) throw new Error("the core has not loaded");
+  const mem = writeInputs(0, T, S), inp = wasm.dam_input_ptr() / 8;
+  setInputs(mem, inp);
+  const inputs = mem.slice(inp, inp + CORE_INPUTS);
+  return new Promise((resolve, reject) => {
+    solver.queue.push({ name, inputs, count, runs, resolve, reject });
+    solverNext();
   });
-  return t.sort((a, b) => a - b)[1];
+}
+// Same result as labCall, solved in the background.
+async function labSolve(name, setInputs) {
+  return markFixed(name, Array.from((await solveCore(name, setInputs)).values));
+}
+const solverText = () => solver.usable
+  ? `Up to ${solver.size} background solve${solver.size > 1 ? "s" : ""} at a time, one thread each`
+  : "This browser gives no background threads, so solves run on the page";
+// Median time of three runs of one lab, in ms.
+async function labTime(name, setInputs) {
+  const { ms } = await solveCore(name, setInputs, { runs: 3 });
+  return ms.sort((a, b) => a - b)[1];
 }
 // Counts and sizes read from the running page.
 function pageFacts() {
@@ -2281,9 +2374,9 @@ function applyKnee() {
 
 
 // ---------- 3D FEM arch lab ----------
-function runFem3d() {
+async function runFem3d() {
   if (!out) return;
-  const b = labCall("dam_fem3d", () => {});
+  const b = await labSolve("dam_fem3d", () => {});
   const c = $("fem3dCanvas"), { x, W, H } = prep(c);
   const slice = b.slice(140, 236);
   const vmax = Math.max(...slice, 0.1);
@@ -7395,7 +7488,7 @@ function scheduleFirstRuns() {
     const run = pending.get(c);
     // A lab the user already ran keeps their result.
     if (run && !c.__redraw && !c.__touched) {
-      try { run(); } catch (e) { console.error(c.id, e); }
+      Promise.resolve().then(run).catch(e => console.error(c.id, e));
     }
     pending.delete(c);
     if (queue.length) setTimeout(next, 0);
@@ -7416,7 +7509,7 @@ function scheduleFirstRuns() {
   pending.forEach((_, c) => io.observe(c));
 }
 
-loadWasm().then(() => {
+const coreStarted = loadWasm().then(() => {
   applyHashState();
   buildControls(); buildTiers(); refresh(0);
   scheduleFirstRuns();
@@ -9007,10 +9100,24 @@ loadWasm().then(() => {
   let animTimer = null;
   let deformFactor = 1;
 
+  // One solve at a time. A request during a solve runs once more afterwards,
+  // with the inputs as they are then.
+  let solving = null, again = false;
   function solve() {
-    const t0 = performance.now();
-    const mem = writeInputs(0, T, S);
-    const inp = wasm.dam_input_ptr() / 8, outp = wasm.dam_output_ptr() / 8;
+    again = true;
+    solving = solving || (async () => {
+      const button = $("#wall3dSolveBtn");
+      button.setAttribute("aria-busy", "true");
+      try {
+        while (again) { again = false; await solveOnce(); }
+      } catch (e) {
+        console.error(e);
+        $("#wall3dHint").textContent = `The solve failed: ${e.message}. Change an input and solve again.`;
+      } finally { solving = null; button.removeAttribute("aria-busy"); }
+    })();
+    return solving;
+  }
+  function solveInputs(mem, inp) {
     const num = (id, d) => {
       const v = Number($(id).value);
       return Number.isFinite(v) ? v : d;
@@ -9038,9 +9145,9 @@ loadWasm().then(() => {
     mem[inp + 1464] = num("#wall3dPga", 0.25);
     mem[inp + 1465] = num("#wall3dDynDur", 20);
     mem[inp + 1466] = num("#wall3dDamping", 0.05);
-    wasm.dam_wall3d();
-    const mem2 = new Float64Array(wasm.memory.buffer);
-    const b = mem2.slice(outp, outp + 131072);
+  }
+  async function solveOnce() {
+    const { values: b, ms: [ms] } = await solveCore("dam_wall3d", solveInputs, { count: CORE_OUTPUTS });
     const totalNodes = b[145] || b[123];
     let cursor = 200 + totalNodes * 11;
     const rockCount = b[cursor] || 0; cursor += 1;
@@ -9049,7 +9156,7 @@ loadWasm().then(() => {
       rockElems.push(Array.from(b.slice(cursor, cursor + 8)));
       cursor += 8;
     }
-    const seriesCount = b[165] || 0;
+    const seriesCount = b[160] || 0;
     const dynSeries = [];
     for (let e = 0; e < seriesCount; e++) {
       dynSeries.push(Array.from(b.slice(cursor, cursor + 4)));
@@ -9062,10 +9169,9 @@ loadWasm().then(() => {
       fields: b.slice(200, 200 + totalNodes * 11),
     };
     const s = mesh.scalars;
-    const ms = Math.round(performance.now() - t0);
     $("#wall3dHint").innerHTML =
       `🧱 <b>${fmt(s[3],0)} nodes, ${fmt(s[4],0)} hex elements</b>, ` +
-      `solved in ${ms} ms (${fmt(s[18],0)} CG iterations). ` +
+      `solved in ${fmt(ms,0)} ms (${fmt(s[18],0)} CG iterations). ` +
       `Crown displacement <b>${fmt(s[6],1)} mm</b> downstream, ` +
       `max ${fmt(s[5],1)} mm. von Mises ≤ ${fmt(s[7],2)} MPa, ` +
       `tension ≤ ${fmt(s[8],2)} MPa, compression ≤ ${fmt(s[9],2)} MPa ` +
@@ -9316,14 +9422,16 @@ loadWasm().then(() => {
     ], { linked: true });
   }
   let playTimer = null;
-  $("#wall3dPlayBtn").onclick = () => {
+  $("#wall3dPlayBtn").onclick = async () => {
     if (playTimer) {
       clearInterval(playTimer); playTimer = null; deformFactor = 1;
       $("#wall3dPlayBtn").textContent = "▶ Play time history";
       draw(); return;
     }
     if (!mesh || !mesh.dynSeries.length) {
-      $("#wall3dDynOn").checked = true; solve();
+      $("#wall3dDynOn").checked = true;
+      await solve();
+      if (playTimer || !mesh || !mesh.dynSeries.length) return;
     }
     const series = mesh.dynSeries;
     const base = mesh.scalars[6] || 1;
@@ -9396,7 +9504,7 @@ loadWasm().then(() => {
       $("#wall3dSolveBtn").focus();
     }
   });
-  setTimeout(solve, 350);
+  coreStarted.then(() => { if (wasm) solve(); });
 })();
 
 // ---------- 3D interaction frontier (v1.8.0) ----------
@@ -9486,9 +9594,9 @@ loadWasm().then(() => {
     for (let i = idx; i < series.length; i += stride) vals.push(series[i]);
     plotLines(chart, [{ data: vals }], { label });
   }
-  const run = (name) => labCall(name, wallInputs);
-  $("#wfContactBtn").onclick = () => {
-    const b = run("dam_wall_contact");
+  const run = (name) => labSolve(name, wallInputs);
+  $("#wfContactBtn").onclick = async () => {
+    const b = await run("dam_wall_contact");
     plot(b.slice(200, 200 + b[120] * 3), 3, 1, "joint opening mm");
     say(`🧩 <b>Contact:</b> ${fmt(b[120],0)} iterations` +
       `${b[127] ? " (converged)" : " (not fully converged)"}, ` +
@@ -9497,8 +9605,8 @@ loadWasm().then(() => {
       `${fmt(b[124],2)} MPa; joint stiffness kept ${fmt(b[125],2)}, ` +
       `fault kept ${fmt(b[126],2)}.`);
   };
-  $("#wfRecordsBtn").onclick = () => {
-    const b = run("dam_wall_records");
+  $("#wfRecordsBtn").onclick = async () => {
+    const b = await run("dam_wall_records");
     plot(b.slice(200, 224), 3, 1, "peak crown mm vs PGA");
     say(`📈 <b>Record suite:</b> ${fmt(b[120],0)} records, median ` +
       `peak crown ${fmt(b[121],1)} mm, p90 ${fmt(b[122],1)} mm, ` +
@@ -9506,8 +9614,8 @@ loadWasm().then(() => {
       `100 mm crown ≈${fmt(b[124],2)}g, dispersion β=${fmt(b[125],2)}, ` +
       `max fault slip ${fmt(b[126],1)} mm.`);
   };
-  $("#wfThmBtn").onclick = () => {
-    const b = run("dam_wall_thm");
+  $("#wfThmBtn").onclick = async () => {
+    const b = await run("dam_wall_thm");
     plot(b.slice(200, 248), 4, 1, "crown mm over years");
     say(`🌡 <b>Transient THM (${fmt(b[120],0)} y):</b> crown ` +
       `${fmt(b[121],1)} → ${fmt(b[122],1)} mm ` +
@@ -9515,24 +9623,24 @@ loadWasm().then(() => {
       `damage ${fmt(b[124],2)}, heel pore pressure ` +
       `${fmt(b[125],0)} kPa.`);
   };
-  $("#wfFsiBtn").onclick = () => {
-    const b = run("dam_wall_fsi");
+  $("#wfFsiBtn").onclick = async () => {
+    const b = await run("dam_wall_fsi");
     plot(b.slice(200, 248), 2, 1, "pressure amplification vs Hz");
     say(`🔊 <b>Acoustic FSI:</b> reservoir modes ${fmt(b[120],2)}/` +
       `${fmt(b[121],2)} Hz, structural f₁ ${fmt(b[122],2)} Hz → ` +
       `coupled ${fmt(b[123],2)} Hz (${fmt(b[124],1)}%), added-mass ` +
       `ratio ${fmt(b[125],2)}, pressure amplification ×${fmt(b[126],2)}.`);
   };
-  $("#wfConstructionBtn").onclick = () => {
-    const b = run("dam_wall_construction");
+  $("#wfConstructionBtn").onclick = async () => {
+    const b = await run("dam_wall_construction");
     plot(b.slice(200, 230), 3, 1, "crown mm by stage");
     say(`🏗 <b>Construction:</b> ${fmt(b[120],0)} stages, peak ` +
       `construction VM ${fmt(b[121],2)} MPa, final crown ` +
       `${fmt(b[122],1)} mm, first-filling movement ` +
       `${fmt(b[123],1)} mm, grouting benefit ${fmt(b[124],1)} mm.`);
   };
-  $("#wfInverseBtn").onclick = () => {
-    const b = run("dam_wall_inverse");
+  $("#wfInverseBtn").onclick = async () => {
+    const b = await run("dam_wall_inverse");
     plot([], 1, 0, "");
     say(`🎯 <b>Inverse ID</b> (${fmt(b[128],0)} evaluations): rock ` +
       `ratio ${fmt(b[120],2)}, joint kept ${fmt(b[121],2)}, fault ` +
@@ -9541,24 +9649,24 @@ loadWasm().then(() => {
       `${fmt(b[125],2)} MPa, misfit ${fmt(b[127],1)}%. ` +
       `Zero observed values = synthetic monitoring demo.`);
   };
-  $("#wfFractureBtn").onclick = () => {
-    const b = run("dam_wall_fracture");
+  $("#wfFractureBtn").onclick = async () => {
+    const b = await run("dam_wall_fracture");
     plot([], 1, 0, "");
     say(`💥 <b>Fracture:</b> crack length ≈${fmt(b[120],1)} m, ` +
       `energy release ${fmt(b[121],3)} kJ/m² vs toughness ` +
       `${fmt(b[122],2)}, stability margin ×${fmt(b[123],2)}, ` +
       `${fmt(b[124],0)} damaged nodes, max damage ${fmt(b[125],2)}.`);
   };
-  $("#wfValleyBtn").onclick = () => {
-    const b = run("dam_wall_valley");
+  $("#wfValleyBtn").onclick = async () => {
+    const b = await run("dam_wall_valley");
     plot(b.slice(200, 215), 3, 2, "abutment slope FS");
     say(`🏞 <b>Valley coupling:</b> crown ${fmt(b[120],1)} mm, ` +
       `groundwater head ${fmt(b[121],0)} m, abutment slope ` +
       `FS ${fmt(b[122],2)}, downstream erosion index ${fmt(b[123],2)} ` +
       `(${fmt(b[124],0)} coupled iterations).`);
   };
-  $("#wfUqBtn").onclick = () => {
-    const b = run("dam_wall_uq");
+  $("#wfUqBtn").onclick = async () => {
+    const b = await run("dam_wall_uq");
     plot([], 1, 0, "");
     const names = ["rock", "fault", "creep", "water", "thermal"];
     say(`🎲 <b>UQ (${fmt(b[120],0)} samples):</b> crown ` +
@@ -9566,8 +9674,8 @@ loadWasm().then(() => {
       `Sensitivities: ` + names.map((n, i) =>
         `${n} ${fmt(b[124+i],2)}`).join(", ") + `.`);
   };
-  $("#wfTwinBtn").onclick = () => {
-    const b = run("dam_wall_twin");
+  $("#wfTwinBtn").onclick = async () => {
+    const b = await run("dam_wall_twin");
     plot([], 1, 0, "");
     say(`📡 <b>Sensor twin:</b> ${fmt(b[120],0)} sensors cover ` +
       `${fmt(b[121],1)}% of field-variance score, anomaly ` +
@@ -9644,15 +9752,15 @@ loadWasm().then(() => {
     mem[inp+1466] = g("#wall3dDamping", 0.05);
     mem[inp+1471] = Number($("#wbOvertopDepth").value) || 3;
   }
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   function plot(vals, label) {
     const chart = $("#wbChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
     plotLines(chart, [{ data: vals }], { label });
   }
-  $("#wbUnifiedBtn").onclick = () => {
-    const b = run("dam_wall_unified_feed");
+  $("#wbUnifiedBtn").onclick = async () => {
+    const b = await run("dam_wall_unified_feed");
     plot(b.slice(201, 237).filter((_, i) => i % 3 === 0),
       "coupled damage over 12 months");
     say(`🔗 <b>Wall → unified:</b> crown ${fmt(b[120],1)} mm sets ` +
@@ -9661,8 +9769,8 @@ loadWasm().then(() => {
       `${fmt(b[124],2)}, reliability ${fmt(b[125],2)}, dam health ` +
       `${fmt(b[126],2)}, cumulative cost $${fmt(b[127],1)}m.`);
   };
-  $("#wbPresetsBtn").onclick = () => {
-    const b = run("dam_wall_real_presets");
+  $("#wbPresetsBtn").onclick = async () => {
+    const b = await run("dam_wall_real_presets");
     plot([], "");
     say(`🏔 <b>Real presets (screening):</b> Hoover crown ` +
       `${fmt(b[120],1)} mm, VM ${fmt(b[121],2)} MPa, arch ` +
@@ -9672,7 +9780,7 @@ loadWasm().then(() => {
       `${fmt(b[127],2)} Mm³ (real 9.16). Headline geometry only.`);
   };
   $("#wbGpuBtn").onclick = async () => {
-    const b = run("dam_wall_gpu");
+    const b = await run("dam_wall_gpu");
     plot([], "");
     let gpu = "WebGPU not available in this browser";
     if (navigator.gpu) {
@@ -9689,8 +9797,8 @@ loadWasm().then(() => {
       `CPU/WASM remains the solver today; GPU kernel is readiness ` +
       `data, not yet the production path.`);
   };
-  $("#wbPlasticityBtn").onclick = () => {
-    const b = run("dam_wall_plasticity");
+  $("#wbPlasticityBtn").onclick = async () => {
+    const b = await run("dam_wall_plasticity");
     plot([], "");
     say(`🧱 <b>Plasticity:</b> rock yielded fraction ` +
       `${fmt(b[120]*100,1)}%, concrete ${fmt(b[121]*100,1)}%, ` +
@@ -9698,8 +9806,8 @@ loadWasm().then(() => {
       `${fmt(b[123],0)} MJ, VM ${fmt(b[124],2)} MPa ` +
       `(rock ${fmt(b[125],2)}). Screening return-mapping proxy.`);
   };
-  $("#wbOvertopBtn").onclick = () => {
-    const b = run("dam_wall_overtop");
+  $("#wbOvertopBtn").onclick = async () => {
+    const b = await run("dam_wall_overtop");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
       "impact pressure kPa vs depth");
     say(`🌊 <b>Overtopping ${fmt(b[120],1)} m:</b> nappe ` +
@@ -9707,8 +9815,8 @@ loadWasm().then(() => {
       `scour ≈${fmt(b[123],1)} m, downstream FS ${fmt(b[124],2)}, ` +
       `crown ${fmt(b[125],1)} mm.`);
   };
-  $("#wbErosionBtn").onclick = () => {
-    const b = run("dam_wall_erosion");
+  $("#wbErosionBtn").onclick = async () => {
+    const b = await run("dam_wall_erosion");
     plot(b.slice(201, 233).filter((_, i) => i % 2 === 0),
       "fines loss % over years");
     say(`🕳 <b>Internal erosion:</b> gradient ${fmt(b[120],2)} vs ` +
@@ -9716,8 +9824,8 @@ loadWasm().then(() => {
       `years to piping ≈${fmt(b[123],0)}, fines loss 30 y ` +
       `${fmt(b[124],1)}%.`);
   };
-  $("#wbCompoundBtn").onclick = () => {
-    const b = run("dam_wall_compound");
+  $("#wbCompoundBtn").onclick = async () => {
+    const b = await run("dam_wall_compound");
     plot(b.slice(201, 209).filter((_, i) => i % 2 === 0),
       "crown mm by hazard stage");
     say(`⚡ <b>Compound hazard:</b> quake peak crown ` +
@@ -9725,8 +9833,8 @@ loadWasm().then(() => {
       `${fmt(b[122],1)}; peak VM ${fmt(b[123],2)} MPa, residual ` +
       `damage ${fmt(b[124],2)}, fault slip ${fmt(b[125],1)} mm.`);
   };
-  $("#wbShapeBtn").onclick = () => {
-    const b = run("dam_wall_shape_opt");
+  $("#wbShapeBtn").onclick = async () => {
+    const b = await run("dam_wall_shape_opt");
     plot(b.slice(201, 273).filter((_, i) => i % 2 === 0),
       "VM MPa across shape grid");
     say(`📐 <b>Shape optimum</b> (${fmt(b[127],0)} evaluations): ` +
@@ -9735,15 +9843,10 @@ loadWasm().then(() => {
       `${fmt(b[123],2)} MPa (base ${fmt(b[126],2)}), volume ` +
       `${fmt(b[124],2)} Mm³, crown ${fmt(b[125],1)} mm.`);
   };
-  $("#wbExportBtn").onclick = () => {
-    const b = run("dam_wall_export");
+  $("#wbExportBtn").onclick = async () => {
+    const b = await run("dam_wall_export");
     // Re-solve coarse wall and build STL + VTK downloads.
-    const mem = writeInputs(0, T, S);
-    const inp = wasm.dam_input_ptr() / 8, outp = wasm.dam_output_ptr() / 8;
-    inputs(mem, inp);
-    wasm.dam_wall3d();
-    const mem2 = new Float64Array(wasm.memory.buffer);
-    const out = mem2.slice(outp, outp + 131072);
+    const { values: out } = await solveCore("dam_wall3d", inputs, { count: CORE_OUTPUTS });
     const na = out[120], nt = out[121], nz = out[122];
     const total = out[145] || out[123];
     const fields = out.slice(200, 200 + total * 11);
@@ -9796,8 +9899,8 @@ loadWasm().then(() => {
       `bbox ${fmt(b[125],0)}×${fmt(b[126],0)}×${fmt(b[127],0)} m. ` +
       `Downloaded dam-wall.stl and dam-wall.vtk (von Mises field).`);
   };
-  $("#wbBenchmarkBtn").onclick = () => {
-    const b = run("dam_wall_benchmark");
+  $("#wbBenchmarkBtn").onclick = async () => {
+    const b = await run("dam_wall_benchmark");
     plot([b[120], b[121], b[122]], "crown mm coarse/medium/fine");
     say(`🏅 <b>Benchmark:</b> crown ${fmt(b[120],1)} / ` +
       `${fmt(b[121],1)} / ${fmt(b[122],1)} mm coarse/medium/fine ` +
@@ -9877,15 +9980,15 @@ loadWasm().then(() => {
     mem[inp+1466] = g("#wall3dDamping", 0.05);
     mem[inp+1472] = Number($("#wqMu").value) || 0.6;
   }
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   function plot(vals, label) {
     const chart = $("#wqChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
     plotLines(chart, [{ data: vals }], { label });
   }
-  $("#wqRichardsonBtn").onclick = () => {
-    const b = run("dam_wall_richardson");
+  $("#wqRichardsonBtn").onclick = async () => {
+    const b = await run("dam_wall_richardson");
     plot([b[120], b[121], b[122], b[123]],
       "crown mm coarse→extrapolated");
     say(`📏 <b>Richardson:</b> crown ${fmt(b[120],1)} / ` +
@@ -9894,16 +9997,16 @@ loadWasm().then(() => {
       `error estimate ${fmt(b[125],1)}%, VM extrapolated ` +
       `${fmt(b[126],2)} MPa, grade ${fmt(b[127],0)}/3.`);
   };
-  $("#wqSolverBtn").onclick = () => {
-    const b = run("dam_wall_solver");
+  $("#wqSolverBtn").onclick = async () => {
+    const b = await run("dam_wall_solver");
     plot([b[120], b[121], b[124]], "CG iterations");
     say(`⚙ <b>Solver:</b> Jacobi ${fmt(b[120],0)} → block-Jacobi ` +
       `${fmt(b[121],0)} iterations (${fmt(b[122],1)}% fewer, now ` +
       `default), crown ${fmt(b[123],1)} mm unchanged, fine mesh ` +
       `${fmt(b[124],0)} iterations.`);
   };
-  $("#wqHooverBtn").onclick = () => {
-    const b = run("dam_wall_hoover_seasonal");
+  $("#wqHooverBtn").onclick = async () => {
+    const b = await run("dam_wall_hoover_seasonal");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
       "Hoover crown mm by month");
     say(`🌡 <b>Hoover seasonal:</b> winter ${fmt(b[120],1)} mm, ` +
@@ -9913,29 +10016,29 @@ loadWasm().then(() => {
       `${b[125] ? "inside band" : "outside band"}. Screening ` +
       `comparison, not a fitted pendulum dataset.`);
   };
-  $("#wqFrictionBtn").onclick = () => {
-    const b = run("dam_wall_friction");
+  $("#wqFrictionBtn").onclick = async () => {
+    const b = await run("dam_wall_friction");
     plot([], "");
     say(`🧩 <b>Frictional contact (μ=${fmt(b[124],2)}):</b> joint ` +
       `opening ${fmt(b[121],2)} mm, fault slip ${fmt(b[122],2)} mm ` +
       `(Coulomb cap ${fmt(b[123],2)}), crown ${fmt(b[125],1)} mm, ` +
       `dissipated ≈${fmt(b[126],0)} MJ.`);
   };
-  $("#wqDirectBtn").onclick = () => {
-    const b = run("dam_wall_direct_th");
+  $("#wqDirectBtn").onclick = async () => {
+    const b = await run("dam_wall_direct_th");
     plot(b.slice(201, 290).filter((_, i) => i % 3 === 0),
       "direct-integration displacement mm");
     say(`📉 <b>Direct vs modal:</b> modal peak ${fmt(b[120],1)} mm, ` +
       `direct nonlinear ${fmt(b[121],1)} mm ` +
       `(${fmt(b[122],1)}% difference), residual ${fmt(b[123],1)} mm.`);
   };
-  $("#wqCfdBtn").onclick = () => {
-    const b = run("dam_wall_cfd");
+  $("#wqCfdBtn").onclick = async () => {
+    const b = await run("dam_wall_cfd");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "pressure ratio by depth");
     say(`🌊 <b>Earthquake water pressure:</b> hydrostatic ${fmt(b[120],0)} MN → ${fmt(b[121],0)} MN with Westergaard pressure at the design acceleration (×${fmt(b[122],2)}), crown ${fmt(b[123],1)} → ${fmt(b[124],1)} mm with the shaking.`);
   };
-  $("#wqFoundationBtn").onclick = () => {
-    const b = run("dam_wall_foundation");
+  $("#wqFoundationBtn").onclick = async () => {
+    const b = await run("dam_wall_foundation");
     plot(b.slice(201, 241).filter((_, i) => i % 2 === 0),
       "piping FS vs treatment cost");
     say(`🛡 <b>Foundation treatment:</b> grout curtain ` +
@@ -9943,8 +10046,8 @@ loadWasm().then(() => {
       `uplift ${fmt(b[122],0)} → ${fmt(b[123],0)} MN, piping FS ` +
       `${fmt(b[124],2)} → ${fmt(b[125],2)}, cost ≈$${fmt(b[126],1)}m.`);
   };
-  $("#wqRehabBtn").onclick = () => {
-    const b = run("dam_wall_rehab");
+  $("#wqRehabBtn").onclick = async () => {
+    const b = await run("dam_wall_rehab");
     plot([b[122], b[123], b[124]], "crown benefit mm by option");
     const names = ["anchors", "grouting", "drain renewal"];
     say(`🔧 <b>Rehabilitation:</b> crown benefit anchors ` +
@@ -9952,22 +10055,17 @@ loadWasm().then(() => {
       `${fmt(b[124],1)}; best value ${names[b[125]] || "grouting"} ` +
       `at $${fmt(b[126],0)}m, life gain ≈${fmt(b[127],0)} years.`);
   };
-  $("#wqClimateBtn").onclick = () => {
-    const b = run("dam_wall_climate");
+  $("#wqClimateBtn").onclick = async () => {
+    const b = await run("dam_wall_climate");
     plot([b[120], b[121], b[122]], "crown mm hot/flood/drought");
     say(`☀ <b>Climate cycles:</b> hot ${fmt(b[120],1)} mm, flood ` +
       `${fmt(b[121],1)}, drought ${fmt(b[122],1)}; stress range ` +
       `${fmt(b[123],2)} MPa, 50-year fatigue damage ` +
       `${fmt(b[124],4)}.`);
   };
-  $("#wqCalculixBtn").onclick = () => {
-    const b = run("dam_wall_calculix");
-    const mem = writeInputs(0, T, S);
-    const inp = wasm.dam_input_ptr() / 8, outp = wasm.dam_output_ptr() / 8;
-    inputs(mem, inp);
-    wasm.dam_wall3d();
-    const mem2 = new Float64Array(wasm.memory.buffer);
-    const out = mem2.slice(outp, outp + 131072);
+  $("#wqCalculixBtn").onclick = async () => {
+    const b = await run("dam_wall_calculix");
+    const { values: out } = await solveCore("dam_wall3d", inputs, { count: CORE_OUTPUTS });
     const na = out[120], nt = out[121], nz = out[122];
     const total = out[145] || out[123];
     const fields = out.slice(200, 200 + total * 11);
@@ -10094,7 +10192,7 @@ loadWasm().then(() => {
     }
     mem[inp+1474] = mask;
   }
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   function plot(vals, label) {
     const chart = $("#intChart");
     if (!vals.length) { chart.style.display = "none"; return; }
@@ -10103,37 +10201,40 @@ loadWasm().then(() => {
   }
   // Live coupling: poll sim time, solve coarse wall every 30 days.
   let lastLiveDay = -1e9;
-  setInterval(() => {
+  let liveBusy = false;
+  setInterval(async () => {
+    if (liveBusy) return;
+    liveBusy = true;
     try {
       if (!$("#intLive").checked || typeof S === "undefined") return;
-      if (S[1] - lastLiveDay < 30) return;
+      if (S[1] >= lastLiveDay && S[1] - lastLiveDay < 30) return;
       lastLiveDay = S[1];
-      const t0 = performance.now();
-      const b = run("dam_live_wall");
-      const ms = performance.now() - t0;
+      const day = S[1];
+      const { values: b, ms: [ms] } = await solveCore("dam_live_wall", inputs);
+      if (S[1] < day) return; // the simulation was restarted meanwhile
       S[3] = Math.max(0.05, Math.min(1, S[3] + b[122]));
       say(`🔌 <b>Live 3D:</b> crown ${fmt(b[120],1)} mm, damage ` +
         `${fmt(b[121],3)}, dam health now ${fmt(S[3],3)} ` +
         `(solved in ${fmt(ms,0)} ms).`);
-    } catch (e) { /* sim not ready */ }
+    } catch (e) { /* sim not ready */ } finally { liveBusy = false; }
   }, 2000);
-  $("#intGradedBtn").onclick = () => {
-    const b = run("dam_graded_mesh");
+  $("#intGradedBtn").onclick = async () => {
+    const b = await run("dam_graded_mesh");
     plot([b[120], b[121], b[124]], "crown uniform/graded/extrap");
     say(`📐 <b>Graded mesh:</b> crown ${fmt(b[120],1)} → ` +
       `${fmt(b[121],1)} mm, VM ${fmt(b[122],2)} → ${fmt(b[123],2)} ` +
       `MPa, extrapolated ${fmt(b[124],1)} mm, error ` +
       `${fmt(b[125],1)}%, grade ${fmt(b[126],0)}/3.`);
   };
-  $("#intPrecondBtn").onclick = () => {
-    const b = run("dam_precond");
+  $("#intPrecondBtn").onclick = async () => {
+    const b = await run("dam_precond");
     plot([b[120], b[121], b[122]], "CG iterations by preconditioner");
     say(`⚙ <b>Deflation solver (now default):</b> Jacobi ` +
       `${fmt(b[120],0)} → block ${fmt(b[121],0)} → deflation ` +
       `${fmt(b[122],0)} iterations (${fmt(b[123],1)}% fewer).`);
   };
-  $("#intPendulumBtn").onclick = () => {
-    const b = run("dam_pendulum");
+  $("#intPendulumBtn").onclick = async () => {
+    const b = await run("dam_pendulum");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
       "Hoover crown mm by month");
     say(`📏 <b>Hoover pendulum:</b> model seasonal range ` +
@@ -10142,24 +10243,24 @@ loadWasm().then(() => {
       `${fmt(b[123],2)} would match. Model overstates seasonal ` +
       `swing — reported, not hidden.`);
   };
-  $("#intThmBtn").onclick = () => {
-    const b = run("dam_thm_pde");
+  $("#intThmBtn").onclick = async () => {
+    const b = await run("dam_thm_pde");
     plot(b.slice(201, 237).filter((_, i) => i % 3 === 0),
       "core temperature by day");
     say(`🌡 <b>Transient THM:</b> thermal penetration ` +
       `${fmt(b[120],1)} m/yr, core ${fmt(b[121],1)} °C, pore front ` +
       `${fmt(b[123],1)} m, thermal stress ${fmt(b[124],2)} MPa.`);
   };
-  $("#intSpillwayBtn").onclick = () => {
-    const b = run("dam_spillway_coupled");
+  $("#intSpillwayBtn").onclick = async () => {
+    const b = await run("dam_spillway_coupled");
     plot(b.slice(201, 221).filter((_, i) => i % 2 === 0),
       "discharge m3/s vs head");
     say(`🌊 <b>Spillway:</b> Q ${fmt(b[120],0)} m³/s, nappe ` +
       `${fmt(b[121],1)} m/s, plunge ${fmt(b[122],1)} m, scour ` +
       `${fmt(b[123],1)} m, foundation FS ${fmt(b[124],2)}.`);
   };
-  $("#intRunnerBtn").onclick = () => {
-    const b = run("dam_runner");
+  $("#intRunnerBtn").onclick = async () => {
+    const b = await run("dam_runner");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
       "blade frequency vs speed");
     say(`🌀 <b>Runner:</b> D ${fmt(b[120],2)} m, tip ` +
@@ -10167,8 +10268,8 @@ loadWasm().then(() => {
       `excitation ${fmt(b[123],1)} Hz (separation ` +
       `${fmt(b[124],0)}%), stress ≈${fmt(b[125],0)} MPa.`);
   };
-  $("#intDashboardBtn").onclick = () => {
-    const b = run("dam_dashboard");
+  $("#intDashboardBtn").onclick = async () => {
+    const b = await run("dam_dashboard");
     plot([b[120], b[121], b[122], b[123], b[124]],
       "subsystem health");
     say(`🎛 <b>Plant dashboard:</b> structure ${fmt(b[120],2)}, ` +
@@ -10176,8 +10277,8 @@ loadWasm().then(() => {
       `ecology ${fmt(b[123],2)}, economics ${fmt(b[124],2)} → ` +
       `overall <b>${fmt(b[125],2)}</b>.`);
   };
-  $("#intStoryBtn").onclick = () => {
-    const b = run("dam_story");
+  $("#intStoryBtn").onclick = async () => {
+    const b = await run("dam_story");
     plot(b.slice(201, 215).filter((_, i) => i % 2 === 0),
       "health by decade");
     say(`📖 <b>Story mode (50 years):</b> score ${fmt(b[120],0)}/100, ` +
@@ -10186,27 +10287,11 @@ loadWasm().then(() => {
       `and replay.`);
   };
   $("#intPerfBtn").onclick = async () => {
-    const b = run("dam_perf");
-    let worker = "Worker API unavailable";
-    try {
-      const wkr = new Worker(URL.createObjectURL(new Blob(
-        ["onmessage=e=>postMessage(e.data*2)"],
-        { type: "text/javascript" })));
-      worker = await new Promise((resolve) => {
-        const timer = setTimeout(() => resolve("worker timeout"),
-          3000);
-        wkr.onmessage = (e) => {
-          clearTimeout(timer);
-          resolve(`worker round-trip OK (${e.data})`);
-          wkr.terminate();
-        };
-        wkr.postMessage(21);
-      });
-    } catch (e) { worker = "worker blocked: " + e.message; }
+    const b = await run("dam_perf");
     plot([b[120], b[121], b[122]], "CG iterations by density");
     say(`🚀 <b>Performance:</b> CG ${fmt(b[120],0)}/${fmt(b[121],0)}/` +
       `${fmt(b[122],0)} coarse/medium/fine, one coarse solve ` +
-      `${fmt(labTime("dam_wall3d", inputs),0)} ms measured. ${worker}; wall solves stay click-triggered.`);
+      `${fmt(await labTime("dam_wall3d", inputs),0)} ms measured. ${solverText()}.`);
   };
 })();
 
@@ -10275,7 +10360,7 @@ loadWasm().then(() => {
     mem[inp+1462] = g("#wall3dFaultFac", 0.12);
     mem[inp+1475] = Number($("#calObs").value) || 0;
   }
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   function plot(vals, label) {
     const chart = $("#calChart");
     if (!vals.length) { chart.style.display = "none"; return; }
@@ -10296,8 +10381,8 @@ loadWasm().then(() => {
         `inverse update.`);
     }
   });
-  $("#calThermalBtn").onclick = () => {
-    const b = run("dam_thermal_cal");
+  $("#calThermalBtn").onclick = async () => {
+    const b = await run("dam_thermal_cal");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
       "Hoover crown mm by month");
     say(`🌡 <b>Thermal calibration:</b> seasonal range now ` +
@@ -10306,54 +10391,54 @@ loadWasm().then(() => {
       `thermal scale alone cannot close the gap). Default crown ` +
       `${fmt(b[123],1)} mm.`);
   };
-  $("#calDeckBtn").onclick = () => {
-    const b = run("dam_deck_check");
+  $("#calDeckBtn").onclick = async () => {
+    const b = await run("dam_deck_check");
     plot([], "");
     say(`💾 <b>Deck check:</b> ${fmt(b[120],0)} nodes, ${fmt(b[121],0)} elements, lowest corner-Jacobian ratio ${fmt(b[122],2)}, longest edge ratio ${fmt(b[123],1)}: ${b[124] ? "no inverted elements" : "inverted elements found"}. CalculiX is not run here; run the downloaded .inp yourself to compare.`);
   };
-  $("#calHex20Btn").onclick = () => {
-    const b = run("dam_hex20");
+  $("#calHex20Btn").onclick = async () => {
+    const b = await run("dam_hex20");
     plot([b[120], b[121], b[122]], "cantilever tip mm: hex8, hex20, theory");
     say(`🧊 <b>Element benchmark:</b> cantilever with eight elements along it. Linear hex8 gives ${fmt(b[120],1)} mm (too stiff), quadratic hex20 ${fmt(b[121],1)} mm, beam theory ${fmt(b[122],1)} mm: hex20 is ${fmt(b[123],1)}% off. The wall itself still uses hex8.`);
   };
-  $("#calAmgBtn").onclick = () => {
-    const b = run("dam_amg");
+  $("#calAmgBtn").onclick = async () => {
+    const b = await run("dam_amg");
     plot([b[120], b[121], b[122]], "CG iterations");
     say(`⚙ <b>AMG-lite (now default):</b> Jacobi ${fmt(b[120],0)} ` +
       `→ deflation ${fmt(b[121],0)} → AMG ${fmt(b[122],0)} ` +
       `iterations (${fmt(b[123],1)}% fewer).`);
   };
-  $("#calReservoirBtn").onclick = () => {
-    const b = run("dam_reservoir_field");
+  $("#calReservoirBtn").onclick = async () => {
+    const b = await run("dam_reservoir_field");
     plot(b.slice(201, 237).filter((_, i) => i % 3 === 0), "temperature by depth");
     say(`🏞 <b>Reservoir field:</b> max velocity ${fmt(b[120]*100,2)} cm/s, mean temp ${fmt(b[121],1)} °C, thermocline ${fmt(b[122],0)} m, min DO ${fmt(b[123],1)} mg/L.`);
   };
-  $("#calVibrationBtn").onclick = () => {
-    const b = run("dam_wall_vibration");
+  $("#calVibrationBtn").onclick = async () => {
+    const b = await run("dam_wall_vibration");
     plot([], "");
     say(`📳 <b>Vibration:</b> wall ${fmt(b[120],2)} Hz vs turbine ` +
       `${fmt(b[121],2)} Hz, separation ${fmt(b[122],0)}%, ` +
       `amplification ×${fmt(b[123],2)}, dynamic crown ` +
       `${fmt(b[124],1)} mm.`);
   };
-  $("#calCascadeBtn").onclick = () => {
-    const b = run("dam_cascade3d");
+  $("#calCascadeBtn").onclick = async () => {
+    const b = await run("dam_cascade3d");
     plot(b.slice(201, 237).filter((_, i) => i % 3 === 0),
       "shared level by month");
     say(`🏔 <b>3D cascade:</b> upstream crown ${fmt(b[120],1)} mm, ` +
       `downstream ${fmt(b[121],1)} mm, shared level ` +
       `${fmt(b[122]*100,0)}%, system ≈${fmt(b[123],0)} GWh/yr.`);
   };
-  $("#calSensorBtn").onclick = () => {
-    const b = run("dam_sensor_update");
+  $("#calSensorBtn").onclick = async () => {
+    const b = await run("dam_sensor_update");
     plot([], "");
     say(`📡 <b>Sensor inverse:</b> observed ${fmt(b[120],1)} mm, ` +
       `fitted model ${fmt(b[121],1)} mm (residual ` +
       `${fmt(b[122],1)}), rock ratio ${fmt(b[123],2)}, joint ` +
       `${fmt(b[124],2)}.`);
   };
-  $("#calExpertBtn").onclick = () => {
-    const b = run("dam_expert_review");
+  $("#calExpertBtn").onclick = async () => {
+    const b = await run("dam_expert_review");
     plot([], "");
     const report = `EXPERT REVIEW — dam simulator\n` +
       `Checks passed: ${b[120]}/${b[121]}\n` +
@@ -10443,15 +10528,15 @@ loadWasm().then(() => {
     mem[inp+1462] = g("#wall3dFaultFac", 0.12);
     mem[inp+1476] = Number($("#twinObs").value) || 0;
   }
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   function plot(vals, label) {
     const chart = $("#twinChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
     plotLines(chart, [{ data: vals }], { label });
   }
-  $("#twinWaterBtn").onclick = () => {
-    const b = run("dam_water_cal");
+  $("#twinWaterBtn").onclick = async () => {
+    const b = await run("dam_water_cal");
     plot([b[120], b[121], 25], "seasonal range before/after/published");
     say(`💧 <b>Water-swing calibration:</b> range ` +
       `${fmt(b[120],1)} → ${fmt(b[121],1)} mm with water amplitude ` +
@@ -10459,18 +10544,18 @@ loadWasm().then(() => {
       `${fmt(b[124],2)} vs published. Fitted parameters, not yet ` +
       `global defaults.`);
   };
-  $("#twinHex20Btn").onclick = () => {
-    const b = run("dam_hex20_wall");
+  $("#twinHex20Btn").onclick = async () => {
+    const b = await run("dam_hex20_wall");
     plot([b[120], b[121]], "crown mm: medium mesh, extrapolated");
     say(`🧊 <b>Mesh refinement:</b> crown ${fmt(b[120],1)} mm on the medium mesh, ${fmt(b[121],1)} mm extrapolated from two mesh densities (${fmt(b[122],1)}% change; largest mesh solved has ${fmt(b[123],0)} nodes).`);
   };
-  $("#twinGmgBtn").onclick = () => {
-    const b = run("dam_gmg");
+  $("#twinGmgBtn").onclick = async () => {
+    const b = await run("dam_gmg");
     plot([b[120], b[121]], "CG iterations: block Jacobi, two-level");
     say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations, two-level aggregation ${fmt(b[121],0)} (${fmt(b[123],0)}% fewer). Both solved on this wall.`);
   };
-  $("#twinExternalBtn").onclick = () => {
-    const b = run("dam_external_compare");
+  $("#twinExternalBtn").onclick = async () => {
+    const b = await run("dam_external_compare");
     plot([b[120], b[121]], "crown internal vs analytical");
     say(`🔍 <b>External comparison:</b> internal FEM ` +
       `${fmt(b[120],1)} mm vs analytical cantilever ` +
@@ -10478,13 +10563,13 @@ loadWasm().then(() => {
       `+ foundation flexibility). CalculiX install attempt in ` +
       `sandbox did not complete; deck remains downloadable.`);
   };
-  $("#twinCfdBtn").onclick = () => {
-    const b = run("dam_cfd_lite");
+  $("#twinCfdBtn").onclick = async () => {
+    const b = await run("dam_cfd_lite");
     plot(b.slice(201, 233).filter((_, i) => i % 2 === 0).map(v => v * 100), "mean velocity towards the dam, cm/s");
     say(`🏞 <b>Reservoir through-flow:</b> mean inflow gives ${fmt(b[121]*100,2)} cm/s on average, ${fmt(b[120]*100,2)} cm/s at the shallow upstream end. Volume balance of the 10-layer grid is within ${fmt(b[122],2)}%.`);
   };
-  $("#twinInundationBtn").onclick = () => {
-    const b = run("dam_inundation");
+  $("#twinInundationBtn").onclick = async () => {
+    const b = await run("dam_inundation");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0),
       "breach discharge over hours");
     say(`🌊 <b>Inundation:</b> breach ${fmt(b[120],0)} m, peak ` +
@@ -10492,23 +10577,23 @@ loadWasm().then(() => {
       `≈${fmt(b[123],0)} km², arrival at 10 km ` +
       `≈${fmt(b[124],0)} min. Screening only.`);
   };
-  $("#twinRobustBtn").onclick = () => {
-    const b = run("dam_robust_opt");
+  $("#twinRobustBtn").onclick = async () => {
+    const b = await run("dam_robust_opt");
     plot([], "");
     say(`📐 <b>Robust optimisation:</b> best double curvature ` +
       `${fmt(b[120],1)}, mean VM ${fmt(b[121],2)} MPa, worst-case ` +
       `${fmt(b[122],2)} MPa over rock uncertainty ` +
       `(${fmt(b[123],0)} evaluations).`);
   };
-  $("#twinEnkfBtn").onclick = () => {
-    const b = run("dam_twin_enkf");
+  $("#twinEnkfBtn").onclick = async () => {
+    const b = await run("dam_twin_enkf");
     plot([b[120], b[121], b[122]], "prior/posterior/observed mm");
     say(`📡 <b>EnKF twin:</b> prior ${fmt(b[120],1)} mm → ` +
       `posterior ${fmt(b[121],1)} (observed ${fmt(b[122],1)}), ` +
       `spread ${fmt(b[123],1)} → ${fmt(b[124],1)} mm.`);
   };
-  $("#twinReportBtn").onclick = () => {
-    const b = run("dam_report_data");
+  $("#twinReportBtn").onclick = async () => {
+    const b = await run("dam_report_data");
     const text =
       `EN Expert report: crown ${b[120].toFixed(1)} mm, ` +
       `VM ${b[121].toFixed(2)} MPa, grade ${b[122].toFixed(1)}/3.\n` +
@@ -10527,8 +10612,8 @@ loadWasm().then(() => {
     say(`📋 <b>Report EN/ES/BG</b> downloaded: crown ` +
       `${fmt(b[120],1)} mm, VM ${fmt(b[121],2)} MPa.`);
   };
-  $("#twinPluginBtn").onclick = () => {
-    const b = run("dam_plugin_v2");
+  $("#twinPluginBtn").onclick = async () => {
+    const b = await run("dam_plugin_v2");
     plot([], "");
     say(`🧩 <b>Plugin API v2:</b> ${fmt(b[120],0)} wall fields ` +
       `exposed, bounded output ${fmt(b[121],2)}, contract valid. ` +
@@ -10598,39 +10683,39 @@ loadWasm().then(() => {
     mem[inp+1465] = g("#wall3dDynDur", 20);
     mem[inp+1466] = g("#wall3dDamping", 0.05);
   }
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   function plot(vals, label) {
     const chart = $("#solChart");
     if (!vals.length) { chart.style.display = "none"; return; }
     chart.style.display = "block";
     plotLines(chart, [{ data: vals }], { label });
   }
-  $("#solHex20Btn").onclick = () => {
-    const b = run("dam_hex20_real");
+  $("#solHex20Btn").onclick = async () => {
+    const b = await run("dam_hex20_real");
     plot([80.01, b[120], b[121]], "tip mm hex8/hex20/exact");
     say(`🧊 <b>Real hex20:</b> single quadratic element tip ` +
       `${fmt(b[120],1)} mm vs exact ${fmt(b[121],1)} ` +
       `(error ${fmt(b[122],1)}%, hex8 Python 80.0 mm). ` +
       `${fmt(b[123],0)} nodes, ${fmt(b[124],0)} Gauss points.`);
   };
-  $("#solGmgBtn").onclick = () => {
-    const b = run("dam_gmg_real");
+  $("#solGmgBtn").onclick = async () => {
+    const b = await run("dam_gmg_real");
     plot([], "");
     say(`⚙ <b>Real multigrid:</b> ${fmt(b[120],0)}×${fmt(b[120],0)} ` +
       `Poisson, ${fmt(b[121],0)} V-cycles, residual reduction ` +
       `${b[122].toExponential(1)}, max error vs manufactured ` +
       `solution ${fmt(b[123],4)}.`);
   };
-  $("#solGuardBtn").onclick = () => {
-    const b = run("dam_cal_guard");
+  $("#solGuardBtn").onclick = async () => {
+    const b = await run("dam_cal_guard");
     plot([], "");
     say(`🎯 <b>Calibration guard:</b> fitted amplitude ` +
       `${fmt(b[120],2)}, joint ${fmt(b[121],2)}, seasonal ratio ` +
       `${fmt(b[122],2)} — regression guard ` +
       `${b[123] ? "passing" : "failing"}.`);
   };
-  $("#solCrossBtn").onclick = () => {
-    const b = run("dam_cross_check");
+  $("#solCrossBtn").onclick = async () => {
+    const b = await run("dam_cross_check");
     plot([b[120], b[123], b[121]], "tip mm python/rust/exact");
     say(`🐍 <b>Independent Python FEM:</b> hex8 cantilever tip ` +
       `${fmt(b[120],1)} mm vs exact ${fmt(b[121],1)} ` +
@@ -10638,33 +10723,33 @@ loadWasm().then(() => {
       `mm — independent code confirms locking magnitude. ` +
       `Script: scripts/crosscheck_fem.py.`);
   };
-  $("#solContactBtn").onclick = () => {
-    const b = run("dam_contact_al");
+  $("#solContactBtn").onclick = async () => {
+    const b = await run("dam_contact_al");
     plot([], "");
     say(`🧩 <b>Contact iteration:</b> one contact pair under the wall's largest compression converges in ${fmt(b[120],0)} steps to ${b[121].toExponential(1)} mm overlap and ${fmt(b[122],2)} MPa. Crown ${fmt(b[123],1)} mm.`);
   };
-  $("#solBiotBtn").onclick = () => {
-    const b = run("dam_biot");
+  $("#solBiotBtn").onclick = async () => {
+    const b = await run("dam_biot");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "share of excess pore pressure left, by decade");
     say(`💧 <b>Pore pressure:</b> ${fmt(b[120],0)} kPa at most, ≈${fmt(b[121],0)} years to equalise 90% in the thickest section, foundation compression ${fmt(b[122],1)} mm.`);
   };
-  $("#solFragilityBtn").onclick = () => {
-    const b = run("dam_wall_fragility");
+  $("#solFragilityBtn").onclick = async () => {
+    const b = await run("dam_wall_fragility");
     plot(b.slice(201, 211).filter((_, i) => i % 2 === 0),
       "damage probability vs PGA");
     say(`📉 <b>Fragility:</b> median PGA ${fmt(b[120],2)}g, ` +
       `β ${fmt(b[121],2)}, P(damage|0.3g) ${fmt(b[122],2)} ` +
       `from ${fmt(b[123],0)} wall dynamics runs.`);
   };
-  $("#solJointBtn").onclick = () => {
-    const b = run("dam_joint_opt");
+  $("#solJointBtn").onclick = async () => {
+    const b = await run("dam_joint_opt");
     plot([], "");
     say(`🎛 <b>Joint optimisation:</b> best level ` +
       `${fmt(b[120]*100,0)}%, energy ${fmt(b[121],0)} GWh, crown ` +
       `${fmt(b[122],1)} mm, constraint margin ${fmt(b[123],1)} mm.`);
   };
-  $("#solSobolBtn").onclick = () => {
-    const b = run("dam_sobol_wall");
+  $("#solSobolBtn").onclick = async () => {
+    const b = await run("dam_sobol_wall");
     plot([b[120], b[121], b[122], b[123]],
       "Sobol shares rock/joint/water/thermal");
     say(`🎲 <b>Sobol shares:</b> water ${fmt(b[122]*100,0)}%, ` +
@@ -10735,7 +10820,7 @@ loadWasm().then(() => {
     mem[inp+1461] = g("#wall3dFaultOff", 0.15);
     mem[inp+1462] = g("#wall3dFaultFac", 0.12);
   }
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   function plot(vals, label) {
     const chart = $("#pubChart");
     if (!vals.length) { chart.style.display = "none"; return; }
@@ -10746,18 +10831,18 @@ loadWasm().then(() => {
     plot([], "");
     say(`🐙 <b>Source:</b> the project is published at <a href="https://github.com/BoykoNeov/dam-sim">github.com/BoykoNeov/dam-sim</a>.`);
   };
-  $("#pubHex20Btn").onclick = () => {
-    const b = run("dam_hex20_multi");
+  $("#pubHex20Btn").onclick = async () => {
+    const b = await run("dam_hex20_multi");
     plot([101.9, b[121], b[122]], "tip mm: 1 element, 4 elements, theory");
     say(`🧊 <b>Quadratic elements:</b> ${fmt(b[120],0)} elements give ${fmt(b[121],1)} mm against ${fmt(b[122],1)} mm in theory (error ${fmt(b[123],1)}%).`);
   };
-  $("#pubGmgBtn").onclick = () => {
-    const b = run("dam_gmg_wall");
+  $("#pubGmgBtn").onclick = async () => {
+    const b = await run("dam_gmg_wall");
     plot([b[120], b[121], b[122], b[123]], "CG iterations: coarse, medium, fine, fine with block Jacobi");
     say(`⚙ <b>Solver iterations:</b> two-level preconditioner ${fmt(b[120],0)}/${fmt(b[121],0)}/${fmt(b[122],0)} on coarse/medium/fine; block Jacobi needs ${fmt(b[123],0)} on fine.`);
   };
-  $("#pubSaltelliBtn").onclick = () => {
-    const b = run("dam_saltelli");
+  $("#pubSaltelliBtn").onclick = async () => {
+    const b = await run("dam_saltelli");
     plot([b[120], b[121], b[122], b[123]],
       "Sobol water/rock/joint/thermal");
     say(`🎲 <b>Saltelli:</b> water ${fmt(b[120]*100,0)}%, rock ` +
@@ -10765,33 +10850,33 @@ loadWasm().then(() => {
       `thermal ${fmt(b[123]*100,0)}% (${fmt(b[124],0)} samples, ` +
       `surrogate R² ${fmt(b[125],2)}).`);
   };
-  $("#pubContactBtn").onclick = () => {
-    const b = run("dam_contact_mesh");
+  $("#pubContactBtn").onclick = async () => {
+    const b = await run("dam_contact_mesh");
     plot([], "");
     say(`🧩 <b>Joint contact:</b> ${fmt(b[120],0)} node pairs, max opening ${fmt(b[121],2)} mm, largest compression ${fmt(b[122],2)} MPa.`);
   };
-  $("#pubBiotBtn").onclick = () => {
-    const b = run("dam_biot_wall");
+  $("#pubBiotBtn").onclick = async () => {
+    const b = await run("dam_biot_wall");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "pressure front as share of the wall thickness");
     say(`💧 <b>Seepage in the wall:</b> pressure front ${fmt(b[120],1)} m in after 24 years. Pore pressure changes the crown (${fmt(b[121],1)} mm) by ${fmt(b[122]*100,1)}%.`);
   };
-  $("#pubFragilityBtn").onclick = () => {
-    const b = run("dam_fragility30");
+  $("#pubFragilityBtn").onclick = async () => {
+    const b = await run("dam_fragility30");
     plot(b.slice(201, 211).filter((_, i) => i % 2 === 0), "P(damage) vs PGA");
     say(`📉 <b>Fragility, two records per intensity:</b> median ${fmt(b[120],2)}g, β ${fmt(b[121],2)}, P(damage|0.3g) ${fmt(b[122],2)} from ${fmt(b[123],0)} time histories.`);
   };
-  $("#pubMpcBtn").onclick = () => {
-    const b = run("dam_mpc_ops");
+  $("#pubMpcBtn").onclick = async () => {
+    const b = await run("dam_mpc_ops");
     plot(b.slice(201, 225).filter((_, i) => i % 2 === 0), "reservoir level by month");
     say(`🎛 <b>Monthly levels:</b> ${fmt(b[120],0)} months, energy ${fmt(b[121],0)} GWh, max crown ${fmt(b[122],1)} mm, ${fmt(b[123],0)} months over the 150 mm limit.`);
   };
-  $("#pubValidationBtn").onclick = () => {
-    const b = run("dam_validation_v2");
+  $("#pubValidationBtn").onclick = async () => {
+    const b = await run("dam_validation_v2");
     plot([], "");
     say(`📋 <b>Validation:</b> annual energy MAPE ${fmt(b[120],1)}% over seven plants, Hoover holdout ${fmt(b[121],1)}%, Coulee transfer ${fmt(b[122],1)}%, seasonal ratio ${fmt(b[123],2)}, passport ${fmt(b[124],0)}/${fmt(b[125],0)} real-case. Text: docs/VALIDATION_V2.md.`);
   };
-  $("#pubSimdBtn").onclick = () => {
-    const ms = labTime("dam_wall3d", inputs);
+  $("#pubSimdBtn").onclick = async () => {
+    const ms = await labTime("dam_wall3d", inputs);
     plot([], "");
     say(`⚡ <b>Solve time:</b> one 3D wall solve takes ${fmt(ms,0)} ms on this device, with scalar code on one thread. SIMD and threads are not built in.`);
   };
@@ -10850,42 +10935,42 @@ loadWasm().then(() => {
     mem[inp+1461] = g("#wall3dFaultOff", 0.15);
     mem[inp+1462] = g("#wall3dFaultFac", 0.12);
   }
-  const run = (name) => labCall(name, inputs);
-  $("#depHex20Btn").onclick = () => {
-    const b = run("dam_hex20_wall_mesh");
+  const run = (name) => labSolve(name, inputs);
+  $("#depHex20Btn").onclick = async () => {
+    const b = await run("dam_hex20_wall_mesh");
     say(`🧊 <b>Mesh refinement:</b> crown ${fmt(b[120],1)} mm on the medium mesh, ${fmt(b[121],1)} mm extrapolated from two mesh densities (${fmt(b[122],1)}% change; largest mesh solved has ${fmt(b[123],0)} nodes).`);
   };
-  $("#depGmgBtn").onclick = () => {
-    const b = run("dam_gmg_solver");
+  $("#depGmgBtn").onclick = async () => {
+    const b = await run("dam_gmg_solver");
     say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations → ${fmt(b[121],0)} with ${fmt(b[122],0)} levels.`);
   };
-  $("#depSaltelliBtn").onclick = () => {
-    const b = run("dam_saltelli_real");
+  $("#depSaltelliBtn").onclick = async () => {
+    const b = await run("dam_saltelli_real");
     say(`🎲 <b>Saltelli real:</b> water ${fmt(b[120]*100,0)}%, joint ${fmt(b[121]*100,0)}% from ${fmt(b[122],0)} real wall solves.`);
   };
-  $("#depContactBtn").onclick = () => {
-    const b = run("dam_contact_geom");
+  $("#depContactBtn").onclick = async () => {
+    const b = await run("dam_contact_geom");
     say(`🧩 <b>Contact:</b> ${fmt(b[120],0)} joint planes, ${fmt(b[121],0)} node pairs, max opening ${fmt(b[122],2)} mm, mean abutment pressure ${fmt(b[123],2)} MPa.`);
   };
-  $("#depBiotBtn").onclick = () => {
-    const b = run("dam_biot_transient");
+  $("#depBiotBtn").onclick = async () => {
+    const b = await run("dam_biot_transient");
     say(`💧 <b>Seepage over time:</b> crown ${fmt(b[121],2)} mm dry → ${fmt(b[122],2)} mm after 24 years, front ${fmt(b[123],1)} m in.`);
   };
-  $("#depTreeBtn").onclick = () => {
-    const b = run("dam_fragility_tree");
+  $("#depTreeBtn").onclick = async () => {
+    const b = await run("dam_fragility_tree");
     say(`🌳 <b>Logic tree:</b> ${fmt(b[120],0)} branches (3 strengths × 3 damping ratios), median ${fmt(b[121],2)}–${fmt(b[122],2)}g; P(damage|0.3g) spans ${fmt(b[123],2)}.`);
   };
-  $("#depMpcBtn").onclick = () => {
-    const b = run("dam_mpc_price");
+  $("#depMpcBtn").onclick = async () => {
+    const b = await run("dam_mpc_price");
     say(`🎛 <b>Levels following price:</b> revenue $${fmt(b[120],1)}m, energy ${fmt(b[121],0)} GWh, max crown ${fmt(b[122],1)} mm, ${fmt(b[123],0)} months over the 150 mm limit.`);
   };
-  $("#depValidationBtn").onclick = () => {
-    const b = run("dam_validation_v3");
+  $("#depValidationBtn").onclick = async () => {
+    const b = await run("dam_validation_v3");
     say(`📋 <b>Validation:</b> ${fmt(b[120],0)} sites, energy MAPE ${fmt(b[121],1)}%, ${fmt(b[122],0)} monthly datasets.`);
   };
-  $("#depThreadsBtn").onclick = () => {
-    const ms = labTime("dam_wall3d", inputs);
-    say(`🧵 <b>Solve time:</b> ${fmt(ms,0)} ms measured for one wall solve, so about ${fmt(ms*64/1000,1)} s for 64. Labs run one at a time on the main thread; there is no worker pool, so no speed-up is claimed.`);
+  $("#depThreadsBtn").onclick = async () => {
+    const ms = await labTime("dam_wall3d", inputs);
+    say(`🧵 <b>Solve time:</b> ${fmt(ms,0)} ms measured for one wall solve, so about ${fmt(ms*64/1000,1)} s for 64. ${solverText()}.`);
   };
   $("#depPagesBtn").onclick = () => {
     const f = pageFacts();
@@ -10919,38 +11004,38 @@ loadWasm().then(() => {
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#froHint").innerHTML = html; };
   const inputs = wall3dInputs;
-  const run = (name) => labCall(name, inputs);
-  $("#froGlenBtn").onclick = () => {
-    const b = run("dam_glen_canyon");
+  const run = (name) => labSolve(name, inputs);
+  $("#froGlenBtn").onclick = async () => {
+    const b = await run("dam_glen_canyon");
     say(`🏜 <b>Glen Canyon:</b> model ${fmt(b[122],2)} TWh/yr vs avg ${fmt(b[121],1)} (${fmt(b[123],1)}%, screening figures).`);
   };
-  $("#froHex20Btn").onclick = () => {
-    const b = run("dam_hex20_assembly");
+  $("#froHex20Btn").onclick = async () => {
+    const b = await run("dam_hex20_assembly");
     say(`🧊 <b>Refined crown:</b> ${fmt(b[121],1)} mm from a mesh of ${fmt(b[120],0)} elements and ${fmt(b[123],0)} unknowns; ${fmt(b[122],1)}% from the medium mesh.`);
   };
-  $("#froGmgBtn").onclick = () => {
-    const b = run("dam_gmg_proto");
+  $("#froGmgBtn").onclick = async () => {
+    const b = await run("dam_gmg_proto");
     say(`⚙ <b>Multigrid test problem:</b> ${fmt(b[120],0)} levels, ${fmt(b[121],0)} V-cycles, residual reduced ×${b[122].toExponential(0)}. Poisson problem, not the wall.`);
   };
-  $("#froContactBtn").onclick = () => {
-    const b = run("dam_contact_penalty");
+  $("#froContactBtn").onclick = async () => {
+    const b = await run("dam_contact_penalty");
     say(`🧩 <b>Contact penalty:</b> ${fmt(b[121]*1000,2)} µm overlap with an 800 MPa/mm spring, ${fmt(b[123],0)} contact iterations.`);
   };
-  $("#froBiotBtn").onclick = () => {
-    const b = run("dam_biot_unified");
+  $("#froBiotBtn").onclick = async () => {
+    const b = await run("dam_biot_unified");
     say(`💧 <b>Biot unified:</b> damage ${fmt(b[121],2)} → ${fmt(b[122],2)} over ${fmt(b[120],0)} months.`);
   };
-  $("#froHazardBtn").onclick = () => {
-    const b = run("dam_hazard_integration");
+  $("#froHazardBtn").onclick = async () => {
+    const b = await run("dam_hazard_integration");
     say(`📉 <b>Seismic hazard:</b> PGA ${fmt(b[122],2)}g at ${fmt(b[121],0)}-yr return; chance of damage per year ${b[120].toExponential(1)}.`);
   };
-  $("#froMpcBtn").onclick = () => {
-    const b = run("dam_mpc_stochastic");
+  $("#froMpcBtn").onclick = async () => {
+    const b = await run("dam_mpc_stochastic");
     say(`🎛 <b>Operation over random years:</b> ${fmt(b[120],0)} inflow scenarios, revenue mean $${fmt(b[121],1)}m, poor year (p10) $${fmt(b[122],1)}m, ${fmt(b[123],1)} days a year below the environmental flow.`);
   };
-  $("#froWorkerBtn").onclick = () => {
-    const ms = labTime("dam_wall3d", inputs);
-    say(`🧵 <b>Threads:</b> this device has ${fmt(navigator.hardwareConcurrency || 1,0)} logical cores. One wall solve takes ${fmt(ms,0)} ms. Labs run one at a time on the main thread; there is no worker pool, so no speed-up is claimed.`);
+  $("#froWorkerBtn").onclick = async () => {
+    const ms = await labTime("dam_wall3d", inputs);
+    say(`🧵 <b>Threads:</b> this device has ${fmt(navigator.hardwareConcurrency || 1,0)} logical cores. One wall solve takes ${fmt(ms,0)} ms. ${solverText()}.`);
   };
   $("#froBundleBtn").onclick = () => {
     const f = pageFacts();
@@ -10988,37 +11073,37 @@ loadWasm().then(() => {
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#fro2Hint").innerHTML = html; };
   const inputs = wall3dInputs;
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   $("#fro2GlenBtn").onclick = () => {
     say(`🏜 <b>Glen Canyon:</b> no monthly record is bundled, so there is no monthly comparison. Hoover and Grand Coulee are the two sites with monthly data.`);
   };
-  $("#fro2Hex20Btn").onclick = () => {
-    const b = run("dam_hex20_viewer");
+  $("#fro2Hex20Btn").onclick = async () => {
+    const b = await run("dam_hex20_viewer");
     say(`🧊 <b>Refined crown:</b> ${fmt(b[120],1)} mm after extrapolation (${fmt(b[121],1)}% change from the medium mesh, ${fmt(b[122],0)} nodes).`);
   };
-  $("#fro2GmgBtn").onclick = () => {
-    const b = run("dam_gmg_pc4");
+  $("#fro2GmgBtn").onclick = async () => {
+    const b = await run("dam_gmg_pc4");
     say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} → two-level ${fmt(b[121],0)} iterations.`);
   };
-  $("#fro2ContactBtn").onclick = () => {
-    const b = run("dam_contact_damage");
+  $("#fro2ContactBtn").onclick = async () => {
+    const b = await run("dam_contact_damage");
     say(`🧩 <b>Contact and damage:</b> opening ${fmt(b[121],2)} mm, max damage ${fmt(b[120],2)}, crown ${fmt(b[122],1)} mm.`);
   };
-  $("#fro2BiotBtn").onclick = () => {
-    const b = run("dam_biot_live");
+  $("#fro2BiotBtn").onclick = async () => {
+    const b = await run("dam_biot_live");
     say(`💧 <b>Damage after 12 months:</b> ${fmt(b[122],2)}, from the monthly unified run.`);
   };
-  $("#fro2HazardBtn").onclick = () => {
-    const b = run("dam_hazard_risk");
+  $("#fro2HazardBtn").onclick = async () => {
+    const b = await run("dam_hazard_risk");
     say(`📉 <b>Hazard risk:</b> index ${fmt(b[121],2)} at PGA ${fmt(b[122],2)}g (1 = damage probability of 10⁻⁴ per year).`);
   };
-  $("#fro2MpcBtn").onclick = () => {
-    const b = run("dam_mpc_ops_card");
+  $("#fro2MpcBtn").onclick = async () => {
+    const b = await run("dam_mpc_ops_card");
     say(`🎛 <b>Operation over random years:</b> revenue $${fmt(b[121],1)}m mean, p10 $${fmt(b[122],1)}m, ${fmt(b[123],1)} days a year below the environmental flow.`);
   };
-  $("#fro2WorkerBtn").onclick = () => {
-    const ms = labTime("dam_wall3d", inputs);
-    say(`🧵 <b>Solve time:</b> ${fmt(ms,0)} ms for one wall solve. Labs run one at a time on the main thread; there is no worker pool, so no speed-up is claimed.`);
+  $("#fro2WorkerBtn").onclick = async () => {
+    const ms = await labTime("dam_wall3d", inputs);
+    say(`🧵 <b>Solve time:</b> ${fmt(ms,0)} ms for one wall solve. ${solverText()}.`);
   };
   $("#fro2BundleBtn").onclick = () => {
     const f = pageFacts();
@@ -11055,35 +11140,35 @@ loadWasm().then(() => {
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#v29Hint").innerHTML = html; };
   const inputs = wall3dInputs;
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   $("#v29GithubBtn").onclick = () => {
     say(`🐙 <b>Source:</b> the project is published at <a href="https://github.com/BoykoNeov/dam-sim">github.com/BoykoNeov/dam-sim</a>.`);
   };
   $("#v29GlenBtn").onclick = () => {
     say(`🏜 <b>Glen Canyon:</b> no monthly record is bundled, so there is no monthly comparison. Hoover and Grand Coulee are the two sites with monthly data.`);
   };
-  $("#v29Hex20Btn").onclick = () => {
-    const b = run("dam_hex20_toggle");
+  $("#v29Hex20Btn").onclick = async () => {
+    const b = await run("dam_hex20_toggle");
     say(`🧊 <b>Refined crown:</b> ${fmt(b[120],1)} mm (${fmt(b[121],1)}% change from the medium mesh).`);
   };
-  $("#v29GmgBtn").onclick = () => {
-    const b = run("dam_gmg_select");
+  $("#v29GmgBtn").onclick = async () => {
+    const b = await run("dam_gmg_select");
     say(`⚙ <b>Preconditioner:</b> two-level (pc=${fmt(b[120],0)}) ${fmt(b[121],0)} iterations; block Jacobi ${fmt(b[122],0)}.`);
   };
-  $("#v29ContactBtn").onclick = () => {
-    const b = run("dam_contact_coupled");
+  $("#v29ContactBtn").onclick = async () => {
+    const b = await run("dam_contact_coupled");
     say(`🧩 <b>Contact coupled:</b> ${fmt(b[120],0)} iterations, opening ${fmt(b[121],2)} mm.`);
   };
-  $("#v29BiotBtn").onclick = () => {
-    const b = run("dam_biot_loop");
+  $("#v29BiotBtn").onclick = async () => {
+    const b = await run("dam_biot_loop");
     say(`💧 <b>Damage after 12 months:</b> ${fmt(b[121],2)}, from the monthly unified run.`);
   };
-  $("#v29HazardBtn").onclick = () => {
-    const b = run("dam_hazard_dash");
+  $("#v29HazardBtn").onclick = async () => {
+    const b = await run("dam_hazard_dash");
     say(`📉 <b>Hazard:</b> risk index ${fmt(b[120],2)} (1 = damage probability of 10⁻⁴ per year).`);
   };
-  $("#v29MpcBtn").onclick = () => {
-    const b = run("dam_mpc_live_price");
+  $("#v29MpcBtn").onclick = async () => {
+    const b = await run("dam_mpc_live_price");
     say(`🎛 <b>Operation over random years:</b> mean price $${fmt(b[120],0)}/MWh, revenue $${fmt(b[121],1)}m.`);
   };
   $("#v29LazyBtn").onclick = () => {
@@ -11121,7 +11206,7 @@ loadWasm().then(() => {
   const $ = (id) => card.querySelector(id);
   const say = (html) => { $("#v30Hint").innerHTML = html; };
   const inputs = wall3dInputs;
-  const run = (name) => labCall(name, inputs);
+  const run = (name) => labSolve(name, inputs);
   $("#v30ReleaseBtn").onclick = () => {
     const f = pageFacts();
     say(`🎉 <b>This build:</b> ${fmt(f.exports,0)} lab functions and ${fmt(f.cards,0)} cards (counted now).`);
@@ -11135,13 +11220,13 @@ loadWasm().then(() => {
   $("#v30QaBtn").onclick = () => {
     say(`🧪 <b>Tests:</b> run <code>cargo test</code>, <code>scripts/verify-wasm.mjs</code>, <code>verify-ui.mjs</code> and <code>smoke-dom.mjs</code>. Latest counts: docs/QA_REPORT.md.`);
   };
-  $("#v30PerfBtn").onclick = () => {
+  $("#v30PerfBtn").onclick = async () => {
     const f = pageFacts();
-    const ms = labTime("dam_wall3d", inputs);
+    const ms = await labTime("dam_wall3d", inputs);
     say(`⚡ <b>Performance (measured now):</b> ${fmt(f.kib,0)} KiB of code, core ready after ${fmt(f.startMs,0)} ms, one wall solve ${fmt(ms,0)} ms.`);
   };
-  $("#v30ValidationBtn").onclick = () => {
-    const b = run("dam_validation_summary");
+  $("#v30ValidationBtn").onclick = async () => {
+    const b = await run("dam_validation_summary");
     say(`📋 <b>Validation:</b> MAPE ${fmt(b[120],1)}%, holdout ${fmt(b[121],1)}%, transfer ${fmt(b[122],1)}%, seasonal ratio ${fmt(b[123],2)}.`);
   };
   $("#v30ArchBtn").onclick = () => {
@@ -11320,19 +11405,21 @@ loadWasm().then(() => {
     if (!keepScroll && nav.getBoundingClientRect().top <= 0)
       window.scrollTo({ top: nav.offsetTop, behavior: "auto" });
   }
-  // Heavy 3D-wall analyses block the page for seconds. Paint a busy state
-  // first, then run them.
+  // Wall analyses solve in the background. Each button shows that it is busy,
+  // and a card runs its analyses in the order they were pressed.
+  const cardQueue = new Map();
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("button");
-    if (!b || b.__go || !/^(wf|wb|wq|int|cal|twin|sol|pub|dep|aft|wall3dSolve)[A-Z]?\w*Btn$/.test(b.id)
-        || tabOf.get(b.closest(".card")) !== "wall") return;
-    e.preventDefault(); e.stopImmediatePropagation();
+    if (!b || !/^(wf|wb|wq|int|cal|twin|sol|pub|dep|fro2?|v29|v30)[A-Z]\w*Btn$/.test(b.id)) return;
+    const card = b.closest(".card");
+    if (tabOf.get(card) !== "wall" || !b.onclick) return;
+    e.preventDefault(); e.stopPropagation();
     if (b.getAttribute("aria-busy")) return;
     b.setAttribute("aria-busy", "true");
-    setTimeout(() => {
-      b.__go = true;
-      try { b.click(); } finally { b.__go = false; b.removeAttribute("aria-busy"); }
-    }, 40);
+    cardQueue.set(card, (cardQueue.get(card) || Promise.resolve()).then(() => b.onclick(e)).catch(err => {
+      console.error(b.id, err);
+      card.querySelector("[aria-live]").textContent = `The solve failed: ${err.message}. Change an input and try again.`;
+    }).finally(() => b.removeAttribute("aria-busy")));
   }, true);
   window.__applyTabs = apply;
   // Show the tab that holds an element; used by the tour and the palette.

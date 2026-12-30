@@ -662,7 +662,7 @@ Four event labs under the readouts, all computed in the Rust core:
 - `scripts/audit-labs.mjs --check`: every typed-in lab output is marked "†" on the page
 - `scripts/verify-ui.mjs`: 516 checks (state codec round-trip, hostile-payload cleaning, experience wiring) driving the real WASM ABI
   exactly as the UI does, plus DOM-id wiring and JS parse checks.
-- `scripts/smoke-dom.mjs`: 1,164 static checks, including repeated ids,
+- `scripts/smoke-dom.mjs`: 1,167 static checks, including repeated ids,
   functions and default inputs, and that the page writes every lab input
   slot the core reads.
 - The page was also opened in headless Chromium and every button pressed;

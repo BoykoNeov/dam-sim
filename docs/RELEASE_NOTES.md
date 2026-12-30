@@ -1,3 +1,16 @@
+# Background 3D solves (30 December 2026)
+- The 3D wall, all its analysis cards and the small 3D FEM lab now solve in
+  background threads, so the page stays usable while they run. Results are the
+  same as before. Up to two solves run at once; a card runs its analyses in
+  the order they were pressed.
+- Without browser support for workers, solves run on the page as before.
+- "Play time history" and the seismic chart on the 3D wall card never showed
+  anything, because the page read the length of the series from the wrong
+  place. Both work now.
+- A failed solve shows a message on its card.
+
+Verification: 1,167 DOM checks; other counts unchanged.
+
 # Lab audit (30 December 2026)
 All 588 lab functions were run on varied inputs to find outputs that never
 change.

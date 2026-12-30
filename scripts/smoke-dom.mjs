@@ -51,5 +51,12 @@ const inRun = n => runs.some(start => n >= start && n < start + 5 || start === 1
   || start === 1124 && n >= 1124 && n < 1136 || start === 1253 && n === 1258);
 for (const n of read) check(written.has(n) || inRun(n), `core reads input ${n}, page never writes it`);
 
+// The background solver copies the core's buffers and runs every wall analysis.
+for (const [page, rust] of [["CORE_INPUTS", "IN_LEN"], ["CORE_OUTPUTS", "OUT_LEN"]])
+  check(src.match(new RegExp(`${page} = (\\d+)`))?.[1] === core.match(new RegExp(`const ${rust}: usize = (\\d+)`))?.[1],
+    `${page} in app.js differs from ${rust} in wasm.rs`);
+check(!/labCall\(|wasm\.dam_wall/.test(src.slice(src.indexOf("(function wallFrontier"), src.indexOf("(function navigation"))),
+  "a 3D-wall card solves on the page instead of in the background");
+
 console.log(`smoke-dom: ${checks} checks, ${failures} failures`);
 process.exit(failures ? 1 : 0);

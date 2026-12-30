@@ -120,7 +120,7 @@ dam health), graded mesh, deflation preconditioner now default
 fitted thermal scale 0.64), transient THM PDE through thickness,
 spillway-foundation coupling, runner Campbell screening,
 whole-plant dashboard, 50-year story mode, performance pack
-with worker round-trip check.
+with measured solve time.
 
 ## Calibration frontier (v2.2.0)
 Thermal eigenstrain scale 0.55->0.35 (Hoover seasonal range
