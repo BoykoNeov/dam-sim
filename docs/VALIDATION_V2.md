@@ -6,10 +6,10 @@ Screening model; not design sign-off.
 ## Energy core
 - 7 real plants, eta=0.90, no per-plant tuning: MAPE ~4%.
 - Hoover monthly 2015-2024 (USBR RISE, provisional):
-  holdout MAPE 8.0%, fitted eta 0.930.
+  holdout MAPE 1.1%, fitted efficiency 0.85 (0.89 times 0.96 of the release).
+  The 8.0% reported before came from a file that was not the Reclamation record.
 - Grand Coulee monthly 2015-2024: fitted MAPE 4.4%;
-  Hoover-to-Coulee transfer MAPE 18.1% (penalty is the finding:
-  pumping/net generation).
+  Hoover-to-Coulee transfer MAPE 7.6%.
 
 ## Mechanisms
 - Spillway weir implied gate heads pass at 4 plants.

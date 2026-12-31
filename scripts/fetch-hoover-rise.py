@@ -69,13 +69,10 @@ def main():
         for month in range(1, 13):
             key = f"{year:04d}-{month:02d}"
             row = monthly.get(key, {})
-            writer.writerow([
-                key,
-                row.get("generation_gwh", ""),
-                row.get("elevation_ft", ""),
-                row.get("storage_af", ""),
-                row.get("release_cfs", ""),
-            ])
+            writer.writerow([key] + [
+                format(row[name], f".{digits}f") if name in row else ""
+                for name, digits in (("generation_gwh", 3), ("elevation_ft", 2),
+                                     ("storage_af", 0), ("release_cfs", 1))])
 
 if __name__ == "__main__":
     main()

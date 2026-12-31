@@ -1,3 +1,21 @@
+# Thirteen labs back on real records, and a wrong Hoover file replaced (31 December 2026)
+- **The bundled Hoover record was not the Reclamation record** it claimed to be:
+  generation was 33% off on average, storage 16%, release 25%. It is replaced by
+  the real one, and tests now compare the core with the file and the file with
+  physics. The Grand Coulee file was checked again and is right.
+- **The energy model does much better on the real record:** Hoover's left-out
+  years are off by 1.1% (was 8.0%), Hoover's fit used at Grand Coulee by 7.6%
+  (was 18.1%). Every lab that uses the Hoover record changes.
+- The live-twin scoreboard takes its efficiency from the months before instead of
+  a fixed 93%.
+- **Thirteen removed labs are back**, now calculated, in the card "Real records:
+  does the method beat a simple guess?": echo-state forecast, neural network,
+  dynamic modes, Gaussian process with Shapley shares, learning causes, mediation,
+  Bayesian optimisation, CMA-ES and differential evolution, reinforcement learning,
+  safe operating range, rule checking, feedback loops, software parts list.
+- They are fitted to 2015-2021 and judged on 2022-2024. Several lose to a simple
+  guess, and the page says so.
+
 # Evaporation that knows the climate, and automatic checks (31 December 2026)
 - **Evaporation** now follows a daily heat balance of the lake surface: sunshine,
   humidity, wind, latitude, lake area and depth. It is within 3%, 0% and 13% of

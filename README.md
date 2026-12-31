@@ -685,13 +685,14 @@ higher tier.
   `data/README.md`, CSV in `data/`, refetch via
   `scripts/fetch-hoover-rise.py`. USBR data are provisional.
   Holdout: fit efficiency + power-release fraction on 2015–2020
-  (η=0.93, fraction=1.00), test 2021–2024 without refitting:
-  **test MAPE 8.0%** (baseline η=0.90: 9.1%), RMSE 30.7 GWh,
-  bias −3.9%, 58% of months within ±10%.
+  (η=0.89, fraction=0.96), test 2021–2024 without refitting:
+  **test MAPE 1.1%** (baseline η=0.90: 5.6%), RMSE 3 GWh,
+  bias +0.2%, all months within ±10%. Corrected 31 December 2026: the
+  file bundled before was not the Reclamation record (it gave 8.0%).
 - **Joint calibration**: generation + head + release + storage
-  posterior with unit-test priors; identifiability 0.44 vs 0.36
+  posterior with unit-test priors; identifiability 0.35 vs 0.21
   generation-only; D-optimal sensor subset and posterior
-  predictive check (p≈0.44). Sensor streams enter as identifying
+  predictive check (p≈0.51). Sensor streams enter as identifying
   constraints, not a full multivariate state-space model.
 - **Passport evidence packs**: checks + uncertainty propagation per
   entry; no grade upgrades from internal tests alone — the 24
@@ -730,26 +731,26 @@ Verification v1.4.0: 120 Rust tests, 924 headless WASM checks,
   forebay 5253, daily storage 134213, release derived from
   5262+5256 volumes; five confirmed bad volume months excluded
   from scoring; provisional data, provenance in `data/README.md`).
-  Hoover-fitted parameters transferred unchanged: **MAPE 18.1%**
-  vs Coulee's own fit **4.4%** (η=0.81, fraction=0.98) — a 13.7-point
+  Hoover-fitted parameters transferred unchanged: **MAPE 7.6%**
+  vs Coulee's own fit **4.4%** (η=0.81, fraction=0.98) — a 3.2-point
   transfer penalty, consistent with Coulee pumping/net-generation
   differences the Hoover calibration cannot see.
-- **State-space calibration**: SMC particle filter (η=0.954±0.004,
-  fraction=0.971±0.004, latent inflow ≈12,567 cfs, ESS 522/800,
-  one-step RMSE 32.6 GWh).
+- **State-space calibration**: SMC particle filter (η=0.904±0.028,
+  fraction=0.945±0.029, latent inflow ≈11,722 cfs, ESS 622/800,
+  one-step RMSE 3.6 GWh).
 - **Literature evidence**: graded ecology 0.85 / market 0.87 /
   structural 0.91 scores vs published ranges; upgrade candidates
   only, grades unchanged without site data.
 - **Legacy differentiation**: twin vs legacy energy elasticities,
   sign agreement 60%, correlation 0.24 — disagreement reported;
   legacy solver remains authoritative.
-- **Live twin ops**: model RMSE 29.2 GWh vs persistence 42.3
-  (skill 31%), 3 drift alarms in 119 months.
-- **Colorado cascade**: 8.1 TWh/yr screening system, Hoover share
-  48%, 21 shortage months. **Spatial live coupling**: adaptive
+- **Live twin ops**: model RMSE 3.5 GWh vs persistence 61.3
+  (skill 94%), 4 drift alarms in 119 months.
+- **Colorado cascade**: 6.9 TWh/yr screening system, Hoover share
+  48%, 11 shortage months. **Spatial live coupling**: adaptive
   fields interleaved with unified months. **Decision layer**:
   robust release scale, sensor VOI (head highest), 1,050 ft trigger
-  hit in 21/120 real months. **Classroom** rubric scoring
+  hit in 11/120 real months. **Classroom** rubric scoring
   (simulated cohort) and **platform** plugin contract + offline
   LWW sync merge.
 Verification v1.5.0: 127 Rust tests, 934 headless WASM checks,

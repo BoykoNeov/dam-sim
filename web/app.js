@@ -4682,6 +4682,140 @@ function runInteg(key) {
 }
 
 
+// ---------- Methods tried on the recorded months ----------
+const recordsChart = (series, opts) => plotLines($("recordsChart"), series, opts);
+const TEST_YEARS = { x: [2022, 2025], xlabel: "year" };
+const monthName = k => ["January","February","March","April","May","June","July","August",
+  "September","October","November","December"][k % 12] + " " + (2015 + Math.floor(k / 12));
+const range = (b, i, d) => `<b>${fmt(b[i],d)}</b> (90% range ${fmt(b[i+1],d)} to ${fmt(b[i+2],d)})`;
+const LOOP_VARS = ["level","pore pressure","damage","sediment","ecology","price","revenue",
+  "maintenance","reliability","temperature","livelihood","public pressure"];
+const RULES = [
+  ["Lake Mead stays above 1,075 ft, the shortage line", " ft"],
+  ["Lake Mead stays above 1,050 ft, the lowest turbine level before 2016", " ft"],
+  ["Lake Mead stays above 950 ft, the lowest turbine level now", " ft"],
+  ["Once below 1,075 ft, the lake is back above it within two years", " ft"],
+  ["Hoover: when release rises by over 10%, so does generation", "%"],
+  ["Grand Coulee: when release rises by over 10%, so does generation", "%"],
+  ["Hoover never makes more energy than the water holds", "%"],
+  ["Grand Coulee never makes more energy than the water holds", "%"],
+  ["Hoover's monthly average stays below its installed 2,079 MW", "%"],
+  ["Grand Coulee's monthly average stays below its installed 6,809 MW", "%"],
+];
+const RECORDS = {
+  echoState: ["dam_echo_state", b => {
+    recordsChart([{ data: b.slice(140, 176), color: C.blue, name: "recorded" },
+      { data: b.slice(176, 212), color: C.orange, name: "network" }],
+      { ...TEST_YEARS, dec: 0, label: "net inflow to Lake Mead one month ahead, m³/s" });
+    const guess = Math.min(b[121], b[122]);
+    return `Forecast of next month's inflow, typical error in 2022–2024: network <b>${fmt(b[120],0)} m³/s</b>, ` +
+      `“same as last month” <b>${fmt(b[121],0)}</b>, the month's usual value ${fmt(b[122],0)}. ` +
+      (b[120] < guess ? "The network beats both guesses." : "<b>The network does no better than the best simple guess.</b>") +
+      ` It is the middle one of ${fmt(b[125],0)} random networks (${fmt(b[123],0)} to ${fmt(b[124],0)}).`; }],
+  neuralAi: ["dam_neural_ai", b => {
+    recordsChart([{ data: b.slice(140, 176), color: C.blue, name: "recorded" },
+      { data: b.slice(176, 212), color: C.orange, name: "network" },
+      { data: b.slice(212, 248), color: C.aqua, name: "equation" }],
+      { ...TEST_YEARS, dec: 0, label: "Hoover generation from level and release, GWh a month" });
+    return `Average error in 2022–2024: neural network <b>${fmt(b[120],1)}%</b>, power equation with one fitted ` +
+      `number (efficiency ${fmt(b[125]*100,0)}%) <b>${fmt(b[121],1)}%</b>, “always the average” ${fmt(b[122],0)}%. ` +
+      (b[120] < b[121] ? "The network wins." : "<b>The equation wins</b>, with one number instead of a trained network.") +
+      ` The network's error was ${fmt(b[123],1)}% on the years it had seen; in ${fmt(b[124],0)} of 36 test months ` +
+      `the lake was lower than in any of those.`; }],
+  dmd: ["dam_dmd", b => {
+    recordsChart([{ data: b.slice(140, 152), color: C.orange, name: "modes" },
+      { data: b.slice(152, 164), color: C.blue, name: "no change" }],
+      { x: [1, 12], xlabel: "months ahead", dec: 0, lo: 0, label: "error of the forecast level of Lake Mead, ft" });
+    const better = [...Array(12).keys()].filter(k => b[140 + k] < b[152 + k]).map(k => k + 1);
+    return `The records hold a cycle of <b>${fmt(b[122],1)} months</b>, close to a year without being told. ` +
+      `The slowest movement halves in ${fmt(b[121],0)} months. Forecasts from these modes beat “the level stays as it is” ` +
+(better.length === 12 ? "at every distance up to a year."
+        : better.length ? `only ${better.join(" and ")} month${better.length > 1 ? "s" : ""} ahead.` : "at no distance."); }],
+  gpShap: ["dam_gp_shap", b => {
+    recordsChart([{ data: b.slice(140, 176), color: C.blue, name: "recorded" },
+      { data: b.slice(176, 212), color: C.orange, name: "Gaussian process" }],
+      { ...TEST_YEARS, dec: 0, label: "Hoover generation, GWh a month" });
+    return `Average error in 2022–2024 <b>${fmt(b[120],1)}%</b>; the power equation has ${fmt(b[121],1)}%. ` +
+      `${fmt(b[122]*100,0)}% of months fall inside the 90% band` + (b[122] > 0.97 ? ", so the band is too wide" : "") +
+      `. What moves the prediction (Shapley shares): release <b>${fmt(b[124]*100,0)}%</b>, ` +
+      `level ${fmt(b[123]*100,0)}%, month ${fmt(b[125]*100,0)}%.`; }],
+  causalLearning: ["dam_causal_learning", b => {
+    const names = ["level–release", "level–generation", "level–level change", "release–generation",
+      "release–level change", "generation–level change"];
+    const kept = d => names.filter((_, k) => b[140 + d * 6 + k]).join(", ") || "none";
+    return `Links left after testing which pairs still go together once the others are known:<br>` +
+      `Hoover (${fmt(b[124],0)} months): <b>${kept(0)}</b> — ${fmt(b[120],0)} of 3 real links found, ${fmt(b[122],0)} false.<br>` +
+      `Grand Coulee (${fmt(b[125],0)} months): <b>${kept(1)}</b> — ${fmt(b[121],0)} of 3 found, ${fmt(b[123],0)} false.<br>` +
+      `Physics gives the answer: level and release drive generation, and release changes the level. ` +
+      `The last is hard to see because inflow, which hides it, is not in the list. ` +
+      `Level–release is the operators' choice and is not scored.`; }],
+  mediation: ["dam_mediation", b => `When Hoover's head is 1% higher than usual, generation is <b>${fmt(b[120],1)}%</b> higher. ` +
+    `Directly, through the head: ${range(b,121,2)}; physics says 1. Through the larger release that goes with a ` +
+    `fuller lake: ${range(b,124,2)}. The ranges come from resampling whole years; ten years are few.`],
+  bayesOpt: ["dam_bayes_opt", b => {
+    const n = Math.round(b[120]);
+    recordsChart([{ data: b.slice(140, 140 + n), color: C.orange, name: "guided" },
+      { data: b.slice(140 + n, 140 + 2 * n), color: C.blue, name: "random" }],
+      { x: [1, n], xlabel: "trials", dec: 0, lo: 0, label: "best error so far, GWh a month" });
+    return `Search for Hoover's efficiency and river level below the dam in ${n} trials: guided search reaches ` +
+      `<b>${fmt(b[122],1)} GWh</b>, random search ${fmt(b[123],1)}; the best possible is ${fmt(b[121],1)} (known exactly here). ` +
+      `Guided is better in ${fmt(b[124]*100,0)}% of 20 repeats. The best pair is ${fmt(b[125]*100,0)}% and ${fmt(b[126],0)} ft` +
+      (b[125] > 1 ? `, which is <b>impossible</b>: over 100%, and the river is near 640 ft. The records cannot tell the two numbers apart.` : "."); }],
+  cmaes: ["dam_cmaes_diffev", b => `Two optimisers fit the same four numbers of the power equation. Error in the fitting years: ` +
+    `CMA-ES <b>${fmt(b[120],3)}%</b>, differential evolution <b>${fmt(b[121],3)}%</b> after 800 tries; a far longer search ` +
+    `gains less than ${fmt(Math.max(b[122], b[123]) + 0.0005,3)}%. ` +
+    `The answer: efficiency ${fmt(b[127]*100,1)}%, changing ${fmt(Math.abs(b[128])*100,2)}% a year; energy grows with flow to the power ` +
+    `${fmt(b[129],2)} and head to the power ${fmt(b[130],2)} (both 1 in the plain equation). In 2022–2024 four numbers ` +
+    `give an error of <b>${fmt(b[124],2)}%</b>, one number ${fmt(b[125],2)}%: ` +
+    (b[124] < b[125] ? "the extra numbers pay off." : "<b>the extra numbers do not pay off.</b>")],
+  rl: ["dam_rl_release", b => {
+    recordsChart([{ data: b.slice(140, 176), color: C.orange, name: "learned" },
+      { data: b.slice(176, 212), color: C.blue, name: "recorded" }],
+      { ...TEST_YEARS, dec: 0, label: "release from Lake Mead, m³/s" });
+    const sign = v => (v > 0 ? "+" : "") + fmt(v, 1) + "%";
+    return `The program learned when to release each year's water to earn the most. Against the recorded timing, with ` +
+      `the same water: <b>${sign(b[120])}</b> over 2022–2024 (${sign(b[123])}, ${sign(b[124])}, ${sign(b[125])} by year). ` +
+      `An even release would give ${sign(b[121])}, perfect foresight ${sign(b[122])}. It moves water to winter ` +
+      `(${fmt(b[126]*100,0)}% of the year's release, was ${fmt(b[127]*100,0)}%)` +
+      (b[123] < 0 ? `, and lost in 2022, when summer prices were higher for once. ` : `. `) +
+      `Prices are German, the only real ones here. Farms need this water in summer, so the plan is not a real option.`; }],
+  viability: ["dam_viability", b => {
+    const safe = [...Array(11).keys()].filter(k => b[140 + k] > 0);
+    return `If 2015–2024 repeated for ever, Lake Mead would lose <b>${fmt(b[122],2)} million acre-feet a year</b>. ` +
+      `<b>No level is safe for ever</b> unless releases are cut by at least <b>${fmt(b[120],1)}%</b>; ` +
+      safe.slice(0, 1).map(k => `with a ${k * 2}% cut, any January level above ${fmt(b[140 + k],0)} ft stays above 950 ft, the lowest for the turbines`) +
+      `. The lake was at ${fmt(b[121],0)} ft in December 2024. Without a cut it reaches 950 ft after ` +
+      `${fmt(b[123],0)} years, or after <b>${fmt(b[124],1)} years</b> if the three driest years repeat (a ` +
+      `${fmt(b[125],0)}% cut would prevent that). Inflow here is mostly what Lake Powell releases, and evaporation ` +
+      `is kept as recorded. The published volume curve fits the records within ${fmt(b[126],0)} ft.`; }],
+  temporalLogic: ["dam_temporal_logic", b => `<b>${fmt(b[120],0)} of ${fmt(b[121],0)}</b> rules hold in all 120 months:<br>` +
+    RULES.map(([text, unit], k) => {
+      const [broken, first, margin] = b.slice(140 + 3 * k, 143 + 3 * k);
+      return broken ? `❌ ${text}: broken in ${fmt(broken,0)} months, first in ${monthName(first)}, by up to ${fmt(-margin,0)}${unit}`
+        : `✅ ${text}: margin at least ${fmt(margin,1)}${unit}`;
+    }).join("<br>")],
+  causalLoop: ["dam_causal_loop", b => {
+    const path = b.slice(140, 146).filter(v => v >= 0).map(v => LOOP_VARS[v]);
+    return `The coupled model has ${fmt(b[120],0)} variables and ${fmt(b[121],0)} links between them. A search finds ` +
+      `<b>${fmt(b[122],0)} reinforcing</b> and <b>${fmt(b[123],0)} balancing</b> loops; the strongest is ` +
+      `${[...path, path[0]].join(" → ")} (gain ${fmt(b[124],2)}; 1 would run away). The strengths of the links are assumed.<br>` +
+      `Your lake balances itself: after a month ${fmt(b[125]*100,0)}% of a small extra volume is left. ` +
+      `Lake Mead changes by ${fmt(b[126],2)} million acre-feet a year per 10 ft of extra level, ` +
+      (Math.abs(b[127]) < 2 ? "<b>too little to tell from chance</b>: its releases follow deliveries, not the level."
+        : "more than chance would give."); }],
+  parts: ["dam_parts_list", b => {
+    const scripts = [...document.scripts].filter(s => s.src).length;
+    return `The lock file this program was built from lists <b>${fmt(b[120],0)} packages</b>, ${fmt(b[121],0)} of them from ` +
+      `outside; the page uses ${fmt(b[123],0)}, ${fmt(b[124],0)} from outside, and loads ${scripts} script file(s) from elsewhere. ` +
+      (b[121] ? "Check the outside ones with cargo audit. " : "With no outside packages there is nothing to look up in a list of known faults. ") +
+      `The Rust standard library and compiler are not in the list. Nothing is signed; file checksums are in MANIFEST.sha256.`; }],
+};
+function runRecords(key) {
+  if (!out) return;
+  const [fn, render] = RECORDS[key];
+  $("recordsMetrics").innerHTML = render(labCall(fn, () => {}));
+}
+
 // ---------- Single integrated solver ----------
 function runUnifiedDemo() {
   if (!out) return;
@@ -6712,6 +6846,8 @@ $("themeBtn").onclick = () => {
     `🎨 Theme accent rotated (step ${themeStep}). Layout cards remain ` +
     `collapsible and pinnable from their headers.`;
 };
+document.querySelectorAll("[data-records]").forEach(btn =>
+  btn.onclick = () => runRecords(btn.dataset.records));
 document.querySelectorAll("[data-integ]").forEach(btn =>
   btn.onclick = () => runInteg(btn.dataset.integ));
 $("coupledDashBtn").onclick = () => {
@@ -7005,7 +7141,7 @@ const FIRST_RUNS = {
   nexusChart: () => runBeyond("nexus"), ultimateChart: () => runUltimate("sections"),
   livingChart: () => runDeep("npz"), allChart: () => runAll("diffusion"),
   playChart: () => runBeyond("cellular"), riverChart: () => runPost("waterValue"),
-  integChart: () => runInteg("mega"), unifiedChart: runUnifiedDemo,
+  recordsChart: () => runRecords("neuralAi"), integChart: () => runInteg("mega"), unifiedChart: runUnifiedDemo,
   beyondUniChart: () => runBeyond("arch"), postBeyondChart: () => runPostBeyond("stoch"),
   validationChart: runValidation, postUltChart: () => runPostUlt("watershed"),
   transUltChart: () => runTransUlt("sddp"), metaUltChart: () => runMetaUlt("loadFlow"),
@@ -10790,7 +10926,7 @@ const coreStarted = loadWasm().then(() => {
   const TABS = [
     ["plant", "Live plant", /cross-section|^history|^readouts/i],
     ["wall", "3D wall", /3d (dam )?wall|quality & coupling frontier|integration frontier|calibration frontier|twin frontier|real-solver frontier|publish frontier|depth frontier|frontier after depth|v\d\.\d /i],
-    ["data", "Data & validation", /real-world|validation|catchment data|credibility|sensitivities, stress|evidence|transfer, live|site twin|replay, scenarios|device qa/i],
+    ["data", "Data & validation", /real-world|real records|validation|catchment data|credibility|sensitivities, stress|evidence|transfer, live|site twin|replay, scenarios|device qa/i],
     ["frontier", "Frontier labs", /-frontier labs|post-final labs|-ultimate labs|meta labs|interaction(-complexity)? labs|all-of-it|post-beyond|integration between|unified solver|integrated solver|unified frontier|detailed simulation|detailed operations/i],
     ["learn", "Learn & share", /experience|classroom|emergency|xr ·/i],
     ["water", "Water & hydraulics", /water-hammer|flood cfd|cascade lab 3|multi-dam|stochastic|sediment|spillway|ice loads|sph particle|water quality/i],

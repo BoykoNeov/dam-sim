@@ -380,6 +380,10 @@ for (const name of ["dam_coupled_mega", "dam_jacobian", "dam_impulse", "dam_prop
   const r = lab(name, integInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
+for (const name of ["dam_echo_state", "dam_neural_ai", "dam_dmd", "dam_gp_shap", "dam_causal_learning", "dam_mediation", "dam_bayes_opt", "dam_cmaes_diffev", "dam_rl_release", "dam_viability", "dam_temporal_logic", "dam_causal_loop", "dam_parts_list"]) {
+  const r = lab(name, {});
+  ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
+}
 const unifiedInputs = {1124:0.72,1125:0.55,1126:0.08,1127:0.30,
   1128:0.68,1129:0.50,1130:0.62,1131:0.58,1132:0.94,1133:0.52,
   1134:0.64,1135:0.30,1136:1,1137:1,1138:1,1139:1,1140:1,

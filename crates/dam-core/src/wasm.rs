@@ -5839,3 +5839,93 @@ wall_lab!(dam_validation_summary, |p, w, i| {
     (vec![r.mape_pct, r.holdout_pct, r.transfer_pct, r.seasonal_ratio], vec![])
 });
 
+// ---------- Methods tried on the recorded months (records.rs) ----------
+
+/// Single results from slot 120, series one after another from slot 140.
+fn put_records(values: &[f64], series: &[&[f64]]) {
+    let b = unsafe { &mut *(&raw mut OUTPUT) };
+    b[120..120 + values.len()].copy_from_slice(values);
+    let mut at = 140;
+    for s in series {
+        b[at..at + s.len()].copy_from_slice(s);
+        at += s.len();
+    }
+}
+#[no_mangle]
+pub extern "C" fn dam_echo_state() {
+    let r = crate::records::echo_state();
+    let values = [r.rmse, r.rmse_last_month, r.rmse_season, r.best_network, r.worst_network, r.networks];
+    put_records(&values, &[&r.observed, &r.predicted]);
+}
+#[no_mangle]
+pub extern "C" fn dam_neural_ai() {
+    let r = crate::records::neural_ai();
+    let values = [r.error_network, r.error_equation, r.error_average, r.fit_error_network, r.months_below_seen, r.efficiency];
+    put_records(&values, &[&r.observed, &r.network, &r.equation]);
+}
+#[no_mangle]
+pub extern "C" fn dam_dmd() {
+    let r = crate::records::dmd();
+    let values = [r.largest, r.slowest_half_life, r.period_months, r.period_half_life, r.modes];
+    put_records(&values, &[&r.error_ft, &r.error_same_ft]);
+}
+#[no_mangle]
+pub extern "C" fn dam_gp_shap() {
+    let r = crate::records::gp_shap();
+    let values = [r.error_process, r.error_equation, r.inside_band, r.share_level, r.share_release, r.share_month, r.sum_gap];
+    put_records(&values, &[&r.observed, &r.predicted]);
+}
+#[no_mangle]
+pub extern "C" fn dam_causal_learning() {
+    let r = crate::records::causal_learning();
+    let values = [r.found[0], r.found[1], r.wrong[0], r.wrong[1], r.months[0], r.months[1]];
+    put_records(&values, &[&r.links]);
+}
+#[no_mangle]
+pub extern "C" fn dam_mediation() {
+    let r = crate::records::mediation();
+    let values = [r.total, r.direct[0], r.direct[1], r.direct[2], r.through_release[0], r.through_release[1], r.through_release[2]];
+    put_records(&values, &[]);
+}
+#[no_mangle]
+pub extern "C" fn dam_bayes_opt() {
+    let r = crate::records::bayes_opt();
+    let values = [r.trials, r.best_error, r.error_guided, r.error_random, r.wins, r.efficiency, r.tailwater_ft];
+    put_records(&values, &[&r.guided, &r.random]);
+}
+#[no_mangle]
+pub extern "C" fn dam_cmaes_diffev() {
+    let r = crate::records::cmaes_diffev();
+    let values = [r.error_cma, r.error_de, r.gap_cma, r.gap_de, r.test_error_four, r.test_error_one, r.fit_error_one, r.efficiency, r.drift, r.flow_power, r.head_power];
+    put_records(&values, &[]);
+}
+#[no_mangle]
+pub extern "C" fn dam_rl_release() {
+    let r = crate::records::rl_release();
+    let values = [r.gain_learned, r.gain_even, r.gain_perfect, r.gain_learned_by_year[0], r.gain_learned_by_year[1], r.gain_learned_by_year[2], r.winter_learned, r.winter_recorded];
+    put_records(&values, &[&r.learned, &r.recorded]);
+}
+#[no_mangle]
+pub extern "C" fn dam_viability() {
+    let r = crate::records::viability();
+    let values = [r.cut_needed, r.level_now, r.yearly_loss, r.years_left_recorded, r.years_left_dry, r.dry_cut_needed, r.curve_gap];
+    put_records(&values, &[&r.lowest_level]);
+}
+#[no_mangle]
+pub extern "C" fn dam_temporal_logic() {
+    let r = crate::records::temporal_logic();
+    let values = [r.kept, r.rules.len() as f64];
+    put_records(&values, &[&r.rules.iter().flat_map(|c| [c.broken, c.first, c.margin]).collect::<Vec<_>>()]);
+}
+#[no_mangle]
+pub extern "C" fn dam_causal_loop() {
+    let r = crate::records::causal_loop(&read_params(unsafe { &*(&raw const INPUT) }));
+    let values = [r.variables, r.links, r.reinforcing, r.balancing, r.strongest_gain, r.plant_left, r.mead_slope, r.mead_t];
+    put_records(&values, &[&r.strongest]);
+}
+#[no_mangle]
+pub extern "C" fn dam_parts_list() {
+    let r = crate::records::parts_list();
+    let values = [r.packages, r.from_outside, r.with_checksum, r.in_page, r.in_page_outside];
+    put_records(&values, &[]);
+}

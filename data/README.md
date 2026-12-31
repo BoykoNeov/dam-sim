@@ -9,13 +9,22 @@ Retrieved 30 Dec 2026 from U.S. Bureau of Reclamation RISE
 - item 6125 Lake Mead daily total release, cfs (calendar-month mean)
 
 120 months, no missing months or days (3,653 daily records per daily
-item). Generation duplicates in RISE (50 dates, identical values)
-were de-duplicated. USBR disclaimer: "Data are provisional and
-subject to revision unless otherwise noted." No status flags marked
-values revised/estimated; daily resultType was "observed".
-Anomalies kept as returned: Dec 2019 generation/release dip
-(80.5 GWh, 3,575 cfs) and Dec 2024 elevation/storage jump.
-Reproduce with scripts/fetch-hoover-rise.py.
+item). USBR disclaimer: "Data are provisional and subject to revision
+unless otherwise noted." The low December 2019 (80.5 GWh, 3,576 cfs) is
+in the source. Reproduce with scripts/fetch-hoover-rise.py.
+
+**Corrected 31 December 2026.** The file bundled before then named the same
+source but did not hold its numbers: only December 2019 generation and release
+matched, generation was 33% off on average, and some months gave more energy
+than the water held. This file is the script's own output. A test keeps the
+copy in `crates/dam-core/src/evidence.rs` identical to it, and another checks
+that the months are physically possible.
+
+# Lake Mead capacity
+
+Five levels with their live storage, in `crates/dam-core/src/records.rs`, from
+Reclamation's Lake Mead Reservoir Capacity Allocation (2022),
+https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf
 
 # Grand Coulee / Roosevelt monthly dataset 2015-2024
 

@@ -525,7 +525,7 @@ pub struct LiveTwinOps {
 }
 
 /// Rolling one-month-ahead operations scoreboard on the real Hoover
-/// series: model prediction (fitted eta/fraction) vs persistence
+/// series: model prediction (efficiency from the months before) vs persistence
 /// (last month = this month), drift alarms beyond 2 residual sigmas.
 pub fn live_twin_ops() -> LiveTwinOps {
     let n = HOOVER_MONTHLY.len();
@@ -533,9 +533,13 @@ pub fn live_twin_ops() -> LiveTwinOps {
     let mut model_sq = 0.0;
     let mut persist_sq = 0.0;
     let mut counted = 0.0f64;
+    // Energy recorded so far over energy in the water so far.
+    let (mut recorded, mut in_water) = (0.0, 0.0);
     for t in 1..n {
         let obs = HOOVER_MONTHLY[t].generation_gwh;
-        let pred = hoover_predicted_gwh(t, 0.93, 1.0, 0.0);
+        recorded += HOOVER_MONTHLY[t - 1].generation_gwh;
+        in_water += hoover_predicted_gwh(t - 1, 0.9, 1.0, 0.0) / 0.9;
+        let pred = hoover_predicted_gwh(t, recorded / in_water, 1.0, 0.0);
         let persist = HOOVER_MONTHLY[t - 1].generation_gwh;
         model_sq += (obs - pred).powi(2);
         persist_sq += (obs - persist).powi(2);

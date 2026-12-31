@@ -3432,3 +3432,106 @@ fn mean_price_does_not_depend_on_step_length() {
         approx(mean_price(&p, 40.0, 30.0), hourly, 1e-6, "30 days in one step or 720");
     }
 }
+
+/// The numbers in the core are the ones in the published files.
+#[test]
+fn bundled_records_match_their_csv_files() {
+    use dam_core::{evidence::HOOVER_MONTHLY, transfer::COULEE_MONTHLY};
+    let rows = |text: &str| -> Vec<Vec<f64>> {
+        text.lines().skip(1).map(|l| l.split(',').skip(1).map(|v| v.parse().unwrap()).collect()).collect()
+    };
+    let mead = rows(include_str!("../../../data/hoover-mead-monthly-2015-2024.csv"));
+    let coulee = rows(include_str!("../../../data/coulee-roosevelt-monthly-2015-2024.csv"));
+    assert_eq!((mead.len(), coulee.len()), (120, 120));
+    for (r, m) in mead.iter().zip(HOOVER_MONTHLY) {
+        assert_eq!(r[..], [m.generation_gwh, m.elevation_ft, m.storage_af, m.release_cfs]);
+    }
+    for (r, m) in coulee.iter().zip(COULEE_MONTHLY) {
+        assert_eq!(r[..], [m.generation_gwh, m.elevation_ft, m.storage_af, m.release_cfs]);
+    }
+    let prices = include_str!("../../../data/german-hourly-price-statistics-2019-2026.csv");
+    for (line, gap) in prices.lines().skip(1).zip(dam_core::records::WINTER_MINUS_SUMMER) {
+        assert_eq!(line.split(',').nth(8).unwrap().parse::<f64>().unwrap(), gap);
+    }
+}
+
+/// Real water cannot give more energy than it holds, and Lake Mead's storage must
+/// fit the published capacity table. The Hoover file bundled until 31 December
+/// 2026 failed both.
+#[test]
+fn recorded_months_are_physically_possible() {
+    use dam_core::records::{temporal_logic, viability};
+    let rules = temporal_logic().rules;
+    for r in &rules[6..10] { assert!(r.broken == 0.0 && r.margin > 0.0, "{r:?}"); }
+    assert!(viability().curve_gap < 6.0, "{} ft", viability().curve_gap);
+    // Months below 1,075 ft; the first is May 2016.
+    let below = dam_core::evidence::HOOVER_MONTHLY.iter().filter(|m| m.elevation_ft < 1075.0).count();
+    assert_eq!((rules[0].broken, rules[0].first), (below as f64, 16.0));
+}
+
+#[test]
+fn forecasts_from_records_are_judged_on_left_out_years() {
+    use dam_core::records::*;
+    let e = echo_state();
+    assert_eq!((e.observed.len(), e.predicted.len()), (36, 36));
+    assert!(e.best_network <= e.rmse && e.rmse <= e.worst_network);
+    assert!(e.rmse < e.rmse_season, "a fitted network beats the seasonal average");
+    let n = neural_ai();
+    assert!(n.error_network < 4.0 && n.error_equation < 2.0 && n.error_average > 20.0, "{n:?}");
+    let d = dmd();
+    assert_eq!(d.error_ft.len(), 12);
+    // The yearly cycle comes out of the data without being told.
+    assert!(d.largest < 1.0 && (d.period_months - 12.0).abs() < 2.0, "{d:?}");
+    let g = gp_shap();
+    assert!(g.error_process < 4.0 && g.inside_band >= 0.8, "{g:?}");
+    assert!(g.sum_gap < 1e-9, "Shapley values add up to the prediction");
+    approx(g.share_level + g.share_release + g.share_month, 1.0, 1e-12, "shares");
+}
+
+#[test]
+fn causes_found_in_records_agree_with_physics() {
+    use dam_core::records::*;
+    let c = causal_learning();
+    for dam in 0..2 { assert!(c.found[dam] >= 2.0 && c.wrong[dam] == 0.0, "{c:?}"); }
+    // Energy is proportional to head at a fixed release.
+    let m = mediation();
+    assert!(m.direct[1] < 1.0 && 1.0 < m.direct[2], "{m:?}");
+    approx(m.direct[0] + m.through_release[0], m.total, 1e-9, "parts add up");
+}
+
+#[test]
+fn optimisers_reach_the_known_answer() {
+    use dam_core::records::*;
+    let b = bayes_opt();
+    assert!(b.best_error <= b.error_guided && b.error_guided < b.error_random, "{b:?}");
+    let o = cmaes_diffev();
+    assert!((0.0..0.01).contains(&o.gap_cma) && (0.0..0.01).contains(&o.gap_de), "{o:?}");
+    approx(o.flow_power, 1.0, 0.1, "energy follows flow");
+    approx(o.head_power, 1.0, 0.25, "energy follows head");
+    let r = rl_release();
+    assert!(r.gain_learned <= r.gain_perfect && r.gain_even <= r.gain_perfect, "{r:?}");
+    // The same water every year, whatever the timing.
+    for y in 0..3 {
+        let days = [31.0, if y == 2 { 29.0 } else { 28.0 }, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
+        let sum = |v: &[f64]| v[y * 12..y * 12 + 12].iter().zip(days).map(|(q, d)| q * d).sum::<f64>();
+        approx(sum(&r.learned), sum(&r.recorded), 1e-9, "yearly volume");
+    }
+}
+
+#[test]
+fn safe_range_loops_and_parts_list() {
+    use dam_core::records::*;
+    let v = viability();
+    // No level is safe for ever while more leaves than arrives.
+    for (k, level) in v.lowest_level.iter().enumerate() {
+        let cut = 2.0 * k as f64;
+        if cut < v.cut_needed { assert_eq!(*level, 0.0); }
+        else { assert!((950.0..1219.64).contains(level), "{cut}: {level}"); }
+    }
+    let c = causal_loop(&Params::default());
+    assert_eq!((c.variables, c.links), (12.0, 23.0));
+    assert!(c.reinforcing + c.balancing > 0.0 && c.strongest_gain.abs() < 1.0, "{c:?}");
+    assert!(c.plant_left > 0.0 && c.plant_left < 1.0);
+    let parts = parts_list();
+    assert_eq!((parts.packages, parts.from_outside, parts.in_page), (3.0, 0.0, 1.0));
+}

@@ -43,3 +43,9 @@ The FMU was not rebuilt.
 smoke checks, 528 exports. The new sliders, the climate button (with a simulated
 Open-Meteo reply) and the validation card were run in Chromium. The FMU was not
 rebuilt.
+
+## Real records (31 Dec 2026)
+162 Rust reference tests plus 3 others, 927 WASM checks, 516 UI checks, 1,150 DOM
+smoke checks, 541 exports. The 13 new labs were pressed in Chromium without script
+errors. Both monthly records were fetched again from Reclamation and compared:
+Grand Coulee matched, Hoover did not and was replaced.

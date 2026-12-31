@@ -29,6 +29,7 @@ pub mod frontier;
 pub mod next;
 pub mod v29;
 pub mod prices;
+pub mod records;
 pub mod v30;
 pub mod wasm;
 
