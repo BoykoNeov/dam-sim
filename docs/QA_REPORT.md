@@ -24,3 +24,9 @@ Chromium without script errors.
 155 Rust reference tests, 968 WASM checks, 516 UI checks, 1,160 DOM
 smoke checks, 575 exports. 360 typed-in lab outputs remain marked on the
 page. The changed labs were also run in Chromium without script errors.
+
+## Lab clean-up, third batch: sourced ranges, plant, electrical (31 Dec 2026)
+155 Rust reference tests, 962 WASM checks, 516 UI checks, 1,158 DOM
+smoke checks, 568 exports. 294 typed-in lab outputs remain marked on the
+page. The changed labs were also run in Chromium without script errors.
+The FMU was not rebuilt.

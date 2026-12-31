@@ -45,3 +45,12 @@ column except `year`, `hours`, `mean_eur_mwh` and `negative_hours` is a fraction
 of that year's mean. The model in `crates/dam-core/src/prices.rs` is fitted to
 the odd years and tested against the even years. This is one European market;
 other markets differ. Reproduce with scripts/fetch-smard-prices.py.
+
+# Oxygen below dams, 2015-2024
+
+Retrieved 31 Dec 2026 from the U.S. Geological Survey daily values service
+(https://waterservices.usgs.gov/nwis/dv/, parameter 00300, daily minimum). Public
+domain. Yearly lowest daily minimum just below seven dams, only years with at
+least 300 days of data (19 site-years). The 0.0 below Table Rock Dam in 2022 is
+kept as returned; it may be a sensor fault. Recent values can be provisional.
+Reproduce with scripts/fetch-tailwater-oxygen.py.

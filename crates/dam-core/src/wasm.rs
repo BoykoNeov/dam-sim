@@ -1780,9 +1780,6 @@ pub extern "C" fn dam_hardening() {
     let r = lightning_hardening(&read_params(i), i[874]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.lightning_strikes_year;
-    b[121] = r.earthing_resistance_ohm;
-    b[122] = r.stray_current_ma; b[123] = r.blast_standoff_m;
-    b[124] = r.emp_hardening_score;
 }
 #[no_mangle]
 pub extern "C" fn dam_drain_chemistry() {
@@ -1900,8 +1897,8 @@ pub extern "C" fn dam_telemetry() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = hardware_telemetry(&read_params(i), i[889]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.mqtt_messages_day; b[121] = r.modbus_registers;
-    b[122] = r.sensor_kit_cost; b[123] = r.latency_ms;
+    b[120] = r.mqtt_messages_day;
+    b[121] = r.sensor_kit_cost;
 }
 #[no_mangle]
 pub extern "C" fn dam_nearest() {
@@ -2031,7 +2028,7 @@ pub extern "C" fn dam_vibration() {
     let r = vibration_fft(&read_params(i), i[904]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.peak_freq_hz; b[121] = r.bearing_fault_hz;
-    b[122] = r.rms_mm_s; b[123] = r.anomaly_score;
+    b[122] = r.rms_mm_s;
     b[140..204].copy_from_slice(&r.spectrum);
 }
 #[no_mangle]
@@ -2109,12 +2106,11 @@ pub extern "C" fn dam_campaigns() {
 // ---- Meta-ultimate labs ----
 // Inputs 914..937 (see web/app.js)
 use crate::{acoustics_emf, cathodic_coating,
-    commissioning_tests, concrete_quality, construction_safety,
+    concrete_quality, construction_safety,
     cpm_schedule, cyber_ai_privacy, dc_opf, distributional_cba,
     earthing_insulation, first_filling, fitness_obsolescence,
     form_reliability, groundwater, lmoments_phabsim, load_flow,
-    particle_filter_dq, piping_chloride, protection_depth,
-    risk_perception, species_connectivity, streeter_phelps,
+    particle_filter_dq, piping_chloride,     risk_perception, species_connectivity, streeter_phelps,
     transformer_thermal, wfd_status};
 
 #[no_mangle]
@@ -2189,16 +2185,6 @@ pub extern "C" fn dam_lmoments() {
     b[123] = r.wua_peak_flow; b[124] = r.wua_max_ha;
 }
 #[no_mangle]
-pub extern "C" fn dam_protection_depth() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = protection_depth(&read_params(i), i[921]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.diff_restraint_percent;
-    b[121] = r.neg_seq_percent;
-    b[122] = r.trv_peak_pu; b[123] = r.ssr_risk;
-    b[124] = r.loss_of_field_margin;
-}
-#[no_mangle]
 pub extern "C" fn dam_earthing() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = earthing_insulation(&read_params(i), i[922]);
@@ -2206,7 +2192,6 @@ pub extern "C" fn dam_earthing() {
     b[120] = r.grid_resistance_ohm;
     b[121] = r.touch_voltage_v;
     b[122] = r.step_voltage_v;
-    b[123] = r.bil_margin_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_transformer_thermal() {
@@ -2221,16 +2206,16 @@ pub extern "C" fn dam_cathodic() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = cathodic_coating(&read_params(i), i[924]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.current_demand_a; b[121] = r.anode_mass_kg;
-    b[122] = r.coating_life_years; b[123] = r.corrosion_class;
+    b[120] = r.current_demand_a;
+    b[121] = r.anode_mass_kg;
+    b[122] = r.coating_life_years;
 }
 #[no_mangle]
 pub extern "C" fn dam_acoustics_emf() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = acoustics_emf(&read_params(i), i[925]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.reverberation_s; b[121] = r.blast_ppv_mm_s;
-    b[122] = r.emf_ut; b[123] = r.corona_noise_db;
+    b[120] = r.blast_ppv_mm_s;
 }
 #[no_mangle]
 pub extern "C" fn dam_first_filling() {
@@ -2240,16 +2225,6 @@ pub extern "C" fn dam_first_filling() {
     b[120] = r.duration_months;
     b[121] = r.trigger_displacement_mm;
     b[122] = r.trigger_seepage_l_s;
-}
-#[no_mangle]
-pub extern "C" fn dam_commissioning() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = commissioning_tests(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.gibson_efficiency_percent;
-    b[121] = r.load_rejection_overspeed_percent;
-    b[122] = r.governor_droop_percent;
-    b[123] = r.guarantee_margin_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_concrete_quality() {
@@ -2275,9 +2250,8 @@ pub extern "C" fn dam_fitness() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = fitness_obsolescence(&read_params(i), i[930]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.ffs_margin; b[121] = r.obsolescence_risk;
-    b[122] = r.printed_spare_lead_days;
-    b[123] = r.life_extension_years;
+    b[120] = r.ffs_margin;
+    b[121] = r.obsolescence_risk;
 }
 #[no_mangle]
 pub extern "C" fn dam_wfd() {
@@ -2349,8 +2323,7 @@ pub extern "C" fn dam_diagnostics() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = diagnostics_electrical(&read_params(i), i[937]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.sideband_db; b[121] = r.elcid_ma;
-    b[122] = r.interturn_severity; b[123] = r.broken_bar_count;
+    b[120] = r.sideband_db;
 }
 #[no_mangle]
 pub extern "C" fn dam_furan() {
@@ -2395,9 +2368,7 @@ pub extern "C" fn dam_pump_valve() {
     let r = pump_valve_bearing(&read_params(i), i[942]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.npsh_margin_m;
-    b[121] = r.pat_efficiency_percent;
-    b[122] = r.valve_dissipation_percent;
-    b[123] = r.oil_whirl_hz;
+    b[121] = r.oil_whirl_hz;
 }
 #[no_mangle]
 pub extern "C" fn dam_voltage_stability() {
@@ -2668,9 +2639,6 @@ pub extern "C" fn dam_fire_hydrogen() {
     let r = fire_hydrogen(&read_params(i), i[966]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.fire_load_mj_m2;
-    b[121] = r.explosion_overpressure_kpa;
-    b[122] = r.detection_time_s;
-    b[123] = r.suppression_coverage_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_fatigue() {
@@ -2679,8 +2647,6 @@ pub extern "C" fn dam_fatigue() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.fatigue_score;
     b[121] = r.error_multiplier;
-    b[122] = r.ergonomics_score;
-    b[123] = r.optimal_shift_h;
 }
 #[no_mangle]
 pub extern "C" fn dam_safeguards() {
@@ -2771,17 +2737,14 @@ pub extern "C" fn dam_excitation() {
     b[120] = r.field_current_pu;
     b[121] = r.limiter_margin_percent;
     b[122] = r.diode_failure_risk;
-    b[123] = r.ceiling_voltage_pu;
 }
 #[no_mangle]
 pub extern "C" fn dam_hydrogen_cooling() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = hydrogen_cooling(&read_params(i), i[974]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.purity_percent;
-    b[121] = r.windage_loss_kw;
-    b[122] = r.seal_oil_flow_l_min;
-    b[123] = r.brush_wear_mm_1000h;
+    b[120] = r.windage_loss_kw;
+    b[121] = r.saved_against_air_kw;
 }
 #[no_mangle]
 pub extern "C" fn dam_xlpe() {
@@ -2789,9 +2752,8 @@ pub extern "C" fn dam_xlpe() {
     let r = xlpe_cable(&read_params(i), i[975]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.water_tree_density;
-    b[121] = r.sheath_current_a;
-    b[122] = r.remaining_life_years;
-    b[123] = r.tan_delta;
+    b[121] = r.remaining_life_years;
+    b[122] = r.tan_delta;
 }
 #[no_mangle]
 pub extern "C" fn dam_gis_pd() {
@@ -2810,8 +2772,7 @@ pub extern "C" fn dam_battery_runaway() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.propagation_time_min;
     b[121] = r.peak_temp_c;
-    b[122] = r.second_life_soh_percent;
-    b[123] = r.vent_gas_m3;
+    b[122] = r.vent_gas_m3;
 }
 #[no_mangle]
 pub extern "C" fn dam_floating_solar() {
@@ -2848,9 +2809,8 @@ pub extern "C" fn dam_cores() {
     let r = concrete_cores(&read_params(i), i[981]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.core_strength_mpa;
-    b[121] = r.pullout_strength_mpa;
-    b[122] = r.asr_gel_present;
-    b[123] = r.delamination_percent;
+    b[121] = r.asr_gel_present;
+    b[122] = r.delamination_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_steel_ut() {
@@ -2858,9 +2818,7 @@ pub extern "C" fn dam_steel_ut() {
     let r = steel_ut_bolt(&read_params(i), i[982]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.flaw_size_mm;
-    b[121] = r.bolt_tension_kn;
-    b[122] = r.weld_acceptance_percent;
-    b[123] = r.fatigue_life_years;
+    b[121] = r.fatigue_life_years;
 }
 #[no_mangle]
 pub extern "C" fn dam_bedload() {
@@ -2995,7 +2953,7 @@ pub extern "C" fn dam_europa() {
 
 // ---- Hyper-meta labs ----
 // Inputs 992..1016 (see web/app.js)
-use crate::{cofferdam_closure, problem_soils, fault_rupture, nappe_gate_abrasion, meander_floodplain, rockfall_smoke, gum_uncertainty, ptp_gnss, cosmic_ray_seu, photogrammetry_thermal, inspection_robots, bim5d_cobie, cmaes_diffev, adaptive_timestep, smr_fusion_cooling, otec_wave_current, efuels_methanol, bacterial_graphene, phasechange_aerogel, reinsurance_ils, virtual_water, climate_migration, election_grievance};
+use crate::{cofferdam_closure, problem_soils, fault_rupture, meander_floodplain, rockfall_smoke, gum_uncertainty, cosmic_ray_seu, photogrammetry_thermal, inspection_robots, bim5d_cobie, cmaes_diffev, adaptive_timestep, smr_fusion_cooling, otec_wave_current, efuels_methanol, bacterial_graphene, reinsurance_ils, virtual_water, climate_migration, election_grievance};
 
 #[no_mangle]
 pub extern "C" fn dam_cofferdam_closure() {
@@ -3028,16 +2986,6 @@ pub extern "C" fn dam_fault_rupture() {
     b[123] = r.repair_months;
 }
 #[no_mangle]
-pub extern "C" fn dam_nappe_gate_abrasion() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = nappe_gate_abrasion(&read_params(i), i[995]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.nappe_oscillation_hz;
-    b[121] = r.seal_leakage_l_s;
-    b[122] = r.abrasion_mm_year;
-    b[123] = r.vibration_risk;
-}
-#[no_mangle]
 pub extern "C" fn dam_meander_floodplain() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = meander_floodplain(&read_params(i), i[996]);
@@ -3066,16 +3014,6 @@ pub extern "C" fn dam_gum_uncertainty() {
     b[121] = r.expanded_k2_percent;
     b[122] = r.dominant_contributor;
     b[123] = r.traceability_levels;
-}
-#[no_mangle]
-pub extern "C" fn dam_ptp_gnss() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = ptp_gnss(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.time_offset_ns;
-    b[121] = r.gnss_precision_mm;
-    b[122] = r.total_station_mm;
-    b[123] = r.network_redundancy;
 }
 #[no_mangle]
 pub extern "C" fn dam_cosmic_ray_seu() {
@@ -3175,16 +3113,6 @@ pub extern "C" fn dam_bacterial_graphene() {
     b[123] = r.cost_premium_percent;
 }
 #[no_mangle]
-pub extern "C" fn dam_phasechange_aerogel() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = phasechange_aerogel(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.thermal_storage_mwh;
-    b[121] = r.gallery_temp_swing_c;
-    b[122] = r.insulation_r_value;
-    b[123] = r.payback_years;
-}
-#[no_mangle]
 pub extern "C" fn dam_reinsurance_ils() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = reinsurance_ils(&read_params(i), i[1011]);
@@ -3263,8 +3191,6 @@ pub extern "C" fn dam_cosim() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.fast_steps;
     b[121] = r.slow_steps;
-    b[122] = r.splitting_error_percent;
-    b[123] = r.speedup_factor;
 }
 #[no_mangle]
 pub extern "C" fn dam_interaction_matrix() {
@@ -3967,7 +3893,7 @@ use crate::{bandit_monitoring,     cavitation_erosion, cellular_automata,
     chance_constrained, cfrd_face_slab, contract_for_difference,
     decision_rules, draft_tube_surge, dual_porosity, eye_gaze_access,
     lifeline_tariff, londe_wedge, mann_kendall, misconception_diagnostics,
-    negative_prices, opc_ua_iec61850, optimal_stopping, ordc_scarcity,
+    negative_prices, optimal_stopping, ordc_scarcity,
     peridynamics, plunging_inflow, power_quality, printed_concrete,
     rcc_lift_joint, richards_unsaturated, satellite_tasking,
     sbom_firmware, selective_withdrawal, thrust_bearing,
@@ -4044,7 +3970,6 @@ pub extern "C" fn dam_draft_tube() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.surge_amplitude_m;
     b[121] = r.pulsation_hz;
-    b[122] = r.part_load_limit_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_cavitation_erosion() {
@@ -4061,8 +3986,7 @@ pub extern "C" fn dam_thrust_bearing() {
     let r = thrust_bearing(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.pad_temp_c;
-    b[121] = r.oil_film_um;
-    b[122] = r.load_tonnes;
+    b[121] = r.load_tonnes;
 }
 #[no_mangle]
 pub extern "C" fn dam_power_quality() {
@@ -4193,16 +4117,6 @@ pub extern "C" fn dam_cellular_automata() {
     b[140..572].copy_from_slice(&r.grid);
 }
 #[no_mangle]
-pub extern "C" fn dam_opc_ua() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = opc_ua_iec61850(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.nodes;
-    b[121] = r.subscriptions;
-    b[122] = r.latency_ms;
-    b[123] = r.goose_messages_s;
-}
-#[no_mangle]
 pub extern "C" fn dam_sbom() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = sbom_firmware(&read_params(i));
@@ -4253,7 +4167,7 @@ pub extern "C" fn dam_eye_gaze() {
 // Inputs 1096..1112 (see web/app.js)
 use crate::{asv_bathymetry, bank_erosion, bayesian_optimisation,
     cosmic_neutron, cross_entropy, cyclic_liquefaction, eddy_covariance,
-    ej_mapping, energy_reserve_coopt, gain_scheduling, glacier_flow,
+    ej_mapping, energy_reserve_coopt, glacier_flow,
     governor_deadband, gravel_augmentation, hvdc_link, large_wood,
     lc3_biochar, natech_dragon_king, non_use_values, ostrom_principles,
     paris_crack, polynomial_chaos, quasi_monte_carlo, removal_recovery,
@@ -4357,10 +4271,8 @@ pub extern "C" fn dam_synchronising() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = synchronising(&read_params(i), i[1105]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.voltage_diff_percent;
-    b[121] = r.phase_diff_deg;
-    b[122] = r.slip_hz;
-    b[123] = r.safe;
+    b[120] = r.phase_diff_deg;
+    b[121] = r.safe;
 }
 #[no_mangle]
 pub extern "C" fn dam_water_value() {
@@ -4493,18 +4405,9 @@ pub extern "C" fn dam_smith_predictor() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = smith_predictor(&read_params(i), i[1111]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.delay_compensated_s;
-    b[121] = r.overshoot_reduction_percent;
-    b[122] = r.robustness_margin;
-}
-#[no_mangle]
-pub extern "C" fn dam_gain_scheduling() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = gain_scheduling(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.schedules;
-    b[121] = r.settling_improvement_percent;
-    b[122] = r.gain_range_ratio;
+    b[120] = r.delay_s;
+    b[121] = r.overshoot_plain_percent;
+    b[122] = r.overshoot_smith_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_natech() {
@@ -4984,12 +4887,12 @@ pub extern "C" fn dam_rest_round() {
     let (p, _, _) = read_credibility_context(i);
     let r = rest_round(&p);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.eco_do_real_range[0]; b[121] = r.eco_do_real_range[1];
-    b[122] = r.eco_do_model;
+    b[120..122].copy_from_slice(&r.oxygen_limits_mg_l);
+    b[122] = r.oxygen_min_mg_l;
     b[123..125].copy_from_slice(&r.market_price_cv_real);
     b[125] = r.market_price_cv_model;
-    b[126] = r.stress_real_mpa[0]; b[127] = r.stress_real_mpa[1];
-    b[128] = r.stress_model_mpa;
+    b[126] = r.stress_limit_mpa; b[127] = r.stress_max_mpa;
+    b[128] = r.monticello_published_mpa; b[129] = r.monticello_model_mpa;
 }
 
 
@@ -5589,7 +5492,7 @@ pub extern "C" fn dam_literature_evidence() {
     b[122] = r.market_score;
     b[123] = r.structural_score;
     b[124] = r.upgrade_candidates;
-    b[140..146].copy_from_slice(&r.scores);
+    b[140..145].copy_from_slice(&r.scores);
 }
 
 #[no_mangle]

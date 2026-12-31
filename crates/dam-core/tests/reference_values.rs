@@ -1430,8 +1430,6 @@ fn meta_ultimate_real_solvers() {
 #[test]
 fn meta_ultimate_plant_society() {
     let p = Params::default();
-    let prot = protection_depth(&p, 1.2);
-    assert!(prot.trv_peak_pu > 1.2);
     let earth = earthing_insulation(&p, 300.0);
     assert!(earth.grid_resistance_ohm > 0.0);
     let tt = transformer_thermal(&p, 0.9);
@@ -1444,8 +1442,6 @@ fn meta_ultimate_plant_society() {
     assert!(ac.blast_ppv_mm_s > 0.0);
     let ff = first_filling(&p, 0.6);
     assert!(ff.duration_months > 1.0);
-    let comm = commissioning_tests(&p);
-    assert!(comm.gibson_efficiency_percent > 85.0);
     let cq = concrete_quality(&p, 38.0);
     assert!(cq.acceptance_probability > 0.5);
     let cs = construction_safety(&p, 120.0);
@@ -1488,7 +1484,7 @@ fn post_meta_diagnostics_grid() {
     assert!(uh.uh_peak_m3s > 0.0);
     assert!(uh.uh_ordinates.iter().all(|v| v.is_finite() && *v >= 0.0));
     let pv = pump_valve_bearing(&p, 9.0);
-    assert!(pv.npsh_margin_m > 0.0 && pv.pat_efficiency_percent > 60.0);
+    assert!(pv.npsh_margin_m > 0.0 && pv.oil_whirl_hz > 0.0);
     let vs = voltage_stability(&p, 0.4);
     assert!(vs.collapse_margin_percent > 5.0);
     let auc = auction_market_power(&p, 4.0);
@@ -1565,7 +1561,7 @@ fn trans_meta_types_society() {
     let ts = tsunami_dust_heat(&p, 1.2);
     assert!(ts.surge_m > 2.0);
     let fire = fire_hydrogen(&p, 60.0);
-    assert!(fire.explosion_overpressure_kpa > 10.0);
+    assert!(fire.fire_load_mj_m2 > 180.0);
     let fat = operator_fatigue(&p, 7.0);
     assert!(fat.error_multiplier > 1.5);
     let safe = safeguards_ifc(&p, 0.7);
@@ -1593,7 +1589,8 @@ fn ultra_meta_electrical_field() {
     let ex = excitation_avr(&p, 0.7);
     assert!(ex.field_current_pu > 1.0 && ex.limiter_margin_percent > 0.0);
     let h2 = hydrogen_cooling(&p, 3.0);
-    assert!(h2.purity_percent > 90.0);
+    assert!(h2.windage_loss_kw < hydrogen_cooling(&p, 5.0).windage_loss_kw, "denser gas, more drag");
+    assert!(h2.saved_against_air_kw > 0.0);
     let xlpe = xlpe_cable(&p, 30.0);
     assert!(xlpe.remaining_life_years < 42.0);
     let gis = gis_pd(&p, 1.8);
@@ -1658,16 +1655,12 @@ fn hyper_meta_construction_metrology() {
     assert!(soils.collapse_settlement_mm > 50.0);
     let fault = fault_rupture(&p, 7.0);
     assert!(fault.displacement_m > 0.5);
-    let nappe = nappe_gate_abrasion(&p, 0.5);
-    assert!(nappe.seal_leakage_l_s > 0.0);
     let meander = meander_floodplain(&p, 800.0);
     assert!(meander.floodplain_storage_mm3 > 0.0);
     let rock = rockfall_smoke(&p, 1.5);
     assert!(rock.smoke_pm25 > 50.0);
     let gum = gum_uncertainty(&p, 0.08);
     assert!(gum.expanded_k2_percent > gum.combined_uncertainty_percent);
-    let ptp = ptp_gnss(&p);
-    assert!(ptp.gnss_precision_mm > ptp.total_station_mm);
     let seu = cosmic_ray_seu(&p, 1800.0);
     assert!(seu.altitude_factor > 3.0);
     let photo = photogrammetry_thermal(&p, 0.5);
@@ -1693,8 +1686,6 @@ fn hyper_meta_energy_economy() {
     assert!(efuel.methanol_t_year > 10000.0);
     let mat = bacterial_graphene(&p, 1.0);
     assert!(mat.healing_efficiency_percent > 50.0);
-    let pcm = phasechange_aerogel(&p);
-    assert!(pcm.thermal_storage_mwh > 0.0);
     let reins = reinsurance_ils(&p, 800.0);
     assert!(reins.tower_limit > reins.attachment_point);
     let vw = virtual_water(&p, 0.4);
@@ -1975,8 +1966,6 @@ fn beyond_all_of_it_labs() {
     let ca = cellular_automata(&p, 0.3);
     assert!(ca.vegetation_cover_percent > 0.0);
     assert!(ca.grid.iter().all(|v| *v == 0.0 || *v == 1.0));
-    let opc = opc_ua_iec61850(&p);
-    assert!(opc.nodes > 500.0);
     let sbom = sbom_firmware(&p);
     assert!(sbom.signed_percent > 80.0);
     let sat = satellite_tasking(&p);
@@ -2053,9 +2042,8 @@ fn post_beyond_labs() {
     let ce = cross_entropy(&p);
     assert!(ce.variance_reduction_factor > 100.0);
     let smith = smith_predictor(&p, 25.0);
-    assert!(smith.overshoot_reduction_percent > 30.0);
-    let gs = gain_scheduling(&p);
-    assert!(gs.settling_improvement_percent > 10.0);
+    assert!(smith.overshoot_plain_percent > 10.0 && smith.overshoot_smith_percent < 1.0,
+        "{smith:?}");
     let natech = natech_dragon_king(&p, 0.8);
     assert!(natech.triggered_failures >= 5.0);
     let cn = cosmic_neutron(&p);
@@ -2530,12 +2518,16 @@ fn promotion_batch7_in_unified_solver() {
 #[test]
 fn rest_round_benchmarks() {
     let r = rest_round(&Params::default());
-    assert!(r.eco_do_model >= r.eco_do_real_range[0]
-        && r.eco_do_model <= r.eco_do_real_range[1]);
+    // Design limits: the default plant keeps them, except oxygen for young fish.
+    assert!(r.oxygen_min_mg_l >= r.oxygen_limits_mg_l[0]);
+    assert!(r.stress_max_mpa > 0.0 && r.stress_max_mpa < r.stress_limit_mpa);
     assert!(r.market_price_cv_model >= r.market_price_cv_real[0]
         && r.market_price_cv_model <= r.market_price_cv_real[1]);
-    assert!(r.stress_model_mpa >= r.stress_real_mpa[0]
-        && r.stress_model_mpa <= r.stress_real_mpa[1]);
+    // The ring formula gives the arch the whole load; the trial-load analysis
+    // shares it with the cantilevers, so ours is higher, by under a third.
+    let ratio = r.monticello_model_mpa / r.monticello_published_mpa;
+    println!("Monticello {:.2} against {:.2} MPa", r.monticello_model_mpa, r.monticello_published_mpa);
+    assert!(ratio > 1.0 && ratio < 1.33, "ratio {ratio}");
 }
 
 // ---- Credibility & co-simulation frontier ----
@@ -2809,7 +2801,7 @@ fn literature_evidence_scores_are_graded() {
     let r = literature_evidence(&Params::default());
     assert!(r.scores.iter().all(|s| *s > 0.0 && *s <= 1.0));
     assert!(r.ecology_score > 0.5 && r.structural_score > 0.5);
-    assert!(r.scores[1] > 0.6, "price score {:.2}", r.scores[1]);
+    assert!(r.scores[0] > 0.6, "price score {:.2}", r.scores[0]);
 }
 
 #[test]
@@ -3433,7 +3425,7 @@ fn published_range_checks_use_a_simulated_year() {
     let tall = model_year(&Params { height_m: p.height_m * 1.5,
         base_width_m: p.base_width_m * 1.5, ..p });
     assert!(tall.max_stress_mpa > y.max_stress_mpa);
-    assert_eq!(rest_round(&p).stress_model_mpa, y.max_stress_mpa);
+    assert_eq!(rest_round(&p).stress_max_mpa, y.max_stress_mpa);
     // The storage curve V = h^2.6 fixes the mean depth at 1/2.6 of the maximum.
     approx(mechanism_validation().model_mean_depth_ratio, 1.0 / 2.6, 1e-6, "mean depth");
     approx(mechanism_validation().evap_model_desert_m_yr, 1.594, 0.002, "desert evaporation");

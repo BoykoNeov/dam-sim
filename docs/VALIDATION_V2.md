@@ -27,16 +27,36 @@ Screening model; not design sign-off.
   (80.0 mm vs exact 133.3); hex20 element 101.9 mm.
 - Gravity-wall geometry bug found via Coulee preset and fixed.
 
-## Published ranges (31 December 2026)
-One simulated year of the default plant, not typed values:
-- lowest dissolved oxygen 6.9 mg/L, published 5-10: inside.
-- highest stress 3.1 MPa, published 3-8: inside, at the low end.
-- hourly spot-price variation 0.55 of the mean, German prices 2019-2026 0.41-0.76:
+## Published figures (31 December 2026)
+One simulated year of the default plant, not typed values.
+
+Compared with real figures:
+- Hourly spot-price variation 0.55 of the mean, German prices 2019-2026 0.41-0.76:
   inside. The spot model is fitted to the odd years. The even years, left out of
   the fit, average 0.63; their dearest 42% of hours average 1.52 times the mean,
   the model's 1.50. The merit-order market, not fitted, gives 0.50.
-- The oxygen and stress ranges have no source recorded in this repository. The
-  earlier price figure of 0.8 had none either, and real data did not support it.
+- Arch stress of Monticello Dam: 4.8 MPa from our ring formula, 3.9 MPa (566 psi)
+  in the Bureau of Reclamation's complete trial-load analysis, 23% too high. This
+  is a rough comparison. Our formula gives the arch the whole water load; theirs
+  shares it with the cantilevers and adds an earthquake and temperature.
+  Source: Design Manual for Concrete Arch Dams, 1977, figures B-2, B-3 and F-11,
+  https://www.damtoolbox.org/images/3/3b/Design_of_Arch_Dams.pdf
+
+Compared with limits, which say whether a plant is acceptable, not whether the
+model is right:
+- Lowest dissolved oxygen 6.9 mg/L. EPA one-day minimum for coldwater fish: 4 for
+  grown fish (met), 8 for eggs and young (missed).
+  https://www.epa.gov/system/files/documents/2021-07/parameter-factsheet_do.pdf
+- Highest stress 3.1 MPa. Reclamation allows a third of the strength, at most
+  10.3 MPa (1,500 psi), under usual loads (section 3-18): met.
+
+The earlier ranges, 5-10 mg/L and 3-8 MPa, had no source and are gone. Measured
+oxygen below seven real dams (`data/oxygen-below-dams-usgs-2015-2024.csv`) falls
+to anywhere from 0 to 10.7 mg/L at its yearly lowest, so it cannot test the
+oxygen model without the details of each dam.
+
+The evidence scores still use ranges for sediment, evaporation and capacity
+factor that have no source recorded in this repository.
 
 ## Passport
 - 158 entries: 12 real-case, 46 benchmarked, 76 plausible,

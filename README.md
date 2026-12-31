@@ -333,9 +333,9 @@ Four event labs under the readouts, all computed in the Rust core:
   flow (real iterative solver, mismatch <1e-9), DC-OPF/LMP, FD
   groundwater solver + Theis, Streeter-Phelps/Vollenweider, FORM
   reliability, Sellmeijer piping + chloride diffusion, CPM schedule,
-  L-moments/PHABSIM; generator protection/TRV/SSR, earthing IEEE 80,
+  L-moments/PHABSIM; earthing,
   transformer thermal ageing, cathodic/coating, acoustics/EMF;
-  first filling, Gibson commissioning, concrete acceptance/NDT,
+  first filling, concrete acceptance/NDT,
   construction safety, fitness/obsolescence; WFD
   status, species connectivity, distributional CBA, risk-perception
   A/B, particle filter/data quality, IEC 62443/model cards. Product:
@@ -384,12 +384,11 @@ Four event labs under the readouts, all computed in the Rust core:
   feature flags, FAQ/manual export.
 
 - **Hyper-meta (all items, 29 Dec 2026)** — cofferdam/river closure,
-  problem soils, fault rupture, nappe/seals/abrasion, meander/
-  floodplain, rockfall/smoke; GUM uncertainty, PTP/GNSS, cosmic-ray
+  problem soils, fault rupture, meander/
+  floodplain, rockfall/smoke; GUM uncertainty, cosmic-ray
   SEU, photogrammetry/thermal, inspection robots, BIM 5D/COBie,
   CMA-ES/DE, adaptive timestepping; SMR/fusion cooling, OTEC/wave/
-  current, e-fuels, bacterial/graphene concrete, phase-change/
-  aerogel; reinsurance, virtual water,
+  current, e-fuels, bacterial/graphene concrete; reinsurance, virtual water,
   climate migration, election/grievance.
   Product: projection-mapping show, citation/preregistration,
   replication pack, synthetic data/dictionary, SSO/API/billing
@@ -441,7 +440,7 @@ Four event labs under the readouts, all computed in the Rust core:
   negative prices, VPP, lifeline tariffs, water-law regimes,
   decision rules; bandits, optimal stopping,
   chance-constrained, Mann-Kendall, peridynamics, cellular automata;
-  OPC UA/IEC 61850, SBOM, satellite tasking, printed concrete,
+  SBOM, satellite tasking, printed concrete,
   misconception diagnostics, eye-gaze access.
 
 - **Post-beyond round (30 Dec 2026)** — Saint-Venant routing,
@@ -451,7 +450,7 @@ Four event labs under the readouts, all computed in the Rust core:
   co-optimisation; gravel/wood/trap-and-haul, removal recovery,
   solastalgia, EJ mapping, non-use values, Ostrom checker;
   polynomial chaos, QMC, Bayesian optimisation, cross-entropy,
-  Smith predictor, gain scheduling, Natech/dragon-king; branching
+  Smith predictor, Natech/dragon-king; branching
   narrative, audio tour, design voting, generative data art,
   virtual field trip, lab notebook, theme builder; cosmic-ray
   neutrons, eddy covariance, ASV bathymetry, LC3/biochar.

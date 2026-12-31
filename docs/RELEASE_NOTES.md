@@ -1,3 +1,18 @@
+# Sourced oxygen and stress checks, plant and electrical labs (31 December 2026)
+Typed-in outputs fall from 360 to 294.
+- **Oxygen and stress:** the ranges 5-10 mg/L and 3-8 MPa had no source. The page
+  now uses EPA oxygen criteria and Reclamation's allowable stress, and compares
+  our arch formula with Reclamation's analysis of Monticello Dam (23% too high).
+  Oxygen no longer counts towards the evidence scores.
+- **Calculated instead of typed:** hydrogen-cooling loss, the load a transformer
+  can carry at normal ageing, spare machines, oil-whirl speed, and overshoot with
+  and without a Smith predictor (a simulated control loop).
+- **Removed, nothing calculated them:** the labs commissioning tests, gain
+  scheduling, generator protection, nappe/seals/abrasion, OPC UA, phase-change
+  and PTP/GNSS; and single figures such as corrosion class, bolt tension, sheath
+  current, oil film, explosion pressure and shift-roster scores.
+- Output positions moved in the changed labs.
+
 # Real price data, and typed-in finance and energy results (31 December 2026)
 Typed-in outputs fall from 430 to 360.
 - **Hourly prices:** the spot tier follows a profile fitted to German day-ahead

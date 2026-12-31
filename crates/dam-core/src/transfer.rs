@@ -389,12 +389,14 @@ pub struct LiteratureEvidence {
     pub market_score: f64,
     pub structural_score: f64,
     pub upgrade_candidates: f64,
-    pub scores: [f64; 6],
+    pub scores: [f64; 5],
 }
 
-/// Score ecology/market/structural layers against published reference
-/// ranges (DO 5-10 mg/L, German hourly price variation 0.41-0.76, arch stress 3-8 MPa, plus
-/// sediment, evaporation and capacity-factor benchmarks).  A layer is
+/// Score ecology/market/structural layers against reference figures: German
+/// hourly price variation, Reclamation's stress analysis of Monticello Dam, and
+/// ranges for sediment, evaporation and capacity factor whose sources are not
+/// recorded.  Oxygen is not scored: yearly lows measured below real dams run
+/// from about 1 to 11 mg/L, so no modelled value could fail.  A layer is
 /// an upgrade candidate only if its score clears 0.8; the passport
 /// grade itself changes only with site data, so this reports
 /// candidates, not automatic upgrades.
@@ -410,17 +412,17 @@ pub fn literature_evidence(p: &Params) -> LiteratureEvidence {
     // Model side: one simulated year of this plant.
     let y = crate::model_year(p);
     let scores = [
-        in_range(y.do_min_mg_l, 5.0, 10.0),
         in_range(y.price_cv, crate::prices::REAL_PRICE_VARIATION[0],
             crate::prices::REAL_PRICE_VARIATION[1]),
-        in_range(y.max_stress_mpa, 3.0, 8.0),
+        // 1 for a perfect match, 0 when the error is as large as the figure.
+        (1.0 - (crate::monticello_stress_mpa() / crate::MONTICELLO_STRESS_MPA - 1.0).abs()).max(0.0),
         in_range(y.sediment_pct, 0.05, 0.6),
         in_range(y.evaporation_m, 1.2, 2.4),
         in_range(y.capacity_factor, 0.15, 0.75),
     ];
-    let ecology = (scores[0] + scores[3]) / 2.0;
-    let market = (scores[1] + scores[5]) / 2.0;
-    let structural = (scores[2] + scores[4]) / 2.0;
+    let ecology = scores[2];
+    let market = (scores[0] + scores[4]) / 2.0;
+    let structural = (scores[1] + scores[3]) / 2.0;
     let layers = [ecology, market, structural];
     let candidates = layers.iter()
         .filter(|s| **s >= 0.8).count() as f64;

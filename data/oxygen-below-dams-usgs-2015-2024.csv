@@ -1,0 +1,20 @@
+usgs_site,name,year,days,lowest_daily_minimum_mg_l
+02168504,"Saluda River below Lake Murray Dam, SC",2015,361,0.9
+02168504,"Saluda River below Lake Murray Dam, SC",2016,366,1.4
+02168504,"Saluda River below Lake Murray Dam, SC",2017,362,0.8
+02168504,"Saluda River below Lake Murray Dam, SC",2018,365,0.9
+02168504,"Saluda River below Lake Murray Dam, SC",2019,356,1.0
+02168504,"Saluda River below Lake Murray Dam, SC",2020,365,0.1
+02168504,"Saluda River below Lake Murray Dam, SC",2021,356,2.8
+02168504,"Saluda River below Lake Murray Dam, SC",2022,363,2.0
+02168504,"Saluda River below Lake Murray Dam, SC",2023,365,1.8
+02168504,"Saluda River below Lake Murray Dam, SC",2024,366,0.4
+02334430,"Chattahoochee River at Buford Dam, GA",2024,363,1.9
+07053450,"White River below Table Rock Dam, MO",2022,360,0.0
+09510000,"Verde River below Bartlett Dam, AZ",2024,318,5.3
+14149011,"MF Willamette River below Lookout Point Dam, OR",2024,365,6.2
+14158850,"McKenzie River below Trail Bridge Dam, OR",2021,350,10.5
+14158850,"McKenzie River below Trail Bridge Dam, OR",2022,363,10.6
+14158850,"McKenzie River below Trail Bridge Dam, OR",2023,365,10.5
+14158850,"McKenzie River below Trail Bridge Dam, OR",2024,366,10.7
+14186200,"Middle Santiam River below Green Peter Dam, OR",2024,366,8.4

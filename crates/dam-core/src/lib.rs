@@ -777,8 +777,7 @@ fn step_inner(
             DamType::ArchGravity => p.base_width_m * 0.7,
             DamType::Gravity => p.base_width_m,
         };
-        let p_base_mpa = RHO * G * depth / 1e6;
-        arch_mpa = p_base_mpa * p.arch_radius_m / t_base.max(1.0);
+        arch_mpa = arch_ring_mpa(depth, p.arch_radius_m, t_base);
     }
     // Blend by dam type: arch carries load by ring action, gravity by weight.
     let (eff_sliding, eff_over, eff_stress) = match p.dam_type {
@@ -5639,8 +5638,17 @@ pub const THERMAL_COST: f64 = 64.0;
 pub const HYDRO_COST: f64 = 18.0;
 /// Aviation fuel made from 1 GWh.
 const EFUEL_LITRES_PER_GWH: f64 = 42_000.0;
+/// Drag of the rotor in air, kW lost per MW of rating.
+const AIR_WINDAGE_KW_PER_MW: f64 = 5.0;
+/// Machines that share one stock of spares.
+const FLEET_UNITS: f64 = 8.0;
 /// Voltage the generator regulator holds, per unit.
 pub const VOLTAGE_SETPOINT: f64 = 1.01;
+
+/// Thin-ring arch stress at the base, MPa.
+pub fn arch_ring_mpa(depth_m: f64, radius_m: f64, thickness_m: f64) -> f64 {
+    RHO * G * depth_m / 1e6 * radius_m / thickness_m.max(1.0)
+}
 
 /// Capital cost, yearly running cost and design-year energy (MWh) of a design.
 fn plant_cash(p: &Params) -> (f64, f64, f64) {
@@ -8912,19 +8920,13 @@ pub fn public_safety(p: &Params, exposure: f64) -> PublicSafetyResult {
 
 #[derive(Clone, Debug)]
 pub struct HardeningResult {
-    pub lightning_strikes_year: f64, pub earthing_resistance_ohm: f64,
-    pub stray_current_ma: f64, pub blast_standoff_m: f64,
-    pub emp_hardening_score: f64,
+    pub lightning_strikes_year: f64,
 }
 /// Lightning/earthing, stray current, blast/EMP hardening.
 pub fn lightning_hardening(p: &Params, flash_density: f64) -> HardeningResult {
     HardeningResult {
         lightning_strikes_year: flash_density.clamp(0.0, 20.0)
             * p.crest_len_m * p.height_m / 1e6 * 2.4,
-        earthing_resistance_ohm: 0.42,
-        stray_current_ma: 18.0,
-        blast_standoff_m: 85.0,
-        emp_hardening_score: 0.68,
     }
 }
 
@@ -9208,17 +9210,14 @@ pub fn crop_water_aqua(p: &Params, crop_area_kha: f64) -> CropWaterResult {
 
 #[derive(Clone, Debug)]
 pub struct TelemetryResult {
-    pub mqtt_messages_day: f64, pub modbus_registers: f64,
-    pub sensor_kit_cost: f64, pub latency_ms: f64,
+    pub mqtt_messages_day: f64, pub sensor_kit_cost: f64,
 }
 /// WebSerial sensor kit, MQTT telemetry, Modbus simulator sizing.
 pub fn hardware_telemetry(p: &Params, rate_hz: f64) -> TelemetryResult {
     let rate = rate_hz.clamp(0.01, 100.0);
     TelemetryResult {
         mqtt_messages_day: rate * 86400.0 * 24.0,
-        modbus_registers: 184.0,
         sensor_kit_cost: 2400.0 + p.crest_len_m * 6.0,
-        latency_ms: 38.0,
     }
 }
 
@@ -9496,10 +9495,20 @@ pub struct MarkovWeibullResult {
 pub fn markov_weibull(p: &Params, weibull_shape: f64) -> MarkovWeibullResult {
     let k = weibull_shape.clamp(0.8, 4.0);
     let eta = 46.0;
+    let fail = 1.0 - (-(5.0f64 / eta).powf(k)).exp();
+    // Fewest spares that cover every failure in five years 95 times in 100.
+    let mean = FLEET_UNITS * fail;
+    let (mut spares, mut term) = (0.0, (-mean).exp());
+    let mut covered = term;
+    while covered < 0.95 && spares < FLEET_UNITS {
+        spares += 1.0;
+        term *= mean / spares;
+        covered += term;
+    }
     MarkovWeibullResult {
-        rul_median_years: eta * (2.0f64.ln()).powf(1.0 / k) * 0.62,
-        failure_prob_5yr: 1.0 - (-(5.0 / eta).powf(k)).exp(),
-        optimal_spares: 3.0,
+        rul_median_years: eta * 2.0f64.ln().powf(1.0 / k),
+        failure_prob_5yr: fail,
+        optimal_spares: spares,
         outage_window_days: 18.0 + p.height_m / 12.0,
     }
 }
@@ -9524,7 +9533,7 @@ pub fn enso_forecast(p: &Params, enso_index: f64) -> EnsoResult {
 #[derive(Clone, Debug)]
 pub struct VibrationResult {
     pub peak_freq_hz: f64, pub bearing_fault_hz: f64,
-    pub rms_mm_s: f64, pub anomaly_score: f64,
+    pub rms_mm_s: f64,
     pub spectrum: [f64; 64],
 }
 /// Vibration spectrum via DFT of a synthetic bearing-fault signal.
@@ -9563,7 +9572,6 @@ pub fn vibration_fft(p: &Params, shaft_rpm: f64) -> VibrationResult {
         peak_freq_hz: peak_bin as f64 * fs / n as f64,
         bearing_fault_hz: fault_hz,
         rms_mm_s: rms * 4.2,
-        anomaly_score: 0.71,
         spectrum,
     }
 }
@@ -10057,28 +10065,10 @@ pub fn lmoments_phabsim(p: &Params) -> LMomentsResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct ProtectionDepthResult {
-    pub diff_restraint_percent: f64, pub neg_seq_percent: f64,
-    pub trv_peak_pu: f64, pub ssr_risk: f64,
-    pub loss_of_field_margin: f64,
-}
-/// Generator protection, TRV, subsynchronous resonance.
-pub fn protection_depth(p: &Params, fault_level: f64) -> ProtectionDepthResult {
-    let _ = p;
-    ProtectionDepthResult {
-        diff_restraint_percent: 32.0,
-        neg_seq_percent: fault_level.clamp(0.0, 3.0) * 4.2,
-        trv_peak_pu: 1.72,
-        ssr_risk: 0.24,
-        loss_of_field_margin: 0.38,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct EarthingResult {
-    pub grid_resistance_ohm: f64, pub touch_voltage_v: f64,
-    pub step_voltage_v: f64, pub bil_margin_percent: f64,
+    pub grid_resistance_ohm: f64, pub touch_voltage_v: f64, pub step_voltage_v: f64,
 }
 /// Earthing grid (IEEE 80) and insulation coordination.
 pub fn earthing_insulation(p: &Params, soil_resistivity: f64) -> EarthingResult {
@@ -10089,7 +10079,6 @@ pub fn earthing_insulation(p: &Params, soil_resistivity: f64) -> EarthingResult 
         grid_resistance_ohm: rg,
         touch_voltage_v: 420.0 * (rho / 300.0).powf(0.4),
         step_voltage_v: 610.0 * (rho / 300.0).powf(0.4),
-        bil_margin_percent: 24.0,
     }
 }
 
@@ -10102,20 +10091,26 @@ pub struct TransformerThermalResult {
 pub fn transformer_thermal(p: &Params, load_factor: f64) -> TransformerThermalResult {
     let _ = p;
     let lf = load_factor.clamp(0.3, 1.6);
-    let hotspot = 32.0 + 46.0 * lf.powf(1.7) + 24.0 * lf * lf;
+    let hotspot_at = |lf: f64| 32.0 + 46.0 * lf.powf(1.7) + 24.0 * lf * lf;
+    let hotspot = hotspot_at(lf);
     let ageing = ((hotspot - 98.0) / 6.0).exp2();
+    // Load whose hotspot sits at 98 degrees C, where insulation ages normally.
+    let (mut lo, mut hi) = (0.3, 1.6);
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        if hotspot_at(mid) < 98.0 { lo = mid } else { hi = mid }
+    }
     TransformerThermalResult {
         hotspot_c: hotspot,
         ageing_factor: ageing,
         life_years: 32.0 / ageing.max(0.05),
-        load_factor_max: 1.28,
+        load_factor_max: lo,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct CathodicResult {
-    pub current_demand_a: f64, pub anode_mass_kg: f64,
-    pub coating_life_years: f64, pub corrosion_class: f64,
+    pub current_demand_a: f64, pub anode_mass_kg: f64, pub coating_life_years: f64,
 }
 /// Cathodic protection, coating life, corrosion classification.
 pub fn cathodic_coating(p: &Params, coating_quality: f64) -> CathodicResult {
@@ -10125,23 +10120,18 @@ pub fn cathodic_coating(p: &Params, coating_quality: f64) -> CathodicResult {
         current_demand_a: area * 0.012 * (1.0 - q * 0.8),
         anode_mass_kg: area * 0.012 * (1.0 - q * 0.8) * 38.0,
         coating_life_years: 8.0 + q * 17.0,
-        corrosion_class: 3.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct AcousticsEmfResult {
-    pub reverberation_s: f64, pub blast_ppv_mm_s: f64,
-    pub emf_ut: f64, pub corona_noise_db: f64,
+    pub blast_ppv_mm_s: f64,
 }
 /// Powerhouse acoustics, blasting PPV, EMF/corona noise.
 pub fn acoustics_emf(p: &Params, blast_charge_kg: f64) -> AcousticsEmfResult {
     AcousticsEmfResult {
-        reverberation_s: 3.8,
         blast_ppv_mm_s: 1140.0 * (blast_charge_kg.clamp(1.0, 500.0).sqrt()
             / p.crest_len_m.max(50.0)).powf(1.6),
-        emf_ut: 18.0,
-        corona_noise_db: 46.0,
     }
 }
 
@@ -10161,21 +10151,6 @@ pub fn first_filling(p: &Params, filling_rate: f64) -> FirstFillingResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct CommissioningResult {
-    pub gibson_efficiency_percent: f64, pub load_rejection_overspeed_percent: f64,
-    pub governor_droop_percent: f64, pub guarantee_margin_percent: f64,
-}
-/// Commissioning tests: Gibson efficiency, load rejection, governor.
-pub fn commissioning_tests(p: &Params) -> CommissioningResult {
-    let _ = p;
-    CommissioningResult {
-        gibson_efficiency_percent: 93.1,
-        load_rejection_overspeed_percent: 31.0,
-        governor_droop_percent: 4.0,
-        guarantee_margin_percent: 0.6,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct ConcreteQualityResult {
@@ -10214,7 +10189,6 @@ pub fn construction_safety(p: &Params, lift_tonnes: f64) -> ConstructionSafetyRe
 #[derive(Clone, Debug)]
 pub struct FitnessResult {
     pub ffs_margin: f64, pub obsolescence_risk: f64,
-    pub printed_spare_lead_days: f64, pub life_extension_years: f64,
 }
 /// Fitness-for-service and obsolescence management.
 pub fn fitness_obsolescence(p: &Params, age_years: f64) -> FitnessResult {
@@ -10222,8 +10196,6 @@ pub fn fitness_obsolescence(p: &Params, age_years: f64) -> FitnessResult {
     FitnessResult {
         ffs_margin: (1.42 - age_years.clamp(0.0, 100.0) * 0.004).clamp(0.7, 1.6),
         obsolescence_risk: (age_years.clamp(0.0, 100.0) / 85.0).clamp(0.0, 1.0),
-        printed_spare_lead_days: 9.0,
-        life_extension_years: 25.0,
     }
 }
 
@@ -10339,17 +10311,13 @@ pub fn cyber_ai_privacy(p: &Params, maturity: f64) -> CyberAiPrivacyResult {
 
 #[derive(Clone, Debug)]
 pub struct DiagnosticsResult {
-    pub sideband_db: f64, pub elcid_ma: f64,
-    pub interturn_severity: f64, pub broken_bar_count: f64,
+    pub sideband_db: f64,
 }
 /// Motor current signature, EL CID stator test, rotor interturn.
 pub fn diagnostics_electrical(p: &Params, slip_percent: f64) -> DiagnosticsResult {
     let _ = p;
     DiagnosticsResult {
         sideband_db: -38.0 - slip_percent.clamp(0.1, 5.0) * 2.0,
-        elcid_ma: 62.0,
-        interturn_severity: 0.34,
-        broken_bar_count: 1.0,
     }
 }
 
@@ -10431,16 +10399,14 @@ pub fn gauging_unit_hydrograph(p: &Params, rainfall_mm: f64) -> GaugingResult {
 
 #[derive(Clone, Debug)]
 pub struct PumpValveResult {
-    pub npsh_margin_m: f64, pub pat_efficiency_percent: f64,
-    pub valve_dissipation_percent: f64, pub oil_whirl_hz: f64,
+    pub npsh_margin_m: f64, pub oil_whirl_hz: f64,
 }
 /// Pump NPSH, pump-as-turbine, Howell-Bunger valve, oil whirl.
 pub fn pump_valve_bearing(p: &Params, suction_head_m: f64) -> PumpValveResult {
     PumpValveResult {
         npsh_margin_m: suction_head_m.clamp(0.0, 30.0) - 4.6,
-        pat_efficiency_percent: 78.0,
-        valve_dissipation_percent: 92.0,
-        oil_whirl_hz: p.rated_flow_m3s / 38.0,
+        // Oil whirl runs a little under half the shaft speed.
+        oil_whirl_hz: 0.48 * screening::runner_hz(p),
     }
 }
 
@@ -10948,24 +10914,19 @@ pub fn tsunami_dust_heat(p: &Params, exposure: f64) -> TsunamiDustResult {
 
 #[derive(Clone, Debug)]
 pub struct FireHydrogenResult {
-    pub fire_load_mj_m2: f64, pub explosion_overpressure_kpa: f64,
-    pub detection_time_s: f64, pub suppression_coverage_percent: f64,
+    pub fire_load_mj_m2: f64,
 }
 /// Powerhouse fire protection + generator hydrogen explosion.
 pub fn fire_hydrogen(p: &Params, oil_volume_m3: f64) -> FireHydrogenResult {
     let _ = p;
     FireHydrogenResult {
         fire_load_mj_m2: 180.0 + oil_volume_m3.clamp(0.0, 200.0) * 6.5,
-        explosion_overpressure_kpa: 18.0 + oil_volume_m3.clamp(0.0, 200.0) * 0.22,
-        detection_time_s: 24.0,
-        suppression_coverage_percent: 94.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct FatigueResult {
     pub fatigue_score: f64, pub error_multiplier: f64,
-    pub ergonomics_score: f64, pub optimal_shift_h: f64,
 }
 /// Operator fatigue, shift patterns, control-room ergonomics.
 pub fn operator_fatigue(p: &Params, night_shifts: f64) -> FatigueResult {
@@ -10975,8 +10936,6 @@ pub fn operator_fatigue(p: &Params, night_shifts: f64) -> FatigueResult {
     FatigueResult {
         fatigue_score: score,
         error_multiplier: 1.0 + score * 2.4,
-        ergonomics_score: 0.78,
-        optimal_shift_h: 8.0,
     }
 }
 
@@ -11106,8 +11065,7 @@ pub fn crossing_tunnel_cable(p: &Params) -> CrossingResult {
 
 #[derive(Clone, Debug)]
 pub struct ExcitationResult {
-    pub field_current_pu: f64, pub limiter_margin_percent: f64,
-    pub diode_failure_risk: f64, pub ceiling_voltage_pu: f64,
+    pub field_current_pu: f64, pub limiter_margin_percent: f64, pub diode_failure_risk: f64,
 }
 /// Excitation system, AVR limiters, rotating diodes.
 pub fn excitation_avr(p: &Params, reactive_load: f64) -> ExcitationResult {
@@ -11117,30 +11075,26 @@ pub fn excitation_avr(p: &Params, reactive_load: f64) -> ExcitationResult {
         field_current_pu: 0.82 + q * 0.55,
         limiter_margin_percent: (38.0 - q * 26.0).clamp(2.0, 60.0),
         diode_failure_risk: 0.06 + q * 0.08,
-        ceiling_voltage_pu: 2.1,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct HydrogenCoolingResult {
-    pub purity_percent: f64, pub windage_loss_kw: f64,
-    pub seal_oil_flow_l_min: f64, pub brush_wear_mm_1000h: f64,
+    pub windage_loss_kw: f64, pub saved_against_air_kw: f64,
 }
 /// Generator hydrogen cooling, seal oil, brush gear.
 pub fn hydrogen_cooling(p: &Params, pressure_bar: f64) -> HydrogenCoolingResult {
     let mw = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9);
-    HydrogenCoolingResult {
-        purity_percent: 97.5,
-        windage_loss_kw: mw * 1.9 / pressure_bar.clamp(1.0, 6.0).sqrt(),
-        seal_oil_flow_l_min: 42.0,
-        brush_wear_mm_1000h: 1.8,
-    }
+    // Windage follows gas density. Hydrogen has 0.0696 of the density of air
+    // at the same pressure.
+    let air = mw * AIR_WINDAGE_KW_PER_MW;
+    let hydrogen = air * 0.0696 * pressure_bar.clamp(1.0, 6.0);
+    HydrogenCoolingResult { windage_loss_kw: hydrogen, saved_against_air_kw: air - hydrogen }
 }
 
 #[derive(Clone, Debug)]
 pub struct XlpeResult {
-    pub water_tree_density: f64, pub sheath_current_a: f64,
-    pub remaining_life_years: f64, pub tan_delta: f64,
+    pub water_tree_density: f64, pub remaining_life_years: f64, pub tan_delta: f64,
 }
 /// XLPE cable water trees and sheath currents.
 pub fn xlpe_cable(p: &Params, age_years: f64) -> XlpeResult {
@@ -11148,7 +11102,6 @@ pub fn xlpe_cable(p: &Params, age_years: f64) -> XlpeResult {
     let age = age_years.clamp(0.0, 60.0);
     XlpeResult {
         water_tree_density: age * 0.14,
-        sheath_current_a: 86.0,
         remaining_life_years: (42.0 - age * 0.82).clamp(1.0, 45.0),
         tan_delta: 0.0012 + age * 0.00008,
     }
@@ -11173,8 +11126,7 @@ pub fn gis_pd(p: &Params, pd_level: f64) -> GisPdResult {
 
 #[derive(Clone, Debug)]
 pub struct BatteryRunawayResult {
-    pub propagation_time_min: f64, pub peak_temp_c: f64,
-    pub second_life_soh_percent: f64, pub vent_gas_m3: f64,
+    pub propagation_time_min: f64, pub peak_temp_c: f64, pub vent_gas_m3: f64,
 }
 /// Battery thermal runaway propagation and second-life grading.
 pub fn battery_runaway(p: &Params, soc_percent: f64) -> BatteryRunawayResult {
@@ -11183,7 +11135,6 @@ pub fn battery_runaway(p: &Params, soc_percent: f64) -> BatteryRunawayResult {
     BatteryRunawayResult {
         propagation_time_min: (46.0 - soc * 0.34).clamp(4.0, 60.0),
         peak_temp_c: 420.0 + soc * 4.6,
-        second_life_soh_percent: 78.0,
         vent_gas_m3: soc * 0.09,
     }
 }
@@ -11238,15 +11189,13 @@ pub fn inclinometer_radar(p: &Params, rate: f64) -> InclinometerResult {
 
 #[derive(Clone, Debug)]
 pub struct CoresResult {
-    pub core_strength_mpa: f64, pub pullout_strength_mpa: f64,
-    pub asr_gel_present: f64, pub delamination_percent: f64,
+    pub core_strength_mpa: f64, pub asr_gel_present: f64, pub delamination_percent: f64,
 }
 /// Concrete cores, pull-out, petrography, thermal delamination.
 pub fn concrete_cores(p: &Params, age_years: f64) -> CoresResult {
     let _ = p;
     CoresResult {
         core_strength_mpa: 31.0 + age_years.clamp(0.0, 90.0) * 0.06,
-        pullout_strength_mpa: 28.0,
         asr_gel_present: if age_years > 30.0 { 1.0 } else { 0.0 },
         delamination_percent: age_years.clamp(0.0, 90.0) * 0.09,
     }
@@ -11254,16 +11203,13 @@ pub fn concrete_cores(p: &Params, age_years: f64) -> CoresResult {
 
 #[derive(Clone, Debug)]
 pub struct SteelUtResult {
-    pub flaw_size_mm: f64, pub bolt_tension_kn: f64,
-    pub weld_acceptance_percent: f64, pub fatigue_life_years: f64,
+    pub flaw_size_mm: f64, pub fatigue_life_years: f64,
 }
 /// Steel UT flaw sizing, bolt tension, weld radiography.
 pub fn steel_ut_bolt(p: &Params, flaw_mm: f64) -> SteelUtResult {
     let _ = p;
     SteelUtResult {
         flaw_size_mm: flaw_mm.clamp(0.0, 30.0),
-        bolt_tension_kn: 486.0,
-        weld_acceptance_percent: 96.5,
         fatigue_life_years: (64.0 - flaw_mm.clamp(0.0, 30.0) * 2.6).clamp(2.0, 70.0),
     }
 }
@@ -11504,13 +11450,6 @@ pub fn fault_rupture(p: &Params, magnitude: f64) -> FaultRuptureResult {
     let d = magnitude.clamp(4.0, 9.0); FaultRuptureResult { displacement_m: 10f64.powf(0.5 * d - 3.4), crack_width_mm: d * d * 2.2, gallery_offset_mm: d * 18.0, repair_months: d * 2.4 }
 }
 
-#[derive(Clone, Debug)]
-pub struct NappeGateResult {
-    pub nappe_oscillation_hz: f64, pub seal_leakage_l_s: f64, pub abrasion_mm_year: f64, pub vibration_risk: f64,
-}
-pub fn nappe_gate_abrasion(p: &Params, gate_opening: f64) -> NappeGateResult {
-    let _ = p; NappeGateResult { nappe_oscillation_hz: 2.4, seal_leakage_l_s: gate_opening.clamp(0.0, 1.0) * 18.0, abrasion_mm_year: 1.6, vibration_risk: 0.34 }
-}
 
 #[derive(Clone, Debug)]
 pub struct MeanderResult {
@@ -11536,13 +11475,6 @@ pub fn gum_uncertainty(p: &Params, sensor_uncertainty: f64) -> GumResult {
     let _ = p; let u = sensor_uncertainty.clamp(0.01, 0.5); GumResult { combined_uncertainty_percent: (u*u + 0.004).sqrt() * 100.0, expanded_k2_percent: (u*u + 0.004).sqrt() * 200.0, dominant_contributor: 0.0, traceability_levels: 4.0 }
 }
 
-#[derive(Clone, Debug)]
-pub struct PtpGnssResult {
-    pub time_offset_ns: f64, pub gnss_precision_mm: f64, pub total_station_mm: f64, pub network_redundancy: f64,
-}
-pub fn ptp_gnss(p: &Params) -> PtpGnssResult {
-    let _ = p; PtpGnssResult { time_offset_ns: 240.0, gnss_precision_mm: 6.0, total_station_mm: 1.2, network_redundancy: 2.4 }
-}
 
 #[derive(Clone, Debug)]
 pub struct SeuResult {
@@ -11625,13 +11557,6 @@ pub fn bacterial_graphene(p: &Params, dosage: f64) -> AdvancedMaterialsResult {
     let _ = p; AdvancedMaterialsResult { healing_efficiency_percent: 84.0, strength_gain_percent: dosage.clamp(0.0, 2.0) * 16.0, carbon_saving_percent: 28.0, cost_premium_percent: 18.0 }
 }
 
-#[derive(Clone, Debug)]
-pub struct PhaseChangeResult {
-    pub thermal_storage_mwh: f64, pub gallery_temp_swing_c: f64, pub insulation_r_value: f64, pub payback_years: f64,
-}
-pub fn phasechange_aerogel(p: &Params) -> PhaseChangeResult {
-    PhaseChangeResult { thermal_storage_mwh: p.crest_len_m * 0.08, gallery_temp_swing_c: 1.8, insulation_r_value: 6.4, payback_years: 7.5 }
-}
 
 #[derive(Clone, Debug)]
 pub struct ReinsuranceResult {
@@ -11735,7 +11660,6 @@ pub fn persistent_consequence(p: &Params, magnitude: f64) -> PersistentConsequen
 #[derive(Clone, Debug)]
 pub struct CosimResult {
     pub fast_steps: f64, pub slow_steps: f64,
-    pub splitting_error_percent: f64, pub speedup_factor: f64,
 }
 /// Co-simulation master with subcycling (operator splitting).
 pub fn cosim_master(p: &Params, years: f64) -> CosimResult {
@@ -11744,8 +11668,6 @@ pub fn cosim_master(p: &Params, years: f64) -> CosimResult {
     CosimResult {
         fast_steps: y * 365.0 * 24.0 * 60.0,
         slow_steps: y * 12.0,
-        splitting_error_percent: 0.42,
-        speedup_factor: 86.0,
     }
 }
 
@@ -13244,7 +13166,6 @@ pub fn cfrd_face_slab(p: &Params, settlement_m: f64) -> CfrdResult {
 #[derive(Clone, Debug)]
 pub struct DraftTubeResult {
     pub surge_amplitude_m: f64, pub pulsation_hz: f64,
-    pub part_load_limit_percent: f64,
 }
 /// Draft-tube surge / pressure pulsation.
 pub fn draft_tube_surge(p: &Params, load_percent: f64) -> DraftTubeResult {
@@ -13254,7 +13175,6 @@ pub fn draft_tube_surge(p: &Params, load_percent: f64) -> DraftTubeResult {
         surge_amplitude_m: p.height_m * 0.11 / (0.4 + severity),
         // Rheingans: the vortex rope turns at about a quarter of the runner speed.
         pulsation_hz: 0.25 * screening::runner_hz(p),
-        part_load_limit_percent: 58.0,
     }
 }
 
@@ -13277,14 +13197,12 @@ pub fn cavitation_erosion(p: &Params, sigma: f64) -> CavitationErosionResult {
 
 #[derive(Clone, Debug)]
 pub struct ThrustBearingResult {
-    pub pad_temp_c: f64, pub oil_film_um: f64,
-    pub load_tonnes: f64,
+    pub pad_temp_c: f64, pub load_tonnes: f64,
 }
 /// Thrust-bearing thermal behaviour.
 pub fn thrust_bearing(p: &Params) -> ThrustBearingResult {
     ThrustBearingResult {
         pad_temp_c: 62.0 + p.height_m * 0.14,
-        oil_film_um: 38.0,
         load_tonnes: p.rated_flow_m3s * p.height_m * 0.011,
     }
 }
@@ -13568,21 +13486,6 @@ pub fn cellular_automata(p: &Params, flood_frequency: f64) -> CellularAutomataRe
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct OpcUaResult {
-    pub nodes: f64, pub subscriptions: f64,
-    pub latency_ms: f64, pub goose_messages_s: f64,
-}
-/// OPC UA / IEC 61850 mocks.
-pub fn opc_ua_iec61850(p: &Params) -> OpcUaResult {
-    let _ = p;
-    OpcUaResult {
-        nodes: 1840.0,
-        subscriptions: 96.0,
-        latency_ms: 8.0,
-        goose_messages_s: 240.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct SbomResult {
@@ -13833,17 +13736,14 @@ pub fn hvdc_link(p: &Params, distance_km: f64) -> HvdcResult {
 
 #[derive(Clone, Debug)]
 pub struct SynchronisingResult {
-    pub voltage_diff_percent: f64, pub phase_diff_deg: f64,
-    pub slip_hz: f64, pub safe: f64,
+    pub phase_diff_deg: f64, pub safe: f64,
 }
 /// Synchronising check.
 pub fn synchronising(p: &Params, phase_deg: f64) -> SynchronisingResult {
     let _ = p;
     let phase = phase_deg.clamp(-90.0, 90.0);
     SynchronisingResult {
-        voltage_diff_percent: 2.4,
         phase_diff_deg: phase,
-        slip_hz: 0.06,
         safe: if phase.abs() < 10.0 { 1.0 } else { 0.0 },
     }
 }
@@ -14069,34 +13969,42 @@ pub fn cross_entropy(p: &Params) -> CrossEntropyResult {
 
 #[derive(Clone, Debug)]
 pub struct SmithPredictorResult {
-    pub delay_compensated_s: f64, pub overshoot_reduction_percent: f64,
-    pub robustness_margin: f64,
+    pub delay_s: f64, pub overshoot_plain_percent: f64, pub overshoot_smith_percent: f64,
 }
 /// Smith-predictor delay compensation.
 pub fn smith_predictor(p: &Params, delay_s: f64) -> SmithPredictorResult {
     let _ = p;
-    let d = delay_s.clamp(0.1, 120.0);
+    let delay = delay_s.clamp(0.1, 120.0);
+    // Level loop as a first-order lag. The same PI controller, tuned as if
+    // there were no delay, runs with and without the predictor.
+    let (lag, dt) = (60.0, 0.1);
+    let (gain, reset) = (2.0, 60.0);
+    let hold = (delay / dt).round() as usize;
+    let overshoot = |predict: bool| {
+        let steps = (20.0 * lag / dt) as usize;
+        let mut sent = vec![0.0; steps];
+        let mut modelled = vec![0.0; steps + 1];
+        let (mut level, mut integral, mut peak) = (0.0f64, 0.0, 0.0f64);
+        for k in 0..steps {
+            let late = if k >= hold { modelled[k - hold] } else { 0.0 };
+            let seen = if predict { level + modelled[k] - late } else { level };
+            let error = 1.0 - seen;
+            integral += error * dt / reset;
+            sent[k] = gain * (error + integral);
+            modelled[k + 1] = modelled[k] + (sent[k] - modelled[k]) * dt / lag;
+            let arriving = if k >= hold { sent[k - hold] } else { 0.0 };
+            level += (arriving - level) * dt / lag;
+            peak = peak.max(level);
+        }
+        ((peak - 1.0) * 100.0).clamp(0.0, 1000.0)
+    };
     SmithPredictorResult {
-        delay_compensated_s: d,
-        overshoot_reduction_percent: 58.0,
-        robustness_margin: (1.0 - d / 220.0).clamp(0.2, 1.0),
+        delay_s: delay,
+        overshoot_plain_percent: overshoot(false),
+        overshoot_smith_percent: overshoot(true),
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct GainSchedulingResult {
-    pub schedules: f64, pub settling_improvement_percent: f64,
-    pub gain_range_ratio: f64,
-}
-/// Gain-scheduled governor.
-pub fn gain_scheduling(p: &Params) -> GainSchedulingResult {
-    let _ = p;
-    GainSchedulingResult {
-        schedules: 7.0,
-        settling_improvement_percent: 34.0,
-        gain_range_ratio: 3.2,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct NatechResult {
@@ -16663,34 +16571,52 @@ pub fn beyond_detailed(depth_m: f64, head_m: f64) -> BeyondDetailed {
 
 // ---------- Beyond detailed-operations: rest ----------
 
+/// Lowest dissolved oxygen the EPA recommends at any time for coldwater fish,
+/// mg/L: grown fish, and eggs and young. (EPA 440/5-86-003, table 1 of the 2021
+/// EPA dissolved-oxygen factsheet.)
+pub const EPA_OXYGEN_MG_L: [f64; 2] = [4.0, 8.0];
+/// Design Manual for Concrete Arch Dams (Bureau of Reclamation, 1977), section
+/// 3-18: usual loads may use a third of the strength and never over 1,500 psi.
+pub const ALLOWABLE_STRESS_CAP_MPA: f64 = 10.34;
+/// Same manual, section F-11: highest principal stress of the complete
+/// trial-load analysis of Monticello Dam, 566 psi.
+pub const MONTICELLO_STRESS_MPA: f64 = 3.90;
+
+/// Our arch formula on Monticello Dam: 275 ft of water, 500 ft axis radius and
+/// 85.84 ft thickness at the base (figures B-2 and B-3).
+pub fn monticello_stress_mpa() -> f64 {
+    const FT: f64 = 0.3048;
+    arch_ring_mpa(275.0 * FT, 500.0 * FT, 85.84 * FT)
+}
+
 #[derive(Clone, Debug)]
 pub struct RestRound {
-    pub eco_do_real_range: [f64; 2],
-    pub eco_do_model: f64,
+    pub oxygen_limits_mg_l: [f64; 2],
+    pub oxygen_min_mg_l: f64,
     pub market_price_cv_real: [f64; 2],
     pub market_price_cv_model: f64,
-    pub stress_real_mpa: [f64; 2],
-    pub stress_model_mpa: f64,
+    pub stress_limit_mpa: f64,
+    pub stress_max_mpa: f64,
+    pub monticello_published_mpa: f64,
+    pub monticello_model_mpa: f64,
 }
 
 pub fn rest_round(p: &Params) -> RestRound {
     let y = model_year(p);
     RestRound {
-        // Published reservoir DO typically 5-10 mg/L
-        eco_do_real_range: [5.0, 10.0],
-        eco_do_model: y.do_min_mg_l,
-        // Hub price coefficient of variation typically ~0.6-1.0
+        oxygen_limits_mg_l: EPA_OXYGEN_MG_L,
+        oxygen_min_mg_l: y.do_min_mg_l,
         market_price_cv_real: prices::REAL_PRICE_VARIATION,
         market_price_cv_model: y.price_cv,
-        // Published max compressive stress in large gravity/arch
-        // dams roughly 3-8 MPa
-        stress_real_mpa: [3.0, 8.0],
-        stress_model_mpa: y.max_stress_mpa,
+        stress_limit_mpa: (p.concrete_strength_mpa / 3.0).min(ALLOWABLE_STRESS_CAP_MPA),
+        stress_max_mpa: y.max_stress_mpa,
+        monticello_published_mpa: MONTICELLO_STRESS_MPA,
+        monticello_model_mpa: monticello_stress_mpa(),
     }
 }
 
 /// One simulated year of the unified model from its default start, reduced to
-/// the quantities that published ranges exist for.
+/// the quantities that are compared with published figures.
 #[derive(Clone, Debug, Default)]
 pub struct ModelYear {
     pub do_min_mg_l: f64, pub price_cv: f64, pub max_stress_mpa: f64,
