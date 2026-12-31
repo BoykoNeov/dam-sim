@@ -7,3 +7,7 @@ opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# The 3D wall tests take 13 minutes unoptimised. Overflow and debug checks stay on.
+[profile.test]
+opt-level = 2

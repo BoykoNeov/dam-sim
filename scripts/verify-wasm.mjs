@@ -549,6 +549,15 @@ for (const name of ["dam_unified_step","dam_unified_run"]) {
   const r = lab("dam_literature_evidence", {});
   ok(r[121] > 0.5 && r[122] > 0.7 && r[123] > 0.5,
     `literature scores ${r[121]} ${r[122]} ${r[123]}`);
+  const evaporation = values => {
+    const o = lab("dam_eddy_covariance", values);
+    return o[120];
+  };
+  const usual = evaporation({ 1477: 0.7, 1478: 2.5, 1479: 0.5, 1480: 45 });
+  ok(Math.abs(evaporation({ 1477: 0, 1478: 0, 1479: 0, 1480: 0 }) - usual) < 1e-12,
+    "empty climate slots mean the default climate");
+  ok(evaporation({ 1477: 0.35, 1478: 0, 1479: 0, 1480: 0 }) > 1.2 * usual,
+    "dry air evaporates more");
 }
 {
   const r = lab("dam_legacy_differentiation", {});

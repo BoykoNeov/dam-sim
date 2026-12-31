@@ -2323,10 +2323,10 @@ fn mechanism_validation_round2() {
     for f in r.concrete_overestimate {
         assert!(f > 0.9 && f < 1.1, "calibrated ratio x{f:.2}");
     }
-    // Known gap: at the lake's own air temperature the formula gives about a
-    // third less evaporation than was measured in the dry air of Lake Mead.
-    let evaporation = r.evap_model_mead_m_yr / r.evap_real_mead_m_yr;
-    assert!(evaporation > 0.6 && evaporation < 1.0, "ratio {evaporation:.2}");
+    // One desert lake and two humid ones, none of them used to fit anything.
+    for (model, real) in r.evap_model_m_yr.iter().zip(r.evap_real_m_yr) {
+        assert!((model / real - 1.0).abs() < 0.15, "evaporation {model:.2} vs {real:.2}");
+    }
     // Reservoir geometry functions consistent after recalibration
     let h = level_frac_from_volume_frac(0.5);
     assert!(h > 0.7 && h < 0.82, "half volume -> level {h:.2}");
@@ -3353,7 +3353,34 @@ fn published_range_checks_use_a_simulated_year() {
     assert_eq!(rest_round(&p).stress_max_mpa, y.max_stress_mpa);
     // The storage curve V = h^2.6 fixes the mean depth at 1/2.6 of the maximum.
     approx(mechanism_validation().model_mean_depth_ratio, 1.0 / 2.6, 1e-6, "mean depth");
-    approx(mechanism_validation().evap_model_mead_m_yr, 1.341, 0.002, "evaporation at 21.8 C");
+}
+
+#[test]
+fn evaporation_follows_climate() {
+    use evaporation::*;
+    // FAO-56: example 8 (20 S, 3 September, 32.2 MJ/m2/day) and annex 2 table 2.3 (20 C).
+    approx(extraterrestrial_w_m2(-20.0, 245.0) * 0.0864, 32.2, 0.01, "sunshine above the air");
+    approx(saturation_kpa(20.0), 2.338, 0.002, "vapour pressure");
+    let p = Params::default();
+    let base = evaporation_m_year(&p);
+    println!("default {base:.3} m/yr");
+    for (name, lake, real) in LAKES { println!("{name} {:.3} vs {real:.3}", lake_evaporation_m_year(&lake)); }
+    assert!(base > 0.6 && base < 1.3);
+    for (what, other) in [
+        ("dry air", Params { humidity: 0.4, ..p }), ("wind", Params { wind_m_s: 5.0, ..p }),
+        ("sun", Params { sunshine: 0.8, ..p }), ("warmth", Params { air_temp_c: 20.0, ..p }),
+        ("nearer the equator", Params { latitude_deg: 30.0, ..p }),
+    ] { assert!(evaporation_m_year(&other) > base, "{what} should raise evaporation"); }
+    // Summer exceeds winter in both hemispheres, and extreme inputs stay finite.
+    assert!(evaporation_mm_day(&p, 200.0) > 2.0 * evaporation_mm_day(&p, 15.0));
+    let south = Params { latitude_deg: -45.0, ..p };
+    assert!(evaporation_mm_day(&south, 15.0) > 2.0 * evaporation_mm_day(&south, 200.0));
+    approx(evaporation_m_year(&south), base, 0.06, "hemispheres agree");
+    for t in [-30.0, 45.0] { for h in [0.0, 1.0] { for lat in [-90.0, 0.0, 90.0] {
+        let e = evaporation_m_year(&Params { air_temp_c: t, humidity: h, latitude_deg: lat,
+            storage_max_mm3: 0.01, area_full_km2: 0.01, ..p });
+        assert!(e.is_finite() && (0.0..10.0).contains(&e), "{t} {h} {lat}: {e}");
+    } } }
 }
 
 /// Columns of data/german-hourly-price-statistics-2019-2026.csv averaged over

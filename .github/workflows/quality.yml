@@ -1,0 +1,55 @@
+name: quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo test --workspace --locked
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: bash scripts/build-web.sh
+      - name: Committed page matches the source
+        run: python3 scripts/check-dist.py
+      - name: Generated SDK files are up to date
+        run: |
+          python3 scripts/gen-abi.py
+          python3 scripts/gen-layout.py
+          git diff --exit-code sdk
+      - run: node scripts/verify-wasm.mjs
+      - run: node scripts/verify-ui.mjs
+      - run: node scripts/smoke-dom.mjs
+      - name: No typed-in lab results
+        run: node scripts/audit-labs.mjs --check
+
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Open the page in Chromium, Firefox and WebKit
+        run: node scripts/certify-browser.mjs

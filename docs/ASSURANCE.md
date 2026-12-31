@@ -20,5 +20,5 @@ signature from an ephemeral browser key. That proves bundle integrity
 after export, not organisational identity.
 
 CI: `.github/workflows/quality.yml` runs Rust tests, WASM build,
-headless verification, schema regeneration checks and an optional
-mutation-testing job.
+headless verification, schema regeneration checks, a comparison of the
+committed page with a fresh build, and Chromium, Firefox and WebKit.

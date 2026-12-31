@@ -72,3 +72,18 @@ surveys at least ten years apart; the rate is the loss between the first and the
 last survey as a share of the first. A negative rate means the later survey found
 more room, by dredging, raising or measurement error. Most surveys date from 1930
 to 1990. Reproduce with scripts/reduce-us-reservoir-data.py (needs mdbtools).
+
+# Lake evaporation, U.S. Geological Survey
+
+Retrieved 31 Dec 2026, public domain. Daily weather over the water and measured
+evaporation, reduced to yearly means:
+- Lake Mead, March 2010 to February 2012, eddy covariance, Scientific
+  Investigations Report 2013-5229, appendix A. The daily values give 1.87 m a year;
+  the report's corrected figures, 2.074 and 1.881 m, average 1.98 and are the ones
+  compared with. Sunshine is not measured there; 0.85 is the Las Vegas normal (some
+  lists give 0.84).
+- Reedy Lake 2001-2019, https://doi.org/10.5066/P9F2LHWW, and Lake Okeechobee
+  2012-2019, https://doi.org/10.5066/P9UB7N70, Florida, Bowen ratio. Days with a
+  missing sensor are left out.
+Lake areas and depths in `crates/dam-core/src/evaporation.rs` are approximate.
+Reproduce with scripts/reduce-lake-evaporation.py.

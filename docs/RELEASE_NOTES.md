@@ -1,3 +1,20 @@
+# Evaporation that knows the climate, and automatic checks (31 December 2026)
+- **Evaporation** now follows a daily heat balance of the lake surface: sunshine,
+  humidity, wind, latitude, lake area and depth. It is within 3%, 0% and 13% of
+  measurements at Lake Mead and two Florida lakes; the old formula was 32% too low
+  at Lake Mead. For the default plant it falls from 1.02 to 0.91 m a year.
+- **Four new sliders:** air humidity, mean wind, sunshine and latitude. "Fetch
+  climate" fills them in. Saved scenarios without them use the defaults (70%,
+  2.5 m/s, 50%, 45 degrees); in the input buffer they are slots 1477-1480.
+- The climate-change lab, floating solar, evaporation suppression and the eddy
+  covariance lab use the same calculation instead of fixed rates.
+- Evaporation has its own evidence score; it was averaged into the structural one.
+- `dam_validation2` outputs moved: 135-137 model and 138-140 measured evaporation,
+  141-143 sediment.
+- **GitHub checks** run on every push: tests, page rebuild, typed-in results and
+  three browsers. The documents described these before they existed.
+- The Rust tests take 1.5 minutes instead of 13; none was removed.
+
 # The last typed-in results, and three sourced ranges (31 December 2026)
 Typed-in outputs fall from 294 to 0; 526 labs remain of 566.
 - **Calculated instead of typed:** the split of project-value variance between

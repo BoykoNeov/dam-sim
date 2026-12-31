@@ -37,7 +37,7 @@ const DEFAULTS = { damType:2, height:120, crestLen:450, baseWidth:85, crestWidth
   tailwater:8, spillWidth:90, spillFrac:0.93, penLen:600, penDiam:7, rough:0.3,
   turbineType:0, units:4, ratedFlow:320, guide:0.7, demand:260, price:75, catchment:4200,
   meanInflow:185, seasonality:0.55, storminess:1, storage:2600, areaFull:38, envFlow:12,
-  target:0.88, airTemp:14, seismic:0.12, discount:0.06, carbon:40,
+  target:0.88, airTemp:14, humidity:0.7, meanWind:2.5, sunshine:0.5, latitude:45, seismic:0.12, discount:0.06, carbon:40,
   closureTime:8, wallMm:60, surgeArea:0, rating:2.5, closureLaw:1,
   kp:4, ki:1, kd:1, droop:0.04, inertiaH:4, servoRate:0.12,
   loadStep:0.12, govMode:0, freqStep:-0.2, manning:0.035, sweDuration:900,
@@ -119,10 +119,11 @@ const PRESETS = {
   hoover: { ...DEFAULTS, damType:2, height:221, crestLen:379, baseWidth:200, crestWidth:14,
     archRadius:200, archAngle:115, spillWidth:120, penLen:900, penDiam:9, units:17,
     ratedFlow:1100, demand:1500, catchment:435000, meanInflow:450, seasonality:0.35,
-    storage:32000, areaFull:640, envFlow:40, airTemp:22 },
+    storage:32000, areaFull:640, envFlow:40, airTemp:22, humidity:0.39, meanWind:4.1, sunshine:0.85, latitude:36 },
   coulee: { ...DEFAULTS, damType:0, height:168, crestLen:1592, baseWidth:152, crestWidth:9,
     spillWidth:500, penLen:500, penDiam:9, units:24, ratedFlow:2800, demand:5200,
-    catchment:190000, meanInflow:3000, seasonality:0.7, storage:11600, areaFull:324, envFlow:150 },
+    catchment:190000, meanInflow:3000, seasonality:0.7, storage:11600, areaFull:324, envFlow:150,
+    latitude:48 },
   ror: { ...DEFAULTS, damType:0, height:18, crestLen:180, baseWidth:16, crestWidth:5,
     spillWidth:60, spillFrac:0.9, penLen:120, penDiam:4.5, units:2, ratedFlow:90,
     demand:12, catchment:900, meanInflow:55, seasonality:0.4, storage:28, areaFull:2.2, envFlow:6 },
@@ -412,7 +413,8 @@ const LAB_KEYS = {
   970:"workforce", 976:"pdLevel", 977:"batterySoc", 978:"solarWind", 979:"gsi",
   985:"urbanisation", 988:"levelRange", 989:"storageFrac", 990:"evidenceQuality",
   992:"closureFlow", 1000:"altitudeM", 1006:"reactorMw", 1024:"couplingStrength",
-  1028:"fillRate", 1029:"chainSedimentRate", 1035:"delayYears", 1039:"eventInterval" };
+  1028:"fillRate", 1029:"chainSedimentRate", 1035:"delayYears", 1039:"eventInterval",
+  1477:"humidity", 1478:"meanWind", 1479:"sunshine", 1480:"latitude" };
 // Slots without a control: representative values, same as scripts/verify-wasm.mjs.
 const LAB_FIXED = {
   873:1, 874:4, 875:1.2, 876:900, 877:6, 880:85000, 881:1, 882:1, 884:10, 885:0.7,
@@ -601,6 +603,8 @@ const GROUPS = [
     ["storage","Storage capacity (Mm³)",5,40000,5],["areaFull","Surface area at full (km²)",0.5,800,0.5],
     ["envFlow","Environmental flow (m³/s)",0,300,0.5],
     ["target","Target level (frac)",0.3,0.99,0.01],["airTemp","Air temperature (°C)",-5,35,0.5],
+    ["humidity","Air humidity (fraction)",0.1,1,0.01],["meanWind","Mean wind over the water (m/s)",0.5,10,0.1],
+    ["sunshine","Sunshine (fraction of daylight)",0.1,1,0.01],["latitude","Latitude (°, south negative)",-65,65,1],
     ["spillWidth","Spillway width (m)",5,600,1],["spillFrac","Spill crest (frac of height)",0.7,1,0.01],
     ["tailwater","Tailwater depth (m)",0,40,0.5],
   ]],
@@ -2646,7 +2650,7 @@ async function fetchClimate() {
   el.textContent = "Fetching Open-Meteo reanalysis…";
   try {
     const lat = $("latInput").value, lon = $("lonInput").value;
-    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=2023-01-01&end_date=2023-12-31&daily=temperature_2m_mean,precipitation_sum`;
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=2023-01-01&end_date=2023-12-31&daily=temperature_2m_mean,precipitation_sum,relative_humidity_2m_mean,wind_speed_10m_mean,sunshine_duration,daylight_duration&wind_speed_unit=ms`;
     const res = await fetch(url);
     const json = await res.json();
     const temps = json.daily.temperature_2m_mean.filter(v => v != null);
@@ -2654,9 +2658,16 @@ async function fetchClimate() {
       .reduce((a, b) => a + b, 0);
     const meanT = temps.reduce((a, b) => a + b, 0) / temps.length;
     P.airTemp = meanT;
+    // Evaporation also needs humidity, wind, sunshine and latitude.
+    const sum = key => (json.daily[key] || []).reduce((a, v) => a + (v || 0), 0);
+    const mean = key => sum(key) / Math.max(1, (json.daily[key] || []).filter(v => v != null).length);
+    P.humidity = mean("relative_humidity_2m_mean") / 100 || P.humidity;
+    P.meanWind = mean("wind_speed_10m_mean") || P.meanWind;
+    P.sunshine = sum("sunshine_duration") / sum("daylight_duration") || P.sunshine;
+    P.latitude = parseFloat(lat) || P.latitude;
     buildControls(); refresh(0);
     el.innerHTML = `2023 reanalysis at ${lat},${lon}: mean temp <b>${fmt(meanT,1)}°C</b>, ` +
-      `precipitation <b>${fmt(precip,0)} mm</b>. Air temperature applied.`;
+      `precipitation <b>${fmt(precip,0)} mm</b>. Temperature, humidity ${fmt(P.humidity*100,0)}%, wind ${fmt(P.meanWind,1)} m/s and sunshine ${fmt(P.sunshine*100,0)}% applied.`;
   } catch (e) {
     el.textContent = "Climate fetch failed: " + e.message;
   }
@@ -6841,7 +6852,7 @@ $("postValidationBtn").onclick = () => {
     ` — calibration sensitivity: ±0.03 η → ±${fmt(b[142]*100,1)}% energy.` +
     `<br><b>Scorecard:</b> energy ✅ validated (7 plants), spillway ` +
     `✅, reservoir geometry ✅ recalibrated, concrete ✅ calibrated, ` +
-    `evaporation 🟡 plausible, sediment 🟡 benchmarked, structural ` +
+    `evaporation 🟡 within 13% at three lakes, sediment 🟡 benchmarked, structural ` +
     `🟡 ratios only, ecology/market/governance ⚪ unvalidated.`;
 };
 $("beyondPostBtn").onclick = () => {
@@ -6868,12 +6879,12 @@ $("validation2Btn").onclick = () => {
     `${fmt(b[130],1)} vs ${fmt(b[132],1)} (×${fmt(b[134],1)} over) — ` +
     `valley-shape factors calibrated from this validation ` +
     `(arch-gravity 0.62→0.28, gravity 0.78→0.43).` +
-    `<br>Lake Mead evaporation: model ${fmt(b[135],2)} m/yr at the lake's air temperature, ` +
-    `measured ${fmt(b[136],2)} m/yr (<b>${fmt((1 - b[135] / b[136]) * 100,0)}% too low</b>: ` +
-    `the formula ignores how dry the air is).` +
-    `<br>Sediment storage loss: Lake Mead ${fmt(b[137],2)}%/yr, ` +
-    `Three Gorges ${fmt(b[138],2)}%/yr, global median ` +
-    `${fmt(b[139],2)}%/yr — model sediment rates should be read ` +
+    `<br>Evaporation, model from the lake's yearly climate against measured (USGS): ` +
+    ["Lake Mead", "Reedy Lake", "Lake Okeechobee"].map((n,k) => `${n} ${fmt(b[135+k],2)} vs ` +
+      `${fmt(b[138+k],2)} m/yr (${b[135+k] < b[138+k] ? "−" : "+"}${fmt(Math.abs(b[135+k] / b[138+k] - 1) * 100,0)}%)`).join(", ") +
+    `.<br>Sediment storage loss: Lake Mead ${fmt(b[141],2)}%/yr, ` +
+    `Three Gorges ${fmt(b[142],2)}%/yr, global median ` +
+    `${fmt(b[143],2)}%/yr — model sediment rates should be read ` +
     `against these.`;
 };
 $("sphBtn").onclick = () => runSph();
@@ -8434,8 +8445,8 @@ const coreStarted = loadWasm().then(() => {
       ["price", "stress", "sediment", "evap", "CF"],
       "literature benchmark scores");
     say(`📖 <b>Literature evidence:</b> ecology ${fmt(b[121],2)}, ` +
-      `market ${fmt(b[122],2)}, structural ${fmt(b[123],2)}; ` +
-      `${fmt(b[124],0)}/3 layers are upgrade candidates — passport ` +
+      `market ${fmt(b[122],2)}, structural ${fmt(b[123],2)}, evaporation ${fmt(b[125],2)}; ` +
+      `${fmt(b[124],0)}/${fmt(b[120],0)} layers are upgrade candidates — passport ` +
       `grades still change only with site data fitted out-of-sample. The price model ` +
       `is fitted to real prices, so its score is not independent evidence. The ` +
       `sediment and capacity ranges are wide, because real reservoirs and plants differ a lot.`);

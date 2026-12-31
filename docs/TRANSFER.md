@@ -26,5 +26,5 @@
   cohort simulated, not real students. Multi-user presence remains
   a UI/transport follow-up, not claimed.
 - **Platform**: plugin passport contract + bounded sandbox step,
-  offline LWW sync merge with conflict counting. Store-ready native
-  builds remain CI artefacts; signing conditional on certificates.
+  offline LWW sync merge with conflict counting. Native builds
+  are made by hand on the target system; none is signed.

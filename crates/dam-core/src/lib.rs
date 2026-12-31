@@ -10,6 +10,7 @@
 //! 0..=3 (Off/idealised, Lumped, Physics, Detailed). Tiers can be swapped at
 //! runtime in either direction without resetting the scenario.
 
+pub mod evaporation;
 pub mod credibility;
 pub mod evidence;
 pub mod transfer;
@@ -217,6 +218,10 @@ pub struct Params {
     pub env_flow_m3s: f64,
     pub target_level_frac: f64,
     pub air_temp_c: f64,
+    pub humidity: f64,           // mean relative humidity, 0..1
+    pub wind_m_s: f64,           // mean, 10 m above the water
+    pub sunshine: f64,           // sunshine hours over daylight hours, 0..1
+    pub latitude_deg: f64,
     pub seismic_g: f64,          // pseudo-static coefficient (tier 3 structure)
     pub discount_rate: f64,      // fraction
     pub carbon_price: f64,       // $/tCO2 avoided
@@ -237,6 +242,7 @@ impl Default for Params {
             catchment_km2: 4200.0, mean_inflow_m3s: 185.0, inflow_seasonality: 0.55,
             storminess: 1.0, storage_max_mm3: 2600.0, area_full_km2: 38.0,
             env_flow_m3s: 12.0, target_level_frac: 0.88, air_temp_c: 14.0,
+            humidity: 0.70, wind_m_s: 2.5, sunshine: 0.50, latitude_deg: 45.0,
             seismic_g: 0.12, discount_rate: 0.06, carbon_price: 40.0,
             tiers: Tiers::default(),
         }
@@ -410,20 +416,6 @@ pub fn long_step_spill(p: &Params, storage_max_mm3: f64, storage_mm3: f64,
     ((storage_mm3 - crest_mm3) * 1e6 / dt_s + net_inflow_m3s).max(0.0)
 }
 
-/// Open-water evaporation on a day of the year at a mean annual air temperature.
-fn evaporation_mm_day(doy: f64, air_temp_c: f64) -> f64 {
-    (1.2 + 3.2 * (0.5 + 0.5 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos()))
-        * (1.0 + (air_temp_c - 14.0) * 0.04).max(0.3)
-}
-/// The same over a year, m.
-pub fn evaporation_m_year(air_temp_c: f64) -> f64 {
-    (0..365).map(|d| evaporation_mm_day(d as f64, air_temp_c)).sum::<f64>() / 1000.0
-}
-/// Lake Mead, March 2010 to February 2012: mean air temperature on the lake and
-/// yearly evaporation (2.074 and 1.881 m), measured by the U.S. Geological
-/// Survey (Scientific Investigations Report 2013-5229).
-pub const MEAD_AIR_TEMP_C: f64 = 21.8;
-pub const MEAD_EVAPORATION_M: f64 = (2.074 + 1.881) / 2.0;
 /// Reservoir volume fraction from level fraction: V ∝ h^2.6.
 pub fn volume_frac_from_level_frac(h_frac: f64) -> f64 { h_frac.clamp(0.0, 1.5).powf(2.6) }
 /// Mean over maximum depth of a full reservoir with that storage curve:
@@ -515,7 +507,7 @@ fn step_inner(
         let area_now = p.area_full_km2 * area_frac_from_level_frac(level_frac_from_volume_frac(s.volume_mm3 / storage_eff));
         let rain_mm_day = (2.2 * seasonal.max(0.2)) * (1.0 + storm * 4.0);
         rain_q = rain_mm_day / 1000.0 * area_now * 1e6 / 86400.0;
-        let evap_mm_day = evaporation_mm_day(doy, p.air_temp_c);
+        let evap_mm_day = evaporation::evaporation_mm_day(p, doy);
         evap_q = evap_mm_day / 1000.0 * area_now * 1e6 / 86400.0;
     }
     if t.hydrology >= 3 {
@@ -3001,6 +2993,7 @@ fn climate_run(p: &Params, cp: &ClimateParams, shifted: bool) -> (Vec<f64>, f64,
     let (dt_c, dprecip, extreme) = if shifted {
         (cp.delta_t_c, cp.precip_change_frac, cp.extreme_mult)
     } else { (0.0, 0.0, 1.0) };
+    let warmed = Params { air_temp_c: p.air_temp_c + dt_c, ..*p };
     let mut storage = p.storage_max_mm3 * 0.75;
     let mut annual_energy = Vec::with_capacity(years);
     let (mut spill_total, mut inflow_total) = (0.0f64, 0.0f64);
@@ -3026,10 +3019,8 @@ fn climate_run(p: &Params, cp: &ClimateParams, shifted: bool) -> (Vec<f64>, f64,
             inflow_total += inflow;
             // Evaporation rises with temperature.
             let level_frac = level_frac_from_volume_frac(storage / p.storage_max_mm3.max(1.0));
-            // 2.8 mm/day annual mean, as in the main water balance.
             let evap = p.area_full_km2 * area_frac_from_level_frac(level_frac)
-                * 2.8 / 86.4 * (1.0 + dt_c * 0.07)
-                * (1.0 + 0.6 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos());
+                * evaporation::evaporation_mm_day(&warmed, doy) / 86.4;
             let target = rule_curve_target(doy, p.target_level_frac);
             // Release tracks inflow with storage correction toward rule curve:
             // competent operation, so climate signal is not swamped by spill.
@@ -6603,7 +6594,8 @@ pub fn hybrid_plant(p: &Params, solar_coverage_frac: f64, electrolyser_mw: f64) 
     let hydro_rev = hydro_mw * 8760.0 * 0.42 * p.price_per_mwh;
     let hybrid_rev = hydro_rev + solar_gwh * 1000.0 * p.price_per_mwh * 0.82
         + hydrogen_t * 4200.0 + solar_mw * 0.24 * 68_000.0;
-    let evap_saved = surface_km2 * solar_coverage_frac.clamp(0.0, 0.6) * 1.15;
+    let evap_saved = surface_km2 * solar_coverage_frac.clamp(0.0, 0.6)
+        * evaporation::evaporation_m_year(p);
     HybridResult {
         solar_mw, solar_gwh, hydrogen_t_per_year: hydrogen_t,
         elcc_mw: elcc, hybrid_revenue: hybrid_rev,
@@ -8182,7 +8174,7 @@ pub fn augmentation(p: &Params, mar_rate: f64, seeding_gain: f64, suppression: f
     let recharge = annual * mar_rate.clamp(0.0, 0.4) * 0.72;
     let seeding = annual * seeding_gain.clamp(0.0, 0.25);
     let surface_km2 = p.storage_max_mm3 / (p.height_m * 0.45);
-    let evap_saved = surface_km2 * 1.15 * suppression.clamp(0.0, 0.95);
+    let evap_saved = surface_km2 * evaporation::evaporation_m_year(p) * suppression.clamp(0.0, 0.95);
     AugmentationResult {
         recharge_mm3_year: recharge,
         seeding_gain_mm3: seeding,
@@ -13816,7 +13808,7 @@ pub struct EddyCovarianceResult {
 }
 /// Eddy-covariance evaporation.
 pub fn eddy_covariance(p: &Params) -> EddyCovarianceResult {
-    let evap = 2.2 + p.air_temp_c * 0.14;
+    let evap = evaporation::evaporation_m_year(p) * 1000.0 / 365.0;
     EddyCovarianceResult {
         evaporation_mm_day: evap,
         latent_heat_w_m2: evap * 28.4,
@@ -15992,8 +15984,8 @@ pub struct MechanismValidation {
     pub concrete_model_mm3: [f64; 2],
     pub concrete_real_mm3: [f64; 2],
     pub concrete_overestimate: [f64; 2],
-    pub evap_model_mead_m_yr: f64,
-    pub evap_real_mead_m_yr: f64,
+    pub evap_model_m_yr: [f64; 3], // evaporation::LAKES
+    pub evap_real_m_yr: [f64; 3],
     pub published_sediment_loss_pct_yr: [f64; 3],
 }
 
@@ -16031,7 +16023,6 @@ pub fn mechanism_validation() -> MechanismValidation {
     // Grand Coulee gravity: section (9+152)/2*168, crest 1592, x0.43
     let hoover_model = (14.0 + 200.0) / 2.0 * 221.0 * 379.0 * 0.28 / 1e6;
     let coulee_model = (9.0 + 152.0) / 2.0 * 168.0 * 1592.0 * 0.43 / 1e6;
-    let evap_model = evaporation_m_year(MEAD_AIR_TEMP_C);
     MechanismValidation {
         spillway_implied_heads: heads,
         mean_depth_ratios: ratios,
@@ -16041,8 +16032,8 @@ pub fn mechanism_validation() -> MechanismValidation {
         concrete_overestimate: [
             hoover_model / 2.48, coulee_model / 9.16,
         ],
-        evap_model_mead_m_yr: evap_model,
-        evap_real_mead_m_yr: MEAD_EVAPORATION_M,
+        evap_model_m_yr: evaporation::LAKES.map(|l| evaporation::lake_evaporation_m_year(&l.1)),
+        evap_real_m_yr: evaporation::LAKES.map(|l| l.2),
         // Storage loss %/yr: Lake Mead long-term ~0.13,
         // Three Gorges ~0.22, global median ~0.53.
         published_sediment_loss_pct_yr: [0.13, 0.22, 0.53],

@@ -37,3 +37,9 @@ checks, 528 exports. No typed-in lab outputs remain; 33 assumptions are named in
 the code. The audit finds typed-in numbers, not hand-chosen factors inside
 formulas. The changed labs were also run in Chromium without script errors.
 The FMU was not rebuilt.
+
+## Evaporation and GitHub checks (31 Dec 2026)
+156 Rust reference tests plus 3 others, 912 WASM checks, 516 UI checks, 1,147 DOM
+smoke checks, 528 exports. The new sliders, the climate button (with a simulated
+Open-Meteo reply) and the validation card were run in Chromium. The FMU was not
+rebuilt.

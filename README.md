@@ -534,8 +534,9 @@ Four event labs under the readouts, all computed in the Rust core:
   and Grand Coulee x1.8, so valley-shape factors were calibrated
   (arch-gravity 0.62->0.28, gravity 0.78->0.43, arch 0.72->0.40),
   bringing both within ~2% of real volumes; capex/carbon follow;
-  Lake Mead evaporation model 1.34 m/yr vs 1.98 measured (the 1.6
-  given here before assumed 28 C; the lake averages 21.8 C);
+  evaporation from a daily heat balance of the lake surface: model 1.92
+  against 1.98 m/yr measured at Lake Mead, 1.51 against 1.51 at Reedy
+  Lake and 1.60 against 1.84 at Lake Okeechobee, nothing fitted;
   sediment storage-loss benchmarks Mead 0.13%/yr, Three Gorges
   0.22%/yr, global median 0.53%/yr.
 
@@ -617,8 +618,7 @@ Four event labs under the readouts, all computed in the Rust core:
 - **Beyond beyond-v1.1 + v1.2.0 (30 Dec 2026)** — ES/BG/EN
   language switch (card strings; full UI translation still
   mechanical follow-up), chart alt-text injection, Hoover site
-  twin readout, monthly CSV import + scoring, Tauri CI workflow
-  (.github/workflows/tauri.yml), share-scenario links, benchmark
+  twin readout, monthly CSV import + scoring, share-scenario links, benchmark
   card, plugin DSL slot 83 reserved.
 
 - **Credibility & co-simulation frontier + v1.3.0 (30 Dec 2026)** —
@@ -637,7 +637,7 @@ Four event labs under the readouts, all computed in the Rust core:
 
 ## Verification
 
-- `cargo test`: 151 tests against analytic/textbook references — hydrostatic
+- `cargo test`: 159 tests against analytic/textbook references — hydrostatic
   force & centre of pressure, Torricelli, P=ρgQHη, spillway rating, hydraulic
   jump conjugate depth, Haaland friction (smooth/rough/laminar), sliding FS
   of a rectangular section, reservoir curves, arch ring stress, turbine
@@ -646,15 +646,17 @@ Four event labs under the readouts, all computed in the Rust core:
   thin dam correctly failing its sliding check, tier-direction checks
   (frictionless ≥ Darcy power; hill chart penalises part load), economics and
   wear behaviour, and year-long single-step stability.
-- `scripts/verify-wasm.mjs`: 910 headless checks
+- `scripts/verify-wasm.mjs`: 912 headless checks
+- GitHub runs all of these, a rebuild of the page and three browsers on every
+  push (`.github/workflows/quality.yml`).
 - `scripts/audit-labs.mjs --check`: no lab output is a typed-in number (any new one is marked "†" on the page)
 - `scripts/verify-ui.mjs`: 516 checks (state codec round-trip, hostile-payload cleaning, experience wiring) driving the real WASM ABI
   exactly as the UI does, plus DOM-id wiring and JS parse checks.
-- `scripts/smoke-dom.mjs`: 1,143 static checks, including repeated ids,
+- `scripts/smoke-dom.mjs`: 1,147 static checks, including repeated ids,
   functions and default inputs, and that the page writes every lab input
   slot the core reads.
 - The page was also opened in headless Chromium and every button pressed;
-  Firefox, Safari and real phones have not been tried.
+  real phones have not been tried.
 
 ## Honest limits
 
@@ -715,9 +717,8 @@ higher tier.
   aria-labels mirroring readouts, Alt+E shortcut. Full legacy-lab
   string extraction and on-device screen-reader pass remain open.
 - **Release engineering**: SPDX SBOM (`dist/sbom.spdx.json`),
-  reproducible-build script, update manifest, Tauri installer CI
-  matrix; signing/notarisation are conditional CI hooks awaiting
-  certificates — no signed installers are claimed.
+  reproducible-build script, update manifest. There is no
+  automatic Tauri installer build yet, and no signed installers.
 Verification v1.4.0: 120 Rust tests, 924 headless WASM checks,
 223 UI checks, 659 DOM smoke checks, 475 WASM exports,
 47-field generated ABI schema. See `docs/EVIDENCE.md` and

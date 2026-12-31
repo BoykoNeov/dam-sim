@@ -12,7 +12,8 @@ Reservoir geometry recalibrated V~h^2.6 from real mean-depth
 ratios 0.18-0.32 (model was 0.56).
 Concrete valley-shape factors calibrated: arch-gravity 0.28,
 gravity 0.43, arch 0.40; volumes within ~1% of Hoover/Grand Coulee.
-Lake Mead evaporation: model 1.34 vs measured 1.98 m/yr, 32% too low.
+Evaporation, model vs measured m/yr: Lake Mead 1.92 vs 1.98, Reedy Lake 1.51 vs
+1.51, Lake Okeechobee 1.60 vs 1.84 (13% too low).
 Sediment benchmarks: Mead 0.13%/yr, Three Gorges 0.22%/yr,
 global median 0.53%/yr.
 Capex ~$2,400/kW inside IRENA large-hydro $1,050-7,650/kW.

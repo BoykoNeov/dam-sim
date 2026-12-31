@@ -388,6 +388,7 @@ pub struct LiteratureEvidence {
     pub ecology_score: f64,
     pub market_score: f64,
     pub structural_score: f64,
+    pub water_score: f64,
     pub upgrade_candidates: f64,
     pub scores: [f64; 5],
 }
@@ -399,9 +400,9 @@ pub const REAL_STORAGE_LOSS_PCT: [f64; 2] = [0.0, 0.83];
 /// 10 MW or more (data/hydro-capacity-factor-us-2005-2025.csv).
 pub const REAL_CAPACITY_FACTOR: [f64; 2] = [0.15, 0.68];
 
-/// Score ecology/market/structural layers against measured figures: German
+/// Score ecology, market, structural and water-balance layers against measured figures: German
 /// hourly price variation, Reclamation's stress analysis of Monticello Dam,
-/// storage lost in U.S. reservoirs, evaporation from Lake Mead and the capacity
+/// storage lost in U.S. reservoirs, evaporation from three U.S. lakes and the capacity
 /// factors of U.S. plants.  Oxygen is not scored: yearly lows measured below
 /// real dams run from about 0 to 11 mg/L, so no modelled value could fail.  A
 /// layer is an upgrade candidate only if its score clears 0.8; the passport
@@ -424,19 +425,20 @@ pub fn literature_evidence(p: &Params) -> LiteratureEvidence {
         // 1 for a perfect match, 0 when the error is as large as the figure.
         (1.0 - (crate::monticello_stress_mpa() / crate::MONTICELLO_STRESS_MPA - 1.0).abs()).max(0.0),
         in_range(y.sediment_pct, REAL_STORAGE_LOSS_PCT[0], REAL_STORAGE_LOSS_PCT[1]),
-        (1.0 - (crate::evaporation_m_year(crate::MEAD_AIR_TEMP_C)
-            / crate::MEAD_EVAPORATION_M - 1.0).abs()).max(0.0),
+        crate::evaporation::LAKES.iter().map(|(_, lake, measured)| {
+            (1.0 - (crate::evaporation::lake_evaporation_m_year(lake) / measured - 1.0).abs()).max(0.0)
+        }).sum::<f64>() / crate::evaporation::LAKES.len() as f64,
         in_range(y.capacity_factor, REAL_CAPACITY_FACTOR[0], REAL_CAPACITY_FACTOR[1]),
     ];
     let ecology = scores[2];
     let market = (scores[0] + scores[4]) / 2.0;
-    let structural = (scores[1] + scores[3]) / 2.0;
-    let layers = [ecology, market, structural];
+    let (structural, water) = (scores[1], scores[3]);
+    let layers = [ecology, market, structural, water];
     let candidates = layers.iter()
         .filter(|s| **s >= 0.8).count() as f64;
     LiteratureEvidence {
         layers: layers.len() as f64, ecology_score: ecology, market_score: market,
-        structural_score: structural, upgrade_candidates: candidates,
+        structural_score: structural, water_score: water, upgrade_candidates: candidates,
         scores,
     }
 }

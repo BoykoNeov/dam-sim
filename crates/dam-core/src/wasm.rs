@@ -15,7 +15,8 @@
 //! management, maintenance, economics),
 //! 44..57 state (volume, time_days, turbine_health, dam_health, cum_energy,
 //! cum_revenue, cum_cost, soil, snowpack, sediment, freq_dev, penstock_flow,
-//! concrete_temp, operating_hours).
+//! concrete_temp, operating_hours),
+//! 1477 humidity, 1478 wind_m_s, 1479 sunshine, 1480 latitude (0 = default).
 //!
 //! Output: see `write_outputs` order; state is echoed at 100..113 so the
 //! caller can persist it (and run a second state for A/B comparison).
@@ -36,6 +37,8 @@ pub extern "C" fn dam_output_ptr() -> *mut f64 {
     core::ptr::addr_of_mut!(OUTPUT) as *mut f64
 }
 
+/// A climate input, or its default when the caller leaves the slot at zero.
+fn given(v: f64, default: f64) -> f64 { if v == 0.0 { default } else { v } }
 fn tier(v: f64) -> u8 { v.clamp(0.0, 3.0) as u8 }
 
 #[no_mangle]
@@ -55,6 +58,8 @@ pub extern "C" fn dam_step() {
         catchment_km2: i[24], mean_inflow_m3s: i[25], inflow_seasonality: i[26],
         storminess: i[27], storage_max_mm3: i[28], area_full_km2: i[29],
         env_flow_m3s: i[30], target_level_frac: i[31], air_temp_c: i[32],
+        humidity: given(i[1477], 0.70), wind_m_s: given(i[1478], 2.5),
+        sunshine: given(i[1479], 0.50), latitude_deg: given(i[1480], 45.0),
         seismic_g: i[33], discount_rate: i[34], carbon_price: i[35],
         tiers: Tiers {
             hydrology: tier(i[36]), structure: tier(i[37]), hydrodynamics: tier(i[38]),
@@ -134,6 +139,8 @@ fn read_params(i: &[f64]) -> Params {
         catchment_km2: i[24], mean_inflow_m3s: i[25], inflow_seasonality: i[26],
         storminess: i[27], storage_max_mm3: i[28], area_full_km2: i[29],
         env_flow_m3s: i[30], target_level_frac: i[31], air_temp_c: i[32],
+        humidity: given(i[1477], 0.70), wind_m_s: given(i[1478], 2.5),
+        sunshine: given(i[1479], 0.50), latitude_deg: given(i[1480], 45.0),
         seismic_g: i[33], discount_rate: i[34], carbon_price: i[35],
         tiers: Tiers::default(),
     }
@@ -4320,9 +4327,9 @@ pub extern "C" fn dam_validation2() {
     b[129..131].copy_from_slice(&r.concrete_model_mm3);
     b[131..133].copy_from_slice(&r.concrete_real_mm3);
     b[133..135].copy_from_slice(&r.concrete_overestimate);
-    b[135] = r.evap_model_mead_m_yr;
-    b[136] = r.evap_real_mead_m_yr;
-    b[137..140].copy_from_slice(&r.published_sediment_loss_pct_yr);
+    b[135..138].copy_from_slice(&r.evap_model_m_yr);
+    b[138..141].copy_from_slice(&r.evap_real_m_yr);
+    b[141..144].copy_from_slice(&r.published_sediment_loss_pct_yr);
 }
 
 
@@ -5025,6 +5032,7 @@ pub extern "C" fn dam_literature_evidence() {
     b[122] = r.market_score;
     b[123] = r.structural_score;
     b[124] = r.upgrade_candidates;
+    b[125] = r.water_score;
     b[140..145].copy_from_slice(&r.scores);
 }
 

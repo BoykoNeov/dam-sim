@@ -14,7 +14,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 html = (root / "web/index.html").read_text()
 css = (root / "web/style.css").read_text()
 js = (root / "web/app.js").read_text()
-wasm_gz = gzip.compress((root / "web/pkg/dam_core.wasm").read_bytes(), compresslevel=9)
+wasm_gz = gzip.compress((root / "web/pkg/dam_core.wasm").read_bytes(), compresslevel=9, mtime=0)
 wasm_b64 = base64.b64encode(wasm_gz).decode()
 
 html = html.replace(

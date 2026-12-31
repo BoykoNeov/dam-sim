@@ -16,7 +16,7 @@ Screening model; not design sign-off.
 - Reservoir geometry recalibrated V~h^2.6.
 - Concrete volume x1.01 of Hoover/Grand Coulee after valley
   factor calibration (broad-valley caveat).
-- Evaporation 1.34 vs 1.98 m/yr measured at Lake Mead; sediment benchmarks.
+- Evaporation within 13% of measurements at three lakes; sediment benchmarks.
 
 ## 3D wall
 - Mesh convergence: Richardson extrapolated crown 48.2 mm,
@@ -56,11 +56,12 @@ to anywhere from 0 to 10.7 mg/L at its yearly lowest, so it cannot test the
 oxygen model without the details of each dam.
 
 Sediment, evaporation and capacity factor (their earlier ranges had no source):
-- Evaporation at Lake Mead: 1.34 m a year from our formula at the lake's mean air
-  temperature (21.8 C), 1.98 m measured from March 2010 to February 2012: 32% too
-  low. The formula knows only temperature and season, not how dry the air is. An
-  earlier check gave 1.6 m because it assumed 28 C.
-  U.S. Geological Survey, SIR 2013-5229, https://pubs.usgs.gov/sir/2013/5229/
+- Evaporation, m a year, model against measured: Lake Mead 1.92 / 1.98 (-3%), Reedy
+  Lake 1.51 / 1.51 (0%), Lake Okeechobee 1.60 / 1.84 (-13%). The model gets only the
+  yearly mean climate of each lake (`data/lake-evaporation-usgs.csv`). No constant
+  was fitted to these lakes, but the 15 m mixed depth is assumed. The previous
+  formula knew only temperature and gave 1.34 at Lake Mead.
+  Method: McMahon et al. 2013, https://doi.org/10.5194/hess-17-1331-2013
 - Storage lost to sediment: the middle 90% of 211 U.S. reservoirs of 10,000
   acre-feet or more lose 0-0.83% a year, median 0.14%
   (`data/reservoir-storage-loss-ressed.csv`). Most surveys predate 1990.

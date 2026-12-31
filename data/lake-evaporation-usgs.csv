@@ -1,0 +1,4 @@
+lake,days,air_c,water_c,relative_humidity,wind_10m_m_s,evaporation_m_year,sunshine_fraction,sunshine_source
+"Lake Mead, NV/AZ",731,21.8,19.9,0.39,4.1,1.87,0.85,Las Vegas normal
+"Reedy Lake, FL",5331,22.4,25.1,0.74,2.4,1.51,0.58,measured solar radiation
+"Lake Okeechobee, FL",2602,24.4,25.2,0.8,4.8,1.84,0.63,measured solar radiation
