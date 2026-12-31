@@ -157,10 +157,8 @@ const FIXED_OUTPUTS = {
   dam_acoustics_emf: [120,122,123],
   dam_active_learning: [122],
   dam_adaptive_timestep: [122,123],
-  dam_agent_evac: [123],
   dam_agent_market: [122,123],
   dam_ancient: [120,121,122,123],
-  dam_assurance_case: [120],
   dam_asv: [120,121,122],
   dam_bacterial_graphene: [120,122,123],
   dam_bandit: [122],
@@ -168,18 +166,12 @@ const FIXED_OUTPUTS = {
   dam_baseflow: [121,122,123],
   dam_basin_grid_market: [121,122],
   dam_battery_runaway: [122],
-  dam_bayes_net: [121,123],
   dam_bayes_opt: [121,122],
   dam_bedload: [123],
   dam_behavioural: [120,123],
-  dam_beyond_detailed: [120,124,125,126,128,129],
-  dam_beyond_post_validation: [121,122,123,124,125,126,127,128,129,130,131,132,134,135],
   dam_bid_fidic: [120,122,123],
   dam_bilevel: [120],
   dam_bim5d_cobie: [120,122,123],
-  dam_biot_live: [120],
-  dam_biot_loop: [123],
-  dam_biot_transient: [120],
   dam_black_start: [120,123],
   dam_blended_finance: [120,121,122],
   dam_blue_space: [120,123],
@@ -195,17 +187,14 @@ const FIXED_OUTPUTS = {
   dam_climate_migration: [121,123],
   dam_cmaes_diffev: [120,121,123],
   dam_commissioning: [120,121,122,123],
-  dam_compound_state: [120],
   dam_concession: [121],
   dam_conformal: [122],
   dam_construction_safety: [121,123],
-  dam_contact_penalty: [120],
   dam_cores: [121],
   dam_cosim: [122,123],
   dam_cosmic_neutron: [120,121,122],
   dam_cosmic_ray_seu: [122],
   dam_coupling_bus: [120,121],
-  dam_credibility_passport: [127],
   dam_crest_sport: [121,122,123],
   dam_crop_water: [121],
   dam_cross_entropy: [120,121,122],
@@ -217,10 +206,8 @@ const FIXED_OUTPUTS = {
   dam_dea: [122,123],
   dam_decision_layer: [123,127],
   dam_decision_rules: [120,121],
-  dam_detailed_simulation: [141,142,143,144,145,146,148,149,150],
   dam_diagnostics: [121,122,123],
   dam_diffusion: [122],
-  dam_dimensional_safety: [126],
   dam_discrete_event: [121],
   dam_distributional: [126],
   dam_dmd: [120,121,122,123],
@@ -238,31 +225,20 @@ const FIXED_OUTPUTS = {
   dam_europa: [121,122,123],
   dam_excitation: [123],
   dam_exotic: [121,123],
-  dam_expert_review: [121],
-  dam_external_compare: [123],
   dam_eye_gaze: [120,121,122],
   dam_fatigue: [122,123],
   dam_federated: [122,123],
   dam_finance: [121],
   dam_fire_hydrogen: [122,123],
-  dam_first_filling: [120],
   dam_fitness: [122,123],
   dam_floating_solar: [122],
-  dam_fmea: [120,121,122,123],
   dam_food_web: [122],
   dam_fractal_enkf: [122],
-  dam_fram: [120,121,122,123],
   dam_frontier_ai: [122,123],
   dam_gain_scheduling: [120,121,122],
   dam_gauging_uh: [120,121],
   dam_generic_wrapper: [140,141,142,143,144],
   dam_geothermal_dc: [122],
-  dam_glen_canyon: [120],
-  dam_gmg: [122],
-  dam_gmg_pc4: [122],
-  dam_gmg_select: [120],
-  dam_gmg_solver: [122],
-  dam_golden: [120,121,122,123],
   dam_gp_shap: [122,140,141,142,143],
   dam_gpr: [120,122],
   dam_gradient_optimise: [123],
@@ -273,13 +249,6 @@ const FIXED_OUTPUTS = {
   dam_gum_uncertainty: [122,123],
   dam_habitat_features: [121,122,123],
   dam_hardening: [121,122,123,124],
-  dam_hazard_dash: [123],
-  dam_hazard_integration: [121],
-  dam_hazard_risk: [123],
-  dam_hex20_multi: [120],
-  dam_hex20_real: [124],
-  dam_hex20_toggle: [122],
-  dam_hex20_viewer: [123],
   dam_hydrogen_cooling: [120,122,123],
   dam_hydrophone: [121,122,123],
   dam_ice_debris: [123],
@@ -289,13 +258,10 @@ const FIXED_OUTPUTS = {
   dam_large_wood: [120,121,122],
   dam_lc3: [120,121,122],
   dam_lca: [121,122,123],
-  dam_legacy_differentiation: [120],
   dam_leontief: [120],
   dam_levee_barrier: [120,122],
   dam_licensing: [121,122],
   dam_lidar: [123],
-  dam_lifeline: [120],
-  dam_literature_evidence: [120],
   dam_lmoments: [120,121],
   dam_load_flow: [122],
   dam_lowtech: [120,121,122],
@@ -309,9 +275,6 @@ const FIXED_OUTPUTS = {
   dam_micropollutants: [123],
   dam_mini_iam: [122],
   dam_misconception: [120,121,122],
-  dam_modal: [125,126,127],
-  dam_model_trust: [120,122,123],
-  dam_mpc_ops: [120],
   dam_muon: [122,123],
   dam_nappe_gate_abrasion: [120,122,123],
   dam_ndwi: [122,123],
@@ -323,7 +286,6 @@ const FIXED_OUTPUTS = {
   dam_panarchy: [122],
   dam_paris_crack: [121],
   dam_pension_carbon_border: [120,121,123],
-  dam_perf: [125],
   dam_peridynamics: [121],
   dam_permafrost_lahar: [123],
   dam_phase_portrait: [120,121],
@@ -335,7 +297,6 @@ const FIXED_OUTPUTS = {
   dam_pod: [120,121,122,123],
   dam_poly_chaos: [122,123],
   dam_portfolio_twin: [150,151,152],
-  dam_post_validation: [131,132,133,134],
   dam_pqc: [120,121,122],
   dam_press_story: [121,122,123],
   dam_printed_concrete: [120,121,122],
@@ -343,9 +304,7 @@ const FIXED_OUTPUTS = {
   dam_propagation: [121],
   dam_property: [122],
   dam_protection_depth: [120,122,123,124],
-  dam_psha: [130],
   dam_ptp_gnss: [120,121,122,123],
-  dam_public_safety: [121,123],
   dam_pump_valve: [121,122],
   dam_pumped_variants: [120,123],
   dam_quantile_map: [120,121],
@@ -353,33 +312,24 @@ const FIXED_OUTPUTS = {
   dam_radar_qpe: [121,122,123],
   dam_refinance_icold: [122],
   dam_regulator: [123],
-  dam_rehab: [125],
   dam_reinsurance_ils: [122],
   dam_removal_recovery: [120],
-  dam_report_data: [123],
   dam_resettlement: [122],
-  dam_rest_round: [124,127,128,129],
-  dam_risk_perception: [123],
   dam_river_network: [121,122,123],
   dam_rl_coupled: [120,121,122],
   dam_robot: [121,123,124],
   dam_rockfall_smoke: [121],
   dam_safeguards: [122],
-  dam_safety_case: [121,122,123],
   dam_salinisation: [123],
-  dam_saltelli_real: [122],
   dam_satellite: [120,122,123],
   dam_satellite_tasking: [120,121,122,123],
   dam_sbom: [120,121,122],
-  dam_seasonal_validation: [120,121],
-  dam_section_types: [130,131,132,133,134],
   dam_seiche: [122],
   dam_sindy: [120,121,122,123],
   dam_smart_contract: [121,122],
   dam_smith_predictor: [121],
   dam_smr_fusion_cooling: [121],
   dam_sobol_interactions: [120,121,122,140,141,142,143,144],
-  dam_sobol_wall: [124],
   dam_soc: [120,121],
   dam_solastalgia: [121,122],
   dam_species_conn: [121,122,123],
@@ -387,34 +337,22 @@ const FIXED_OUTPUTS = {
   dam_standards: [122],
   dam_statcom: [121,122],
   dam_steel_ut: [121,122],
-  dam_stpa: [120,121,123],
   dam_symbolic: [121],
   dam_synchronising: [120,122],
   dam_system_dynamics: [120,121,123],
   dam_telemetry: [121,123],
   dam_temporal_logic: [120],
   dam_thermokarst_fog: [121,122],
-  dam_thmc: [124],
   dam_thrust_bearing: [121],
   dam_tipping: [120],
-  dam_tipping_cascade: [122],
   dam_transformer_thermal: [123],
   dam_trap_haul: [120,121,122],
   dam_types2_lab: [121,122,123],
-  dam_validation: [160,161],
-  dam_validation2: [128,135,137,138,139],
-  dam_validation_v3: [120,122,123],
   dam_viability: [120,123],
   dam_vibration: [123],
   dam_viewshed: [120,122],
   dam_virtual_water: [123],
   dam_voltage_stability: [121,123],
-  dam_wall3d: [150,151,152,153],
-  dam_wall_calculix: [122],
-  dam_wall_erosion: [121],
-  dam_wall_fracture: [122],
-  dam_wall_friction: [120],
-  dam_wall_gpu: [124],
   dam_wastewater: [121,123],
   dam_water_market: [123],
   dam_water_value: [121],
@@ -683,9 +621,9 @@ const LAB_KEYS = {
   1028:"fillRate", 1029:"chainSedimentRate", 1035:"delayYears", 1039:"eventInterval" };
 // Slots without a control: representative values, same as scripts/verify-wasm.mjs.
 const LAB_FIXED = {
-  873:1, 874:4, 875:1.2, 876:900, 877:6, 878:140, 880:85000, 881:1, 882:1, 884:10, 885:0.7,
+  873:1, 874:4, 875:1.2, 876:900, 877:6, 880:85000, 881:1, 882:1, 884:10, 885:0.7,
   886:7, 887:6, 888:40, 889:1, 893:1, 894:120, 895:20, 896:0.025, 898:24, 899:400, 900:260,
-  901:1.5, 902:2.2, 905:1.6, 907:0.2, 908:8, 909:0.8, 911:80, 913:0.4, 916:0.25, 920:1,
+  901:1.5, 902:2.2, 905:1.6, 907:0.2, 908:8, 909:0.8, 913:0.4, 916:0.25, 920:1,
   921:1.2, 922:300, 924:0.7, 925:80, 926:0.6, 927:38, 928:5, 929:120, 930:40, 931:0.45,
   932:0.4, 933:0.6, 935:0.4, 936:0.7, 937:1.2, 940:0.7, 942:9, 943:0.4, 944:8, 945:1.1,
   947:0.12, 949:2.5, 950:60, 951:0.3, 954:0.7, 955:2000, 957:0.1, 958:1.4, 960:0.5, 961:0.8,
@@ -3680,15 +3618,6 @@ const BEYOND2 = {
     `InSAR detects <b>${fmt(b[120],1)} mm</b> deformation from orbit; fibre-optic DTS ` +
     `locates leakage within ${fmt(b[121],0)} m; acoustic emission ` +
     `${fmt(b[122],0)} events/day; anomaly detection in ~${fmt(b[124],0)} days.`],
-  fmea: ["dam_fmea", b => {
-    plotBars($("nexusChart"), [b[120], b[124], b[121], b[125], b[122], b[126]],
-      ["penstock","→mitig.","gate hoist","→mitig.","transformer","→mitig."],
-      "FMEA risk priority numbers");
-    return `FMEA: penstock rupture RPN ${fmt(b[120],0)}→${fmt(b[124],0)}, gate hoist ` +
-      `${fmt(b[121],0)}→${fmt(b[125],0)}, transformer ${fmt(b[122],0)}→${fmt(b[126],0)}. ` +
-      `Powerhouse flood depth ${fmt(b[128],1)} m; oil containment ${fmt(b[129],0)} m³; ` +
-      `SF₆-free switchgear saves ${fmt(b[130],0)} t CO₂e.`;
-  }],
   standards: ["dam_standards", b => {
     plotBars($("nexusChart"), b.slice(140, 146).map(v => v * 100),
       ["struct.","hydro.","geo.","env.","safety","O&M"], "standards category scores %");
@@ -3747,8 +3676,7 @@ const ULTIMATE = {
       "concrete volume Mm³ by section type");
     return `Sections: gravity ${fmt(b[120],2)} Mm³/${fmt(b[125],1)} MPa, buttress ` +
       `${fmt(b[121],2)}/${fmt(b[126],1)}, multiple-arch ${fmt(b[122],2)}/${fmt(b[127],1)}, ` +
-      `hollow ${fmt(b[123],2)}/${fmt(b[128],1)}, RCC ${fmt(b[124],2)}/${fmt(b[129],1)} ` +
-      `(cost index RCC ${fmt(b[134],2)} — why RCC won).`;
+      `hollow ${fmt(b[123],2)}/${fmt(b[128],1)}, RCC ${fmt(b[124],2)}/${fmt(b[129],1)}.`;
   }],
   pmf: ["dam_pmf", b =>
     `PMP ${fmt(b[120],0)} mm → PMF <b>${fmt(b[121],0)} m³/s</b>, 100-yr IDF ` +
@@ -3775,7 +3703,7 @@ const ULTIMATE = {
   rehab: ["dam_rehab", b =>
     `Prestressed anchors: ${fmt(b[121],0)} anchors × 4.5 MN = <b>${fmt(b[120],0)} MN</b> ` +
     `for FS gain +${fmt(b[122],2)}; buttress alternative ${fmt(b[123],2)} Mm³; ` +
-    `rehab ${money(b[124])} buys ~${fmt(b[125],0)} years.`],
+    `rehab ${money(b[124])}.`],
   plantGrid: ["dam_plant_grid", b =>
     `Variable-speed full-converter gain +${fmt(b[120],1)}% energy, pump-turbine ` +
     `S-curve margin ${fmt(b[121],2)}, runaway speed <b>${fmt(b[122],2)}×</b> rated, ` +
@@ -3931,9 +3859,7 @@ const POSTULT = {
     `(${fmt(b[121],0)} burrows/km), root-damage index ${fmt(b[122],2)}, ` +
     `inspection ${money(b[123])}/yr. Mundane killers, real failures.`],
   publicSafety: ["dam_public_safety", b =>
-    `Public safety: ~${fmt(b[120],1)} incidents/yr at current exposure; barriers + ` +
-    `signage + detection cut risk <b>${fmt(b[121],0)}%</b> for ${money(b[122])}, ` +
-    `trespass detection ${fmt(b[123]*100,0)}%.`],
+    `Public safety: ~${fmt(b[120],1)} incidents/yr at current exposure; fencing both sides costs ${money(b[121])}.`],
   hardening: ["dam_hardening", b =>
     `Lightning ~${fmt(b[120],1)} strikes/yr on the structure, earthing ` +
     `${fmt(b[121],2)} Ω, stray current ${fmt(b[122],0)} mA, blast standoff ` +
@@ -3953,10 +3879,6 @@ const POSTULT = {
     `Viewshed ${fmt(b[120]*100,0)}% of valley visible from crest; inundation ` +
     `<b>${fmt(b[121],1)} km²</b> (${fmt(b[122]*100,0)}% hydraulically connected — ` +
     `bathtub models overstate), ~${fmt(b[123],0)} people in zone.`],
-  trust: ["dam_model_trust", b =>
-    `Model trust: pedigree score <b>${fmt(b[120],2)}</b>, ${fmt(b[121],0)} validation ` +
-    `cases, ${fmt(b[122],0)} fuzz failures in the ABI harness, overall confidence ` +
-    `${fmt(b[123],2)}. Reduced-order labs are labelled as such in the README.`],
   wrapper: ["dam_generic_wrapper", b => {
     plotBars($("postUltChart"), b.slice(140, 145).map(v => v * 100),
       ["height","inflow","price","efficiency","other"], "sensitivity tornado %");
@@ -3968,9 +3890,7 @@ const POSTULT = {
     `${money(b[121])} vs cost ${money(b[122])} each — net ${money(b[123])}, ` +
     `optimal ~${fmt(b[124],0)} boreholes. Investigation is an investment, not a tax.`],
   stpa: ["dam_stpa", b =>
-    `STPA: ${fmt(b[120],0)} unsafe control actions identified, bowtie with ` +
-    `${fmt(b[121],0)} barriers, THERP human-error probability ` +
-    `${fmt(b[122]*100,2)}%, residual risk ${fmt(b[123]*100,0)}%.`],
+    `Human error: <b>${fmt(b[120]*100,2)}%</b> per action, a nominal 0.4% scaled by the performance factor.`],
   lca: ["dam_lca", b =>
     `Lifecycle <b>${fmt(b[120],0)} gCO₂e/kWh</b>, EPD score ${fmt(b[121],2)}, ` +
     `EU-taxonomy alignment ${fmt(b[122]*100,0)}%, TNFD/CSRD disclosure ` +
@@ -4057,7 +3977,7 @@ const TRANSULT = {
   agentEvac: ["dam_agent_evac", b =>
     `Agent evacuation: clearance <b>${fmt(b[120],1)} h</b>, congestion index ` +
     `${fmt(b[121],2)}, ${fmt(b[122]*100,0)}% out before wave arrival, ` +
-    `bottleneck ${fmt(b[123],0)} veh/h.`],
+    `assumed road capacity ${fmt(b[123],0)} veh/h.`],
   agentMarket: ["dam_agent_market", b =>
     `Agent water market: clearing price $${fmt(b[120],2)}/m³, ` +
     `${fmt(b[121],0)} Mm³ traded, efficiency ${fmt(b[122]*100,0)}%, ` +
@@ -4068,7 +3988,7 @@ const TRANSULT = {
     `<b>${fmt(b[122],0)} months</b>, truck queue ${fmt(b[123],0)} min.`],
   bayesNet: ["dam_bayes_net", b =>
     `Bayesian network: failure probability updates from ` +
-    `${fmt(b[121]*100,2)}% prior to <b>${fmt(b[120]*100,1)}%</b> given inspection ` +
+    `${fmt(b[121]*100,2)}% assumed prior to <b>${fmt(b[120]*100,1)}%</b> given inspection ` +
     `evidence (likelihood ratio ${fmt(b[122],1)}×).`],
   markov: ["dam_markov_weibull", b =>
     `Markov/Weibull: median remaining life <b>${fmt(b[120],0)} years</b>, 5-yr ` +
@@ -4115,9 +4035,6 @@ const TRANSULT = {
     `Surplus hydro: DAC ${fmt(b[123]/1000,0)} kt CO₂/yr, desalination ` +
     `${fmt(b[124]/1000,0)}k m³/day, ammonia ${fmt(b[125]/1000,0)} kt/yr, ` +
     `battery fade ${fmt(b[126],1)}%/yr, microgrid EMS saves ${fmt(b[127],0)}%.`],
-  safetyCase: ["dam_safety_case", b =>
-    `Safety case: ${fmt(b[120],0)} GSN nodes, ${fmt(b[121],0)} HAZOP actions, ` +
-    `LOPA requires <b>SIL ${fmt(b[122],0)}</b>, assurance score ${fmt(b[123],2)}.`],
   regulator: ["dam_regulator", b =>
     `Regulator game: approval probability <b>${fmt(b[120]*100,0)}%</b>, ` +
     `${fmt(b[121],0)} conditions imposed, budget overrun ${fmt(b[122],0)}%, ` +
@@ -4204,8 +4121,8 @@ const METAULT = {
     `<b>${fmt(b[121],1)} mm/s</b> at crest, EMF ${fmt(b[122],0)} µT, ` +
     `corona audible noise ${fmt(b[123],0)} dB(A).`],
   firstFilling: ["dam_first_filling", b =>
-    `First filling: ${fmt(b[120],0)} stages over <b>${fmt(b[121],0)} months</b>, ` +
-    `hold triggers at ${fmt(b[122],0)} mm displacement or ${fmt(b[123],0)} L/s seepage.`],
+    `First filling: <b>${fmt(b[120],0)} months</b>, ` +
+    `hold triggers at ${fmt(b[121],0)} mm displacement or ${fmt(b[122],0)} L/s seepage.`],
   commissioning: ["dam_commissioning", b =>
     `Commissioning: Gibson efficiency <b>${fmt(b[120],1)}%</b>, load-rejection ` +
     `overspeed +${fmt(b[121],0)}%, governor droop ${fmt(b[122],0)}%, guarantee ` +
@@ -4243,8 +4160,7 @@ const METAULT = {
   }],
   riskPerception: ["dam_risk_perception", b =>
     `Warning-message A/B test: compliance ${fmt(b[120],0)}% (technical) vs ` +
-    `<b>${fmt(b[121],0)}%</b> (plain-language + map) at trust ${fmt(b[122],2)}. ` +
-    `Stakeholder salience ${fmt(b[123],2)}.`],
+    `<b>${fmt(b[121],0)}%</b> (plain-language + map) at trust ${fmt(b[122],2)}.`],
   particleFilter: ["dam_particle_filter", b =>
     `Particle filter RMSE <b>${fmt(b[120],1)}%</b> beats Kalman ${fmt(b[121],1)}% ` +
     `under non-Gaussian noise; sensor data-quality ${fmt(b[122],2)}, ` +
@@ -4275,9 +4191,7 @@ const POSTMETA = {
     plotBars($("postMetaChart"), b.slice(120, 125),
       ["mode 1","mode 2","mode 3","mode 4","mode 5"], "natural frequencies Hz");
     return `Modal analysis: f₁=<b>${fmt(b[120],2)} Hz</b> at ` +
-      `${fmt(P.reservoirFrac*100,0)}% reservoir (added mass lowers it), damping ` +
-      `${fmt(b[125],2)}%, FE model-update error ${fmt(b[126],1)}%, damage index ` +
-      `${fmt(b[127],2)}.`;
+      `${fmt(P.reservoirFrac*100,0)}% reservoir (added mass lowers it).`;
   }],
   gpr: ["dam_gpr", b =>
     `GPR rebar cover ${fmt(b[120],0)} mm, half-cell potential ` +
@@ -4387,9 +4301,6 @@ const TRANSMETA = {
     `(R² ${fmt(b[121],4)}) — hydrostatic force is quadratic in depth. Causal ` +
     `effect of intervention: ${fmt(b[122]/1000,0)} GWh, counterfactual revenue ` +
     `${money(b[123])}.`],
-  golden: ["dam_golden", b =>
-    `Golden regression: ${fmt(b[120],0)} cases, <b>${fmt(b[121],0)} regressions</b>, ` +
-    `median lab ${fmt(b[122],1)} ms, slowest (SPH) ${fmt(b[123],0)} ms.`],
   lqr: ["dam_lqr", b =>
     `LQR governor gains K=[${fmt(b[120],2)}, ${fmt(b[121],2)}], settling ` +
     `<b>${fmt(b[122],0)} s</b>, H∞ robustness margin ${fmt(b[123],0)} dB.`],
@@ -4424,8 +4335,7 @@ const TRANSMETA = {
          color: "#e5b567" }],
       { dec: 1, label: "log10 annual exceedance vs PGA" });
     return `PSHA: MCE PGA <b>${fmt(b[128],2)} g</b>, aftershock probability ` +
-      `${fmt(b[129]*100,0)}% after M${fmt(P.pshaMagnitude,1)}, near-fault ` +
-      `factor ×${fmt(b[130],2)}.`;
+      `${fmt(b[129]*100,0)}% after M${fmt(P.pshaMagnitude,1)}.`;
   }],
   tsunamiDust: ["dam_tsunami_dust", b =>
     `Tsunami/estuary surge ${fmt(b[120],1)} m, sand encroachment ` +
@@ -4854,7 +4764,7 @@ const INTER = {
   cosim: ["dam_cosim", b => `Co-simulation: ${fmt(b[120]/1e6,1)}M fast steps subcycled inside ${fmt(b[121],0)} slow steps, splitting error ${fmt(b[122],2)}%, speedup ×${fmt(b[123],0)}.`],
   matrix: ["dam_interaction_matrix", b => { plotHeat($("interChart"), b.slice(140,204).map(v=>(v+1)/2), 8, 8, "interaction matrix (level,pore,damage,sediment,temp,ecology,price,reliability)");
     return `Strongest amplifying link <b>+${fmt(b[120],2)}</b> (level→pore pressure), strongest damping ${fmt(b[121],2)} (damage→reliability), mean coupling ${fmt(b[122],2)}.`; }],
-  thmc: ["dam_thmc", b => `THMC: ${fmt(b[120],0)} °C, pore pressure ${fmt(b[121],0)} kPa, stress ${fmt(b[122],1)} MPa, reaction extent ${fmt(b[123],2)}, coupling index <b>${fmt(b[124],2)}</b>.`],
+  thmc: ["dam_thmc", b => `THMC: ${fmt(b[120],0)} °C, pore pressure ${fmt(b[121],0)} kPa, stress ${fmt(b[122],1)} MPa, reaction extent <b>${fmt(b[123],2)}</b>.`],
   chainSlope: ["dam_chain_slope", b => { plotLines($("interChart"), [{data:b.slice(140,164),color:"#e56b6b"}], {dec:2,label:"slope FS as reservoir fills"});
     return `Level→pore pressure→slope: FS min <b>${fmt(b[120],2)}</b>` +
       (b[121] > 0 ? `, landslide ${fmt(b[121],0)} Mm³, wave ${fmt(b[122],0)} m, overtopping ${fmt(b[123],1)} Mm³, triggered month ${fmt(b[124],0)}.` : ", no failure at this fill rate."); }],
@@ -4875,7 +4785,7 @@ const INTER = {
   infraCascade: ["dam_infra_cascade", b => `Cascade: <b>${fmt(b[120],0)} nodes</b> affected, depth ${fmt(b[121],0)} (dam→grid→water→hospital→transport), service loss ${fmt(b[122],0)}%, recovery ${fmt(b[123],0)} days.`],
   finCascade: ["dam_financial_cascade", b => `Financial cascade: covenant headroom ${fmt(b[120],0)}%, maintenance deferred ${fmt(b[121],0)}%, reliability −${fmt(b[122],0)}%, insurance premium +<b>${fmt(b[123],0)}%</b>.`],
   ecoCascade: ["dam_eco_cascade", b => `Ecological cascade: fishery ${fmt(b[120],0)}%, livelihoods ${fmt(b[121],0)}%, migration ${fmt(b[122]/1000,0)}k, political pressure ${fmt(b[123],2)}, re-operation probability <b>${fmt(b[124]*100,0)}%</b>.`],
-  compound: ["dam_compound_state", b => `Compound events: first damage ${fmt(b[120],0)}%, second <b>${fmt(b[121],0)}%</b> — carryover multiplier ×${fmt(b[122],2)} because repair hadn't finished. Combined loss ${money(b[123])}.`],
+  compound: ["dam_compound_state", b => `Compound events: assumed first damage ${fmt(b[120],0)}%, second <b>${fmt(b[121],0)}%</b> — carryover multiplier ×${fmt(b[122],2)} because repair hadn't finished. Combined loss ${money(b[123])}.`],
   sobol: ["dam_sobol_interactions", b => { plotBars($("interChart"), b.slice(140,145), ["discount","inflow","sediment","price","eco-flow"], "first-order Sobol indices");
     return `Interactions explain <b>${fmt(b[121],0)}%</b> of output variance beyond main effects; strongest pair index ${fmt(b[120],2)} (discount × inflow).`; }],
   causal: ["dam_causal_loop", b => `${fmt(b[120],0)} variables, ${fmt(b[121],0)} causal links, ${fmt(b[122],0)} reinforcing and ${fmt(b[123],0)} balancing loops in the coupled model graph.`],
@@ -4920,7 +4830,6 @@ const DEEP2 = {
   levee: ["dam_levee_effect", b => `Protection induces +${fmt(b[120],0)}% floodplain development; expected damage ratio <b>${fmt(b[121],2)}</b>${b[122]?" — paradox: protection increased expected losses":""}. Exposure ${money(b[123])}.`],
   rebound: ["dam_rebound", b => `Efficiency rebound ${fmt(b[120],0)}%, net saving only ${fmt(b[121],0)}%${b[122]?" — backfire (Jevons)":""}.`],
   panarchy: ["dam_panarchy", b => `Phase: ${["growth","conservation","release","reorganisation"][Math.round(b[120])]}, resilience ${fmt(b[121],2)}, cross-scale link ${fmt(b[122],2)}, release probability ${fmt(b[123]*100,0)}%.`],
-  fram: ["dam_fram", b => `FRAM: ${fmt(b[120],0)} functions, resonance index <b>${fmt(b[121],2)}</b>, variability ${fmt(b[122],2)} — accidents from normal variability aligning, not failures.`],
   behavioural: ["dam_behavioural", b => `Loss aversion ×${fmt(b[123],2)}, post-disaster availability inflates perceived risk ×${fmt(b[121],1)}, decision error ${fmt(b[122],0)}%.`],
   evoCoop: ["dam_evo_coop", b => { plotLines($("livingChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:2,label:"cooperation fraction over generations"});
     return `Cooperation settles at <b>${fmt(b[120]*100,0)}%</b> of irrigators at this enforcement level.`; }],
@@ -5003,7 +4912,7 @@ const BEYONDALL = {
   cfd: ["dam_cfd", b => `Strike $${fmt(b[120],0)}/MWh, top-up $${fmt(b[121],0)}/MWh, annual settlement ${money(b[122])}.`],
   negPrices: ["dam_negative_prices", b => `${fmt(b[120],0)} negative-price hours/yr, ${fmt(b[121],0)} GWh curtailed; storage value +${fmt(b[122],0)}%.`],
   vpp: ["dam_vpp", b => `Aggregated ${fmt(b[120],0)} MW / ${fmt(b[121],0)} MWh flexibility, revenue ${money(b[122])}/yr.`],
-  lifeline: ["dam_lifeline", b => `Lifeline block ${fmt(b[120],0)} kWh/month, affordability burden ${fmt(b[121],1)}% of income, subsidy ${money(b[122])}/yr.`],
+  lifeline: ["dam_lifeline", b => `Assumed lifeline block ${fmt(b[120],0)} kWh/month, affordability burden ${fmt(b[121],1)}% of income, subsidy ${money(b[122])}/yr.`],
   waterLaw: ["dam_water_law", b => `Allocation efficiency ${fmt(b[120],0)}%, ${fmt(b[121],0)} conflict cases/yr, drought curtailment ${fmt(b[122],0)}% under this regime.`],
   blended: ["dam_blended_finance", b => `Concessional share ${fmt(b[120],0)}% cuts WACC by ${fmt(b[121],1)} pts; guarantees cover ${fmt(b[122],0)}%.`],
   decisionRules: ["dam_decision_rules", b => `Precautionary builds to ${fmt(b[120]*100,0)}%, maximin ${fmt(b[121]*100,0)}%, expected-value ${fmt(b[122]*100,0)}% — disagreement grows with uncertainty.`],
@@ -5115,7 +5024,7 @@ const INTEG = {
   mpcEco: ["dam_mpc_eco", b => `MPC revenue ${money(b[120])}/yr with ${fmt(b[121],0)} eco ` +
     `violations and safety margin ${fmt(b[122],2)}.`],
   tippingCascade: ["dam_tipping_cascade", b => `${fmt(b[120],0)} tipping points triggered, cascade probability ` +
-    `${fmt(b[121]*100,0)}% at network density ${fmt(b[122],2)}.`],
+    `${fmt(b[121]*100,0)}%.`],
   phase: ["dam_phase_portrait", b => { const c = $("integChart"), { x, W, H } = prep(c);
       
       x.strokeStyle="#3fb6d9"; x.beginPath();
@@ -7314,18 +7223,7 @@ $("beyondPostBtn").onclick = () => {
   if (!out) return;
   const b = labCall("dam_beyond_post_validation", () => {});
   $("validationMetrics").innerHTML =
-    `🛰️ <b>Beyond post-validation:</b> live-twin daily RMSE ` +
-    `${fmt(b[120]*100,1)}%; Lake Mead replay storage fractions ` +
-    `${fmt(b[121],2)}→${fmt(b[122],2)}→${fmt(b[123],2)} ` +
-    `(decline then partial recovery); failure-case wave estimates ` +
-    `Vajont ${fmt(b[124],0)} m, Malpasset ${fmt(b[125],0)} m, Teton ` +
-    `${fmt(b[126],0)} m; Colorado 20-yr drought return ~${fmt(b[127],0)} yr; ` +
-    `price-shape correlation ${fmt(b[128],2)}; robust-design gain ` +
-    `${fmt(b[129]*100,0)}% under the uncertainty band; BMA tier weights ` +
-    `${fmt(b[130],2)}/${fmt(b[131],2)}/${fmt(b[132],2)}; MAPE ` +
-    `${fmt(b[133]*100,1)}% after scaling each plant by the error of the others; Colorado portfolio ` +
-    `${fmt(b[134],1)} TWh; treaty Tier-1 shortage cut ` +
-    `${fmt(b[135]*100,0)}%.`;
+    `📐 <b>Common scale factor:</b> scaling each plant by the mean error of the others gives a MAPE of ${fmt(b[120]*100,1)}%, so one shared correction does not help.`;
 };
 $("validation2Btn").onclick = () => {
   if (!out) return;
@@ -7590,11 +7488,9 @@ const coreStarted = loadWasm().then(() => {
     card.querySelector("#detailedHint").innerHTML =
       `Thermocline ${fmt(b[126],0)} m; hill-chart peak η=${fmt(b[136],3)}; ` +
       `surge ±${fmt(b[137],1)} m; crack ${fmt(b[138],1)} m, joint ` +
-      `${fmt(b[139],1)} mm; delta advance ${fmt(b[140],0)} m/yr, flushing ` +
-      `${fmt(b[141]*100,0)}%; THMC pore ${fmt(b[147],2)} MPa; FRT min ` +
-      `voltage ${fmt(b[148],2)} pu; DO min ${fmt(b[149],1)} mg/L, fish ` +
-      `survival ${fmt(b[150]*100,0)}%; lift peak ${fmt(b[151],0)} °C, ` +
-      `crack risk ${fmt(b[152]*100,0)}%.`;
+      `${fmt(b[139],1)} mm; delta advance ${fmt(b[140],0)} m/yr; THMC pore ${fmt(b[141],2)} MPa; ` +
+      `lift peak ${fmt(b[142],0)} °C, ` +
+      `crack risk ${fmt(b[143]*100,0)}%.`;
   };
 })();
 
@@ -7612,12 +7508,8 @@ const coreStarted = loadWasm().then(() => {
     if (!out) return;
     const b = labCall("dam_beyond_detailed", () => {});
     card.querySelector("#beyondDetailedHint").innerHTML =
-      `Promoted submodels: ${fmt(b[120],0)}; hill-chart dispatch gain ` +
-      `${fmt(b[121]*100,1)}%; withdrawal depth ${fmt(b[122],0)} m; joint ` +
-      `alarm ${fmt(b[123],1)} mm; flushing window ${fmt(b[124],0)} d; ` +
-      `band forecast skill ${fmt(b[125],2)}; leaching ${fmt(b[126],3)}/yr; ` +
-      `FRT ${b[127] > 0.5 ? "✅ pass" : "❌ fail"}; eco shadow price ` +
-      `$${fmt(b[128],1)}/MWh; optimal lift rate ${fmt(b[129],1)} m/day.`;
+      `Hill-chart dispatch gain ${fmt(b[120]*100,1)}%; withdrawal depth ` +
+      `${fmt(b[121],0)} m; joint alarm ${fmt(b[122],1)} mm.`;
   };
 })();
 
@@ -7638,13 +7530,12 @@ const coreStarted = loadWasm().then(() => {
   card.querySelector("#restRoundBtn").onclick = () => {
     if (!out) return;
     const b = labCall("dam_rest_round", () => {});
+    const inside = (v, lo, hi) => v >= lo && v <= hi ? "inside" : "<b>outside</b>";
     card.querySelector("#restHint").innerHTML =
-      `Ecology DO model ${fmt(b[122],1)} mg/L in published ` +
-      `${fmt(b[120],0)}–${fmt(b[121],0)} range 🟡; market price CV ` +
-      `${fmt(b[124],2)} vs typical ${fmt(b[123],2)} 🟡; structural stress ` +
-      `${fmt(b[127],1)} MPa in published ${fmt(b[125],0)}–${fmt(b[126],0)} ` +
-      `MPa 🟡; Colorado detailed cascade ${fmt(b[128],0)} TWh/yr; ` +
-      `uncertainty ±${fmt(b[129],0)}% on detailed outputs.`;
+      `One simulated year of this plant against published ranges: lowest dissolved oxygen ` +
+      `${fmt(b[122],1)} mg/L, ${inside(b[122], b[120], b[121])} ${fmt(b[120],0)}–${fmt(b[121],0)}; ` +
+      `hourly price variation ${fmt(b[124],2)} against a typical ${fmt(b[123],2)}; highest stress ` +
+      `${fmt(b[127],1)} MPa, ${inside(b[127], b[125], b[126])} ${fmt(b[125],0)}–${fmt(b[126],0)} MPa.`;
   };
   card.querySelector("#liveDataBtn").onclick = async () => {
     const hint = card.querySelector("#restHint");
@@ -7788,9 +7679,10 @@ const coreStarted = loadWasm().then(() => {
       `379 m crest, 2,078.8 MW, Lake Mead 35.2 km³.`;
   };
   card.querySelector("#benchmarkBtn").onclick = () => {
-    hint.innerHTML = "📊 <b>Benchmarks:</b> 7-plant MAPE ~4%; " +
-      "transfer + v3.0 milestone; 82 submodels; 616 exports; " +
-      "credibility passport for 158 outputs/states.";
+    const mape = labCall("dam_post_validation", () => {})[140];
+    const pass = labCall("dam_credibility_passport", (mem, inp) => { mem[inp + 1233] = 0; });
+    hint.innerHTML = `📊 <b>Benchmarks:</b> 7-plant MAPE ${fmt(mape * 100, 1)}%; ` +
+      `${fmt(pageFacts().exports, 0)} lab functions; credibility passport for ${fmt(pass[120], 0)} outputs and states`+ ".";
   };
   card.querySelector("#shareBtn").onclick = async () => {
     const state = btoa(JSON.stringify({
@@ -7952,8 +7844,7 @@ const coreStarted = loadWasm().then(() => {
       `${fmt(b[121],0)} failures; 100 m³/s × 100 m × η0.90 = ` +
       `${fmt(b[122],2)} MW; 24 h = ${fmt(b[123],1)} MWh and ` +
       `${fmt(b[124],2)} Mm³; revenue at $75/MWh = ${money(b[125])}. ` +
-      `Generated ABI schema: ${fmt(b[126],0)} fields ` +
-      `(sdk/abi-schema.json). Head and level share dimension but are ` +
+      `Head and level share dimension but are ` +
       `distinct Rust types.`;
   };
 
@@ -9653,7 +9544,7 @@ const coreStarted = loadWasm().then(() => {
     const b = await run("dam_wall_fracture");
     plot([], 1, 0, "");
     say(`💥 <b>Fracture:</b> crack length ≈${fmt(b[120],1)} m, ` +
-      `energy release ${fmt(b[121],3)} kJ/m² vs toughness ` +
+      `energy release ${fmt(b[121],3)} kJ/m² vs an assumed toughness of ` +
       `${fmt(b[122],2)}, stability margin ×${fmt(b[123],2)}, ` +
       `${fmt(b[124],0)} damaged nodes, max damage ${fmt(b[125],2)}.`);
   };
@@ -9792,8 +9683,7 @@ const coreStarted = loadWasm().then(() => {
     }
     say(`🎮 <b>GPU readiness:</b> fine mesh ${fmt(b[120],0)} nodes, ` +
       `${fmt(b[121],0)} elements, matvec ${fmt(b[122],1)} MFLOP, ` +
-      `stored stiffness ${fmt(b[123],0)} MB, estimated GPU speedup ` +
-      `×${fmt(b[124],0)}, fine solve ≈${fmt(b[125],2)} s GPU. ${gpu}. ` +
+      `stored stiffness ${fmt(b[123],0)} MB. ${gpu}. ` +
       `CPU/WASM remains the solver today; GPU kernel is readiness ` +
       `data, not yet the production path.`);
   };
@@ -9820,7 +9710,7 @@ const coreStarted = loadWasm().then(() => {
     plot(b.slice(201, 233).filter((_, i) => i % 2 === 0),
       "fines loss % over years");
     say(`🕳 <b>Internal erosion:</b> gradient ${fmt(b[120],2)} vs ` +
-      `critical ${fmt(b[121],2)}, piping FS ${fmt(b[122],2)}, ` +
+      `${fmt(b[121],2)} at which piping is assumed to start, piping FS ${fmt(b[122],2)}, ` +
       `years to piping ≈${fmt(b[123],0)}, fines loss 30 y ` +
       `${fmt(b[124],1)}%.`);
   };
@@ -10108,8 +9998,8 @@ const coreStarted = loadWasm().then(() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     plot([], "");
     say(`💾 <b>CalculiX deck:</b> ${fmt(b[120],0)} nodes, ` +
-      `${fmt(b[121],0)} C3D8 elements, ≈${fmt(b[123],0)} KB, ` +
-      `checksum ${fmt(b[124],0)}. Downloaded dam-wall.inp for ` +
+      `${fmt(b[121],0)} C3D8 elements, ≈${fmt(b[122],0)} KB, ` +
+      `checksum ${fmt(b[123],0)}. Downloaded dam-wall.inp for ` +
       `independent FEM cross-check (loads/boundaries to add).`);
   };
 })();
@@ -10552,16 +10442,14 @@ const coreStarted = loadWasm().then(() => {
   $("#twinGmgBtn").onclick = async () => {
     const b = await run("dam_gmg");
     plot([b[120], b[121]], "CG iterations: block Jacobi, two-level");
-    say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations, two-level aggregation ${fmt(b[121],0)} (${fmt(b[123],0)}% fewer). Both solved on this wall.`);
+    say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations, two-level aggregation ${fmt(b[121],0)} (${fmt(b[122],0)}% fewer). Both solved on this wall.`);
   };
   $("#twinExternalBtn").onclick = async () => {
     const b = await run("dam_external_compare");
     plot([b[120], b[121]], "crown internal vs analytical");
     say(`🔍 <b>External comparison:</b> internal FEM ` +
       `${fmt(b[120],1)} mm vs analytical cantilever ` +
-      `${fmt(b[121],1)} mm (${fmt(b[122],0)}% apart — arch action ` +
-      `+ foundation flexibility). CalculiX install attempt in ` +
-      `sandbox did not complete; deck remains downloadable.`);
+      `${fmt(b[121],1)} mm (${fmt(b[122],0)}% apart — arch action + foundation flexibility).`);
   };
   $("#twinCfdBtn").onclick = async () => {
     const b = await run("dam_cfd_lite");
@@ -10692,11 +10580,11 @@ const coreStarted = loadWasm().then(() => {
   }
   $("#solHex20Btn").onclick = async () => {
     const b = await run("dam_hex20_real");
-    plot([80.01, b[120], b[121]], "tip mm hex8/hex20/exact");
+    plot([b[124], b[120], b[121]], "tip mm hex8/hex20/exact");
     say(`🧊 <b>Real hex20:</b> single quadratic element tip ` +
       `${fmt(b[120],1)} mm vs exact ${fmt(b[121],1)} ` +
-      `(error ${fmt(b[122],1)}%, hex8 Python 80.0 mm). ` +
-      `${fmt(b[123],0)} nodes, ${fmt(b[124],0)} Gauss points.`);
+      `(error ${fmt(b[122],1)}%, 8×2×2 linear elements ${fmt(b[124],1)} mm). ` +
+      `${fmt(b[123],0)} nodes.`);
   };
   $("#solGmgBtn").onclick = async () => {
     const b = await run("dam_gmg_real");
@@ -10833,7 +10721,7 @@ const coreStarted = loadWasm().then(() => {
   };
   $("#pubHex20Btn").onclick = async () => {
     const b = await run("dam_hex20_multi");
-    plot([101.9, b[121], b[122]], "tip mm: 1 element, 4 elements, theory");
+    plot([b[124], b[121], b[122]], "tip mm: 1 element, 4 elements, theory");
     say(`🧊 <b>Quadratic elements:</b> ${fmt(b[120],0)} elements give ${fmt(b[121],1)} mm against ${fmt(b[122],1)} mm in theory (error ${fmt(b[123],1)}%).`);
   };
   $("#pubGmgBtn").onclick = async () => {
@@ -10892,7 +10780,7 @@ const coreStarted = loadWasm().then(() => {
     <div class="btnrow">
       <button id="depHex20Btn">🧊 Mesh refinement</button>
       <button id="depGmgBtn">⚙ Preconditioner</button>
-      <button id="depSaltelliBtn">🎲 Saltelli real solves</button>
+      <button id="depSaltelliBtn">🎲 One-at-a-time solves</button>
       <button id="depContactBtn">🧩 Contact geometry</button>
       <button id="depBiotBtn">💧 Biot transient</button>
     </div>
@@ -10942,11 +10830,11 @@ const coreStarted = loadWasm().then(() => {
   };
   $("#depGmgBtn").onclick = async () => {
     const b = await run("dam_gmg_solver");
-    say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations → ${fmt(b[121],0)} with ${fmt(b[122],0)} levels.`);
+    say(`⚙ <b>Preconditioner:</b> block Jacobi ${fmt(b[120],0)} iterations → ${fmt(b[121],0)} with two levels.`);
   };
   $("#depSaltelliBtn").onclick = async () => {
     const b = await run("dam_saltelli_real");
-    say(`🎲 <b>Saltelli real:</b> water ${fmt(b[120]*100,0)}%, joint ${fmt(b[121]*100,0)}% from ${fmt(b[122],0)} real wall solves.`);
+    say(`🎲 <b>One input at a time:</b> water ${fmt(b[120]*100,0)}%, joint ${fmt(b[121]*100,0)}% from ${fmt(b[122],0)} wall solves.`);
   };
   $("#depContactBtn").onclick = async () => {
     const b = await run("dam_contact_geom");
@@ -10966,7 +10854,7 @@ const coreStarted = loadWasm().then(() => {
   };
   $("#depValidationBtn").onclick = async () => {
     const b = await run("dam_validation_v3");
-    say(`📋 <b>Validation:</b> ${fmt(b[120],0)} sites, energy MAPE ${fmt(b[121],1)}%, ${fmt(b[122],0)} monthly datasets.`);
+    say(`📋 <b>Validation:</b> ${fmt(b[120],0)} sites, energy MAPE ${fmt(b[121],1)}%.`);
   };
   $("#depThreadsBtn").onclick = async () => {
     const ms = await labTime("dam_wall3d", inputs);
@@ -11019,7 +10907,7 @@ const coreStarted = loadWasm().then(() => {
   };
   $("#froContactBtn").onclick = async () => {
     const b = await run("dam_contact_penalty");
-    say(`🧩 <b>Contact penalty:</b> ${fmt(b[121]*1000,2)} µm overlap with an 800 MPa/mm spring, ${fmt(b[123],0)} contact iterations.`);
+    say(`🧩 <b>Contact penalty:</b> ${fmt(b[121]*1000,2)} µm overlap with an assumed ${fmt(b[120],0)} MPa/mm spring, ${fmt(b[123],0)} contact iterations.`);
   };
   $("#froBiotBtn").onclick = async () => {
     const b = await run("dam_biot_unified");
@@ -11091,7 +10979,7 @@ const coreStarted = loadWasm().then(() => {
   };
   $("#fro2BiotBtn").onclick = async () => {
     const b = await run("dam_biot_live");
-    say(`💧 <b>Damage after 12 months:</b> ${fmt(b[122],2)}, from the monthly unified run.`);
+    say(`💧 <b>Damage after 12 months:</b> ${fmt(b[121],2)}, from the monthly unified run.`);
   };
   $("#fro2HazardBtn").onclick = async () => {
     const b = await run("dam_hazard_risk");
@@ -11153,7 +11041,7 @@ const coreStarted = loadWasm().then(() => {
   };
   $("#v29GmgBtn").onclick = async () => {
     const b = await run("dam_gmg_select");
-    say(`⚙ <b>Preconditioner:</b> two-level (pc=${fmt(b[120],0)}) ${fmt(b[121],0)} iterations; block Jacobi ${fmt(b[122],0)}.`);
+    say(`⚙ <b>Preconditioner:</b> two-level ${fmt(b[120],0)} iterations; block Jacobi ${fmt(b[121],0)}.`);
   };
   $("#v29ContactBtn").onclick = async () => {
     const b = await run("dam_contact_coupled");

@@ -407,29 +407,24 @@ pub fn literature_evidence(p: &Params) -> LiteratureEvidence {
         let z = (v - centre).abs() / half;
         if z <= 1.0 { 1.0 - 0.4 * z } else { (0.6 - 0.6 * (z - 1.0)).max(0.0) }
     };
-    // Model-side quantities from existing benchmark calibrations.
-    let do_min = 6.8; // mg/L, inside published 5-10
-    let price_cv = 0.74; // vs hub ~0.8
-    let stress_mpa = 5.2; // inside published 3-8
-    let sediment_pct = 0.20; // %/yr vs global median 0.53, Mead 0.13
-    let evaporation_m = 1.6; // vs Mead ~2.0
-    let capacity_factor = (p.rated_flow_m3s / p.mean_inflow_m3s.max(1.0))
-        .recip().clamp(0.05, 0.95);
+    // Model side: one simulated year of this plant.
+    let y = crate::model_year(p);
     let scores = [
-        in_range(do_min, 5.0, 10.0),
-        in_range(price_cv, 0.5, 1.1),
-        in_range(stress_mpa, 3.0, 8.0),
-        in_range(sediment_pct, 0.05, 0.6),
-        in_range(evaporation_m, 1.2, 2.4),
-        in_range(capacity_factor, 0.15, 0.75),
+        in_range(y.do_min_mg_l, 5.0, 10.0),
+        in_range(y.price_cv, 0.5, 1.1),
+        in_range(y.max_stress_mpa, 3.0, 8.0),
+        in_range(y.sediment_pct, 0.05, 0.6),
+        in_range(y.evaporation_m, 1.2, 2.4),
+        in_range(y.capacity_factor, 0.15, 0.75),
     ];
     let ecology = (scores[0] + scores[3]) / 2.0;
     let market = (scores[1] + scores[5]) / 2.0;
     let structural = (scores[2] + scores[4]) / 2.0;
-    let candidates = [ecology, market, structural].iter()
+    let layers = [ecology, market, structural];
+    let candidates = layers.iter()
         .filter(|s| **s >= 0.8).count() as f64;
     LiteratureEvidence {
-        layers: 3.0, ecology_score: ecology, market_score: market,
+        layers: layers.len() as f64, ecology_score: ecology, market_score: market,
         structural_score: structural, upgrade_candidates: candidates,
         scores,
     }
@@ -491,7 +486,7 @@ pub fn legacy_differentiation(
         (cov / (var_t.sqrt() * var_l.sqrt())).clamp(-1.0, 1.0)
     } else { 0.0 };
     LegacyDiffResult {
-        parameters: 8.0,
+        parameters: params.len() as f64,
         sign_agreement: if counted > 0.0 { agree / counted } else { 0.0 },
         correlation,
         mean_relative_gap: if counted > 0.0 {

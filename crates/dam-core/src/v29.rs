@@ -8,7 +8,6 @@ use crate::screening::{hazard, refined_crown, solver_iterations, stochastic_ops}
 pub struct Hex20ToggleResult {
     pub crown_mm: f64,
     pub correction: f64,
-    pub toggle: f64,
     pub nodes: f64,
 }
 pub fn hex20_toggle(p: &Params, w: &Wall3dParams) -> Hex20ToggleResult {
@@ -16,14 +15,12 @@ pub fn hex20_toggle(p: &Params, w: &Wall3dParams) -> Hex20ToggleResult {
     Hex20ToggleResult {
         crown_mm: r.refined_mm,
         correction: r.change_pct,
-        toggle: 1.0,
         nodes: r.nodes,
     }
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct GmgSelectResult {
-    pub pc: f64,
     pub cg: f64,
     pub block_cg: f64,
     pub crown_mm: f64,
@@ -31,7 +28,6 @@ pub struct GmgSelectResult {
 pub fn gmg_select(p: &Params, w: &Wall3dParams) -> GmgSelectResult {
     let (block, aggregate) = solver_iterations(p, w, 2);
     GmgSelectResult {
-        pc: 3.0,
         cg: aggregate,
         block_cg: block,
         crown_mm: refined_crown(p, w).medium_mm,
@@ -60,7 +56,6 @@ pub struct BiotLoopResult {
     pub months: f64,
     pub damage_end: f64,
     pub ecology: f64,
-    pub live: f64,
 }
 pub fn biot_loop(p: &Params, w: &Wall3dParams) -> BiotLoopResult {
     let b = crate::frontier::biot_unified(p, w);
@@ -68,7 +63,6 @@ pub fn biot_loop(p: &Params, w: &Wall3dParams) -> BiotLoopResult {
         months: b.months,
         damage_end: b.damage_end,
         ecology: b.ecology,
-        live: 1.0,
     }
 }
 
@@ -77,7 +71,6 @@ pub struct HazardDashResult {
     pub risk_index: f64,
     pub pga: f64,
     pub prob: f64,
-    pub ready: f64,
 }
 pub fn hazard_dash(p: &Params, w: &Wall3dParams) -> HazardDashResult {
     let h = hazard(p, w);
@@ -85,7 +78,6 @@ pub fn hazard_dash(p: &Params, w: &Wall3dParams) -> HazardDashResult {
         risk_index: h.risk_index,
         pga: h.pga_2475,
         prob: h.annual_failure,
-        ready: 1.0,
     }
 }
 

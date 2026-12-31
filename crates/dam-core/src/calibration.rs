@@ -279,9 +279,9 @@ pub fn expert_review(p: &Params, w: &Wall3dParams) -> ExpertResult {
     ];
     let passed = checks.iter().filter(|c| **c).count() as f64;
     ExpertResult {
-        checks_passed: passed, checks_total: 8.0,
+        checks_passed: passed, checks_total: checks.len() as f64,
         crown_mm: r.crown_disp_mm, vm_mpa: r.max_vm_mpa,
         safety_margin: r.safety_margin, piping_fs: piping,
-        grade: passed / 8.0 * 3.0,
+        grade: passed / checks.len() as f64 * 3.0,
     }
 }

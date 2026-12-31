@@ -26,13 +26,13 @@ pub fn hex20_wall_mesh(p: &Params, w: &Wall3dParams)
 
 #[derive(Clone, Debug, Default)]
 pub struct GmgSolverResult {
-    pub block_cg: f64, pub amg_cg: f64, pub levels: f64,
+    pub block_cg: f64, pub amg_cg: f64,
     pub crown_mm: f64,
 }
 pub fn gmg_solver(p: &Params, w: &Wall3dParams) -> GmgSolverResult {
     let (block, aggregate) = solver_iterations(p, w, 2);
     GmgSolverResult {
-        block_cg: block, amg_cg: aggregate, levels: 2.0,
+        block_cg: block, amg_cg: aggregate,
         crown_mm: wall3d(p, &coarse(w)).crown_disp_mm,
     }
 }
@@ -44,16 +44,17 @@ pub struct SaltelliRealResult {
 }
 pub fn saltelli_real(p: &Params, w: &Wall3dParams)
     -> SaltelliRealResult {
-    // 8 real coarse solves: water/joint perturbations.
+    // One input changed at a time, one coarse solve each.
+    let (water, joint) = ([0.8, 0.9, 1.0], [0.35, 0.75, 0.95]);
     let base = wall3d(p, &coarse(w)).crown_disp_mm;
     let mut water_eff = 0.0;
     let mut joint_eff = 0.0;
-    for &lvl in &[0.8, 0.9, 1.0] {
+    for &lvl in &water {
         let mut cur = coarse(w);
         cur.water_frac = lvl;
         water_eff += (wall3d(p, &cur).crown_disp_mm - base).abs();
     }
-    for &j in &[0.35, 0.75, 0.95] {
+    for &j in &joint {
         let mut cur = coarse(w);
         cur.joint_factor = j;
         joint_eff += (wall3d(p, &cur).crown_disp_mm - base).abs();
@@ -62,7 +63,7 @@ pub fn saltelli_real(p: &Params, w: &Wall3dParams)
     SaltelliRealResult {
         water_share: water_eff / total.max(1e-9),
         joint_share: joint_eff / total.max(1e-9),
-        solves: 7.0, crown_base_mm: base,
+        solves: (1 + water.len() + joint.len()) as f64, crown_base_mm: base,
     }
 }
 
@@ -103,7 +104,7 @@ pub fn biot_transient(p: &Params, w: &Wall3dParams)
         [years, dry + (wet - dry) * pore_degree(years, thick)]
     }).collect();
     BiotTransientResult {
-        steps: 12.0, crown_start_mm: dry,
+        steps: series.len() as f64, crown_start_mm: dry,
         crown_end_mm: series[11][1],
         pore_front_m: pore_front_m(24.0, thick), series,
     }
@@ -173,13 +174,12 @@ pub fn mpc_price(p: &Params, w: &Wall3dParams) -> MpcPriceResult {
 #[derive(Clone, Debug, Default)]
 pub struct ValidationV3Result {
     pub sites: f64, pub energy_mape_pct: f64,
-    pub monthly_sites: f64, pub next_site: f64,
+   
 }
 pub fn validation_v3() -> ValidationV3Result {
+    let plants = crate::post_validation();
     ValidationV3Result {
-        sites: 7.0,
-        energy_mape_pct: crate::post_validation().mape_all * 100.0,
-        monthly_sites: 2.0,
-        next_site: 3.0,
+        sites: plants.plants,
+        energy_mape_pct: plants.mape_all * 100.0,
     }
 }

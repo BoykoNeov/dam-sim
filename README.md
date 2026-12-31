@@ -282,7 +282,7 @@ Four event labs under the readouts, all computed in the Rust core:
   capital balance sheet + Schaefer fishery; recreation/navigation/ship
   lift; dam-as-bridge + blue energy; disease ecology; mercury/invasives/
   HAB; wildfire + compound floods; ice/debris jams; resettlement;
-  drone/ROV inspection; InSAR/fibre/acoustic monitoring; FMEA depth;
+  drone/ROV inspection; InSAR/fibre/acoustic monitoring;
   ICOLD/Eurocode standards checker; storage LCOS; synthetic inertia/FCR;
   water-rights market + drought insurance + cat bond; circular economy/
   printed segments; CRDT versioning/EIA pack/benchmarks, imperial toggle.
@@ -306,7 +306,7 @@ Four event labs under the readouts, all computed in the Rust core:
   lightning/hardening, drain clogging/AMD; DEM watershed D8 delineation
   (real flow-accumulation algorithm, heatmap), viewshed/inundation,
   model-trust V&V, generic Monte Carlo/tornado wrapper; value of
-  information, STPA/bowtie/THERP, LCA/disclosure, 24/7 CFE/PPA,
+  information, human error probability, LCA/disclosure, 24/7 CFE/PPA,
   adaptive licensing; THM/XFEM/MPM/LBM, neural-operator/GNN/transformer,
   UHPC/TBM, crop/treatment/aquaculture; telemetry sizing, nearest-dam
   GPS, curriculum/campaign, architecture studio. Product: Ctrl-K
@@ -322,7 +322,7 @@ Four event labs under the readouts, all computed in the Rust core:
   Bayesian network, Markov/Weibull RUL, ENSO forecast; vibration DFT
   spectrum, transformer DGA/Duval, crack-detection CV (Sobel pipeline),
   NDWI/bathymetry, LiDAR ICP, inspection robots; energy extensions
-  (Alden/eel/wetland/DAC/desal/ammonia/battery/EMS), safety case/HAZOP/
+  (Alden/eel/wetland/DAC/desal/ammonia/battery/EMS), 
   LOPA, regulator game, Hoover/Mars campaigns. Product: undo/redo,
   branches+diff, ECDSA-signed and AES-GCM-encrypted snapshots, lab
   profiler, accessibility audit, theme/focus/presentation/exam modes,
@@ -361,7 +361,7 @@ Four event labs under the readouts, all computed in the Rust core:
   metamorphic testing over 2,000 random designs (0 violations),
   convergence-order study (observed order ~1.98, Richardson),
   interval/fuzzy/Dempster-Shafer, symbolic regression rediscovering
-  F ∝ H², golden regression; LQR/H∞ governor, EKF/UKF/FDI, wavelet
+  F ∝ H², LQR/H∞ governor, EKF/UKF/FDI, wavelet
   denoising, fuzzy/sliding gate control; gabion/timber/asphalt-core/
   geomembrane dams, sulfate/DEF, internal-erosion modes, PSHA/
   aftershocks, tsunami/dust/heatwave; powerhouse fire/hydrogen,
@@ -416,7 +416,7 @@ Four event labs under the readouts, all computed in the Rust core:
   feedback, reservoir-atmosphere, river-aquifer-floodplain;
   bifurcation/Lyapunov, transfer entropy/Granger, DMD/Koopman,
   SINDy/neural-ODE, self-organised criticality, river-network
-  topology; levee effect, rebound/Jevons, panarchy, FRAM,
+  topology; levee effect, rebound/Jevons, panarchy,
   behavioural biases, evolutionary cooperation, mean-field game,
   principal-agent; viability, control-barrier filter, reachability,
   temporal-logic verification, conformal prediction, DRO,
@@ -658,11 +658,11 @@ Four event labs under the readouts, all computed in the Rust core:
   thin dam correctly failing its sliding check, tier-direction checks
   (frictionless ≥ Darcy power; hill chart penalises part load), economics and
   wear behaviour, and year-long single-step stability.
-- `scripts/verify-wasm.mjs`: 981 headless checks
+- `scripts/verify-wasm.mjs`: 976 headless checks
 - `scripts/audit-labs.mjs --check`: every typed-in lab output is marked "†" on the page
 - `scripts/verify-ui.mjs`: 516 checks (state codec round-trip, hostile-payload cleaning, experience wiring) driving the real WASM ABI
   exactly as the UI does, plus DOM-id wiring and JS parse checks.
-- `scripts/smoke-dom.mjs`: 1,167 static checks, including repeated ids,
+- `scripts/smoke-dom.mjs`: 1,163 static checks, including repeated ids,
   functions and default inputs, and that the page writes every lab input
   slot the core reads.
 - The page was also opened in headless Chromium and every button pressed;

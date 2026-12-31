@@ -293,6 +293,9 @@ pub struct Hazard {
     pub risk_index: f64,
 }
 
+/// Return period quoted for the design earthquake (2 % in 50 years).
+pub const RETURN_YEARS: f64 = 2475.0;
+
 /// The design seismic coefficient is read as the 475-year PGA of a hazard
 /// curve with slope k = 2.5; the convolution with the lognormal fragility is
 /// Cornell's closed form.
@@ -305,7 +308,7 @@ pub fn hazard(p: &Params, w: &Wall3dParams) -> Hazard {
             * (0.5 * K * K * f.beta * f.beta).exp()).min(1.0)
     };
     Hazard {
-        pga_2475: a475 * (2475.0f64 / 475.0).powf(1.0 / K),
+        pga_2475: a475 * (RETURN_YEARS / 475.0).powf(1.0 / K),
         annual_failure: annual, risk_index: annual / 1.0e-4,
     }
 }

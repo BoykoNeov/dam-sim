@@ -303,6 +303,9 @@ pub struct FractureResult {
     pub damaged_nodes: f64, pub max_damage: f64,
     pub heel_tension_mpa: f64,
 }
+/// Assumed fracture energy of mass concrete with large aggregate, kJ/m2.
+pub const FRACTURE_ENERGY_KJ_M2: f64 = 0.25;
+
 pub fn wall_fracture(p: &Params, w: &Wall3dParams) -> FractureResult {
     let r = wall3d(p, &coarse(w));
     let damaged = r.damage.iter().filter(|&&d| d > 0.05).count();
@@ -314,7 +317,7 @@ pub fn wall_fracture(p: &Params, w: &Wall3dParams) -> FractureResult {
     // G = pi sigma^2 a / E (plane stress, screening).
     let g = std::f64::consts::PI * sigma * sigma * crack.max(0.1)
         / e_mod / 1000.0; // kJ/m2
-    let toughness = 0.25; // fracture energy of mass concrete, kJ/m2
+    let toughness = FRACTURE_ENERGY_KJ_M2;
     FractureResult {
         crack_length_m: crack, energy_release_kj_m2: g,
         toughness_kj_m2: toughness,

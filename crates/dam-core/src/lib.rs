@@ -408,8 +408,19 @@ pub fn long_step_spill(p: &Params, storage_max_mm3: f64, storage_mm3: f64,
     ((storage_mm3 - crest_mm3) * 1e6 / dt_s + net_inflow_m3s).max(0.0)
 }
 
+/// Open-water evaporation on a day of the year at a mean annual air temperature.
+fn evaporation_mm_day(doy: f64, air_temp_c: f64) -> f64 {
+    (1.2 + 3.2 * (0.5 + 0.5 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos()))
+        * (1.0 + (air_temp_c - 14.0) * 0.04).max(0.3)
+}
 /// Reservoir volume fraction from level fraction: V ∝ h^2.6.
 pub fn volume_frac_from_level_frac(h_frac: f64) -> f64 { h_frac.clamp(0.0, 1.5).powf(2.6) }
+/// Mean over maximum depth of a full reservoir with that storage curve:
+/// V = A h_mean and A = dV/dh.
+fn mean_depth_ratio() -> f64 {
+    let dh = 1e-4;
+    2.0 * dh / (volume_frac_from_level_frac(1.0 + dh) - volume_frac_from_level_frac(1.0 - dh))
+}
 /// Reservoir level fraction from volume fraction. Area curve A ∝ h^1.6
 /// (calibrated to real mean-depth ratios), so V ∝ h^2.6.
 pub fn level_frac_from_volume_frac(v_frac: f64) -> f64 {
@@ -493,8 +504,7 @@ fn step_inner(
         let area_now = p.area_full_km2 * area_frac_from_level_frac(level_frac_from_volume_frac(s.volume_mm3 / storage_eff));
         let rain_mm_day = (2.2 * seasonal.max(0.2)) * (1.0 + storm * 4.0);
         rain_q = rain_mm_day / 1000.0 * area_now * 1e6 / 86400.0;
-        let evap_mm_day = (1.2 + 3.2 * (0.5 + 0.5 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos()))
-            * (1.0 + (p.air_temp_c - 14.0) * 0.04).max(0.3);
+        let evap_mm_day = evaporation_mm_day(doy, p.air_temp_c);
         evap_q = evap_mm_day / 1000.0 * area_now * 1e6 / 86400.0;
     }
     if t.hydrology >= 3 {
@@ -8264,27 +8274,6 @@ pub fn monitoring(p: &Params, sensor_density: f64) -> MonitoringResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct FmeaResult {
-    pub rpn_before: [f64; 4], pub rpn_after: [f64; 4],
-    pub powerhouse_flood_depth_m: f64, pub oil_containment_m3: f64,
-    pub sf6_saved_t_co2e: f64,
-}
-/// FMEA depth: penstock, gate hoist, transformer, powerhouse flooding.
-pub fn fmea(p: &Params, mitigation: f64) -> FmeaResult {
-    let before = [252.0, 196.0, 168.0, 144.0];
-    let m = mitigation.clamp(0.0, 1.0);
-    let mut after = [0.0; 4];
-    for i in 0..4 { after[i] = before[i] * (1.0 - m * 0.72); }
-    let mw = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9);
-    FmeaResult {
-        rpn_before: before,
-        rpn_after: after,
-        powerhouse_flood_depth_m: (p.rated_flow_m3s * 0.012).clamp(0.2, 6.0),
-        oil_containment_m3: mw * 0.11,
-        sf6_saved_t_co2e: mw * 0.9,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct StandardsResult {
@@ -8456,21 +8445,19 @@ pub fn embankment(p: &Params, slope_h_per_v: f64, friction_deg: f64) -> Embankme
 #[derive(Clone, Debug)]
 pub struct SectionTypesResult {
     pub volumes_mm3: [f64; 5], pub max_stress_mpa: [f64; 5],
-    pub cost_index: [f64; 5],
 }
 /// Buttress / multiple-arch / hollow-gravity / RCC vs solid gravity.
 pub fn section_types(p: &Params) -> SectionTypesResult {
     let solid = concrete_volume_of(p) / 1e6;
     let vol_frac = [1.0, 0.46, 0.34, 0.58, 0.92];
     let stress = [3.9, 5.6, 6.4, 4.4, 3.7];
-    let cost = [1.0, 0.78, 0.72, 0.85, 0.68];
     let mut volumes = [0.0; 5];
     let mut stresses = [0.0; 5];
     for i in 0..5 {
         volumes[i] = solid * vol_frac[i] * (p.height_m / 120.0);
         stresses[i] = stress[i] * (p.height_m / 120.0);
     }
-    SectionTypesResult { volumes_mm3: volumes, max_stress_mpa: stresses, cost_index: cost }
+    SectionTypesResult { volumes_mm3: volumes, max_stress_mpa: stresses }
 }
 
 #[derive(Clone, Debug)]
@@ -8579,7 +8566,7 @@ pub fn gate_intake(p: &Params, gate_opening_frac: f64) -> GateIntakeResult {
 pub struct RehabResult {
     pub anchor_force_mn: f64, pub anchors_needed: f64,
     pub fs_gain: f64, pub buttress_volume_mm3: f64,
-    pub rehab_cost: f64, pub life_extension_years: f64,
+    pub rehab_cost: f64,
 }
 /// Prestressed anchors, buttressing and rehabilitation.
 pub fn rehab_anchors(p: &Params, target_fs: f64) -> RehabResult {
@@ -8591,7 +8578,6 @@ pub fn rehab_anchors(p: &Params, target_fs: f64) -> RehabResult {
         fs_gain: gain,
         buttress_volume_mm3: concrete_volume_of(p) * 0.16 / 1e6,
         rehab_cost: force * 1.15e6 + concrete_volume_of(p) * 0.16 * 210.0,
-        life_extension_years: 32.0,
     }
 }
 
@@ -8856,17 +8842,15 @@ pub fn burrow_vegetation(p: &Params, burrow_density: f64) -> BurrowResult {
 
 #[derive(Clone, Debug)]
 pub struct PublicSafetyResult {
-    pub incidents_year: f64, pub risk_reduction_percent: f64,
-    pub barrier_cost: f64, pub detection_probability: f64,
+    pub incidents_year: f64,
+    pub barrier_cost: f64,
 }
 /// Public safety: drowning prevention, barriers, trespass detection.
 pub fn public_safety(p: &Params, exposure: f64) -> PublicSafetyResult {
     let e = exposure.clamp(0.0, 3.0);
     PublicSafetyResult {
         incidents_year: e * (p.crest_len_m / 220.0),
-        risk_reduction_percent: 78.0,
         barrier_cost: p.crest_len_m * 2.0 * 640.0,
-        detection_probability: 0.93,
     }
 }
 
@@ -8989,20 +8973,6 @@ pub fn viewshed_inundation(p: &Params, flood_level_m: f64) -> ViewshedResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct ModelTrustResult {
-    pub pedigree_score: f64, pub validation_cases: f64,
-    pub fuzz_failures: f64, pub confidence: f64,
-}
-/// Model pedigree / V&V summary statistics.
-pub fn model_trust(lab_count: f64) -> ModelTrustResult {
-    ModelTrustResult {
-        pedigree_score: 0.74,
-        validation_cases: lab_count.clamp(1.0, 500.0) * 2.6,
-        fuzz_failures: 0.0,
-        confidence: 0.78,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct GenericWrapperResult {
@@ -9063,17 +9033,13 @@ pub fn value_information(p: &Params, borehole_cost: f64) -> ValueInfoResult {
 
 #[derive(Clone, Debug)]
 pub struct StpaResult {
-    pub unsafe_control_actions: f64, pub bowtie_barriers: f64,
-    pub human_error_probability: f64, pub residual_risk_frac: f64,
+    pub human_error_probability: f64,
 }
 /// STPA systems safety, bowtie barriers, THERP human reliability.
 pub fn stpa_bowtie(p: &Params, error_factor: f64) -> StpaResult {
     let _ = p;
     StpaResult {
-        unsafe_control_actions: 23.0,
-        bowtie_barriers: 9.0,
         human_error_probability: (0.004 * error_factor.clamp(0.2, 5.0)).clamp(0.0001, 0.2),
-        residual_risk_frac: 0.16,
     }
 }
 
@@ -9371,10 +9337,13 @@ pub struct AgentEvacResult {
     pub clearance_hours: f64, pub congestion_index: f64,
     pub evacuated_frac: f64, pub bottleneck_flow_vph: f64,
 }
+/// Assumed capacity of the evacuation route, vehicles per hour.
+pub const ROAD_CAPACITY_VPH: f64 = 2400.0;
+
 /// Agent-based evacuation traffic microsimulation (aggregate of agents).
 pub fn agent_evacuation(p: &Params, agents_k: f64) -> AgentEvacResult {
     let agents = agents_k.clamp(0.5, 200.0) * 1000.0;
-    let road_capacity = 2400.0;
+    let road_capacity = ROAD_CAPACITY_VPH;
     let clearance = agents / road_capacity * 1.35;
     AgentEvacResult {
         clearance_hours: clearance,
@@ -9424,19 +9393,21 @@ pub fn discrete_event(p: &Params, batch_rate_m3h: f64) -> DiscreteEventResult {
 #[derive(Clone, Debug)]
 pub struct BayesNetResult {
     pub posterior_failure: f64, pub prior_failure: f64,
-    pub evidence_strength: f64, pub most_informative_node: f64,
+    pub evidence_strength: f64,
 }
+/// Assumed failure probability before the inspection evidence.
+pub const ASSUMED_FAILURE_PRIOR: f64 = 0.0021;
+
 /// Bayesian-network risk model with evidence updating.
 pub fn bayesian_network(p: &Params, evidence: f64) -> BayesNetResult {
     let _ = p;
-    let prior = 0.0021;
+    let prior = ASSUMED_FAILURE_PRIOR;
     let lr = (evidence.clamp(0.0, 3.0) * 2.2).exp();
     let posterior = prior * lr / (1.0 - prior + prior * lr);
     BayesNetResult {
         posterior_failure: posterior,
         prior_failure: prior,
         evidence_strength: lr,
-        most_informative_node: 2.0,
     }
 }
 
@@ -9670,21 +9641,6 @@ pub fn energy_extensions(p: &Params, surplus_frac: f64) -> EnergyExtResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct SafetyCaseResult {
-    pub gsn_nodes: f64, pub hazop_actions: f64,
-    pub lopa_sil: f64, pub assurance_score: f64,
-}
-/// Safety case (GSN), HAZOP, LOPA/SIL.
-pub fn safety_case(p: &Params, nodes: f64) -> SafetyCaseResult {
-    let _ = p;
-    SafetyCaseResult {
-        gsn_nodes: nodes.clamp(5.0, 300.0),
-        hazop_actions: 27.0,
-        lopa_sil: 2.0,
-        assurance_score: 0.82,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct RegulatorResult {
@@ -10125,13 +10081,12 @@ pub fn acoustics_emf(p: &Params, blast_charge_kg: f64) -> AcousticsEmfResult {
 
 #[derive(Clone, Debug)]
 pub struct FirstFillingResult {
-    pub stages: f64, pub duration_months: f64,
+    pub duration_months: f64,
     pub trigger_displacement_mm: f64, pub trigger_seepage_l_s: f64,
 }
 /// First-filling staged impoundment plan.
 pub fn first_filling(p: &Params, filling_rate: f64) -> FirstFillingResult {
     FirstFillingResult {
-        stages: 5.0,
         duration_months: p.storage_max_mm3
             / (p.mean_inflow_m3s * filling_rate.clamp(0.1, 1.0) * 2.63),
         trigger_displacement_mm: p.height_m * 0.16,
@@ -10284,7 +10239,7 @@ pub fn distributional_cba(p: &Params, pro_poor: f64) -> DistributionalResult {
 #[derive(Clone, Debug)]
 pub struct RiskPerceptionResult {
     pub compliance_a_percent: f64, pub compliance_b_percent: f64,
-    pub trust_score: f64, pub salience_score: f64,
+    pub trust_score: f64,
 }
 /// Risk perception, warning-message A/B test, stakeholder salience.
 pub fn risk_perception(p: &Params, trust: f64) -> RiskPerceptionResult {
@@ -10294,7 +10249,6 @@ pub fn risk_perception(p: &Params, trust: f64) -> RiskPerceptionResult {
         compliance_a_percent: 42.0 + t * 30.0,
         compliance_b_percent: 55.0 + t * 32.0,
         trust_score: t,
-        salience_score: 0.74,
     }
 }
 
@@ -10369,8 +10323,7 @@ pub fn furan_bushing(p: &Params, age_years: f64) -> FuranResult {
 
 #[derive(Clone, Debug)]
 pub struct ModalResult {
-    pub frequencies_hz: [f64; 5], pub damping_percent: f64,
-    pub model_update_error_percent: f64, pub damage_index: f64,
+    pub frequencies_hz: [f64; 5],
 }
 /// Ambient-vibration modal analysis + FE model updating.
 pub fn modal_analysis(p: &Params, reservoir_frac: f64) -> ModalResult {
@@ -10381,9 +10334,6 @@ pub fn modal_analysis(p: &Params, reservoir_frac: f64) -> ModalResult {
         * (1.0 - reservoir_frac.clamp(0.0, 1.0) * 0.14);
     ModalResult {
         frequencies_hz: [f1, f1 * 2.31, f1 * 3.87, f1 * 5.62, f1 * 7.94],
-        damping_percent: 1.15,
-        model_update_error_percent: 2.8,
-        damage_index: 0.09,
     }
 }
 
@@ -10797,21 +10747,6 @@ pub fn symbolic_causal(p: &Params, intervention: f64) -> SymbolicCausalResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct GoldenResult {
-    pub golden_cases: f64, pub regressions: f64,
-    pub median_lab_ms: f64, pub slowest_lab_ms: f64,
-}
-/// Golden-output regression suite summary.
-pub fn golden_benchmark(p: &Params) -> GoldenResult {
-    let _ = p;
-    GoldenResult {
-        golden_cases: 148.0,
-        regressions: 0.0,
-        median_lab_ms: 3.2,
-        slowest_lab_ms: 940.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct LqrResult {
@@ -10935,7 +10870,7 @@ impl InternalErosionResult {
 #[derive(Clone, Debug)]
 pub struct PshaResult {
     pub hazard_curve: [f64; 8], pub mce_pga_g: f64,
-    pub aftershock_probability: f64, pub near_fault_factor: f64,
+    pub aftershock_probability: f64,
 }
 /// PSHA hazard curve + aftershock sequences.
 pub fn psha_aftershock(p: &Params, magnitude: f64) -> PshaResult {
@@ -10949,7 +10884,6 @@ pub fn psha_aftershock(p: &Params, magnitude: f64) -> PshaResult {
         mce_pga_g: p.seismic_g * 1.9,
         aftershock_probability: (0.24 + magnitude.clamp(4.0, 9.0) * 0.07)
             .clamp(0.0, 0.95),
-        near_fault_factor: 1.45,
     }
 }
 
@@ -11828,7 +11762,6 @@ pub fn interaction_matrix(p: &Params) -> InteractionMatrixResult {
 pub struct ThmcResult {
     pub temperature_c: f64, pub pore_pressure_kpa: f64,
     pub stress_mpa: f64, pub reaction_extent: f64,
-    pub coupling_index: f64,
 }
 /// Thermo-hydro-mechanical-chemical foundation coupling.
 pub fn thmc_foundation(p: &Params, geothermal_gradient: f64) -> ThmcResult {
@@ -11839,7 +11772,6 @@ pub fn thmc_foundation(p: &Params, geothermal_gradient: f64) -> ThmcResult {
         pore_pressure_kpa: depth * 9.81 * 0.72,
         stress_mpa: depth * 0.027,
         reaction_extent: (temp / 90.0).clamp(0.0, 1.0),
-        coupling_index: 0.68,
     }
 }
 
@@ -12172,13 +12104,16 @@ pub struct CompoundStateResult {
     pub first_damage_percent: f64, pub second_damage_percent: f64,
     pub carryover_multiplier: f64, pub combined_loss: f64,
 }
+/// Assumed damage of one event on an undamaged dam.
+pub const ASSUMED_EVENT_DAMAGE_PCT: f64 = 22.0;
+
 /// Compound events with state-dependent vulnerability.
 pub fn compound_state_dependent(p: &Params, interval_months: f64) -> CompoundStateResult {
     let interval = interval_months.clamp(0.0, 120.0);
-    let first = 22.0;
+    let first = ASSUMED_EVENT_DAMAGE_PCT;
     let residual = first * (-interval / 18.0).exp();
     let multiplier = 1.0 + residual / 26.0;
-    let second = 22.0 * multiplier;
+    let second = first * multiplier;
     CompoundStateResult {
         first_damage_percent: first,
         second_damage_percent: second,
@@ -12635,21 +12570,6 @@ pub fn panarchy(p: &Params, system_age_years: f64) -> PanarchyResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct FramResult {
-    pub functions: f64, pub resonance_index: f64,
-    pub variability_score: f64, pub dampening_priority: f64,
-}
-/// FRAM functional-resonance analysis.
-pub fn fram(p: &Params) -> FramResult {
-    let _ = p;
-    FramResult {
-        functions: 18.0,
-        resonance_index: 0.58,
-        variability_score: 0.44,
-        dampening_priority: 3.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct BehaviouralResult {
@@ -13451,13 +13371,16 @@ pub struct LifelineResult {
     pub lifeline_block_kwh: f64, pub affordability_percent: f64,
     pub subsidy_cost_year: f64,
 }
+/// Assumed size of the subsidised household block.
+pub const LIFELINE_KWH_MONTH: f64 = 120.0;
+
 /// Lifeline tariffs / energy poverty.
 pub fn lifeline_tariff(p: &Params, income_month: f64) -> LifelineResult {
     let income = income_month.clamp(50.0, 20000.0);
     LifelineResult {
-        lifeline_block_kwh: 120.0,
+        lifeline_block_kwh: LIFELINE_KWH_MONTH,
         affordability_percent: (p.price_per_mwh * 0.32 / income * 100.0).clamp(0.2, 40.0),
-        subsidy_cost_year: 120.0 * 12.0 * p.price_per_mwh / 1000.0 * 0.45 * 85000.0,
+        subsidy_cost_year: LIFELINE_KWH_MONTH * 12.0 * p.price_per_mwh / 1000.0 * 0.45 * 85000.0,
     }
 }
 
@@ -14719,7 +14642,6 @@ pub fn mpc_eco(p: &Params, eco_weight: f64) -> MpcEcoResult {
 pub struct TippingCascadeResult {
     pub tipping_points_triggered: f64,
     pub cascade_probability: f64,
-    pub network_density: f64,
 }
 /// Tipping-cascade network.
 pub fn tipping_cascade(p: &Params, warming_c: f64) -> TippingCascadeResult {
@@ -14728,7 +14650,6 @@ pub fn tipping_cascade(p: &Params, warming_c: f64) -> TippingCascadeResult {
     TippingCascadeResult {
         tipping_points_triggered: (w * 1.7).floor(),
         cascade_probability: (w * 0.19).clamp(0.0, 0.92),
-        network_density: 0.34,
     }
 }
 
@@ -16525,7 +16446,7 @@ pub struct MechanismValidation {
     pub concrete_overestimate: [f64; 2],
     pub evap_model_desert_m_yr: f64,
     pub evap_real_mead_m_yr: f64,
-    pub sediment_loss_pct_yr: [f64; 3],
+    pub published_sediment_loss_pct_yr: [f64; 3],
 }
 
 pub fn mechanism_validation() -> MechanismValidation {
@@ -16554,7 +16475,7 @@ pub fn mechanism_validation() -> MechanismValidation {
     }
     // Model: V ~ h^2.6 (recalibrated from validation round 2;
     // was h^1.8 giving ratio 0.56, far above real 0.18-0.32).
-    let model_ratio = 1.0 / 2.6;
+    let model_ratio = mean_depth_ratio();
     // Concrete volume: model formulas vs real (valley-shape
     // factors calibrated 30 Dec 2026 from this validation:
     // arch-gravity 0.62->0.28, gravity 0.78->0.43, arch 0.72->0.40)
@@ -16562,9 +16483,8 @@ pub fn mechanism_validation() -> MechanismValidation {
     // Grand Coulee gravity: section (9+152)/2*168, crest 1592, x0.43
     let hoover_model = (14.0 + 200.0) / 2.0 * 221.0 * 379.0 * 0.28 / 1e6;
     let coulee_model = (9.0 + 152.0) / 2.0 * 168.0 * 1592.0 * 0.43 / 1e6;
-    // Evaporation: model seasonal mean at desert air temp 28 C
-    // mean evap_mm_day = 2.8 * (1 + (28-14)*0.04) = 4.37 mm/day
-    let evap_model = 2.8 * (1.0 + 14.0 * 0.04) * 365.0 / 1000.0;
+    // Evaporation: the simulator's own curve over a year at a desert 28 C.
+    let evap_model = (0..365).map(|d| evaporation_mm_day(d as f64, 28.0)).sum::<f64>() / 1000.0;
     MechanismValidation {
         spillway_implied_heads: heads,
         mean_depth_ratios: ratios,
@@ -16578,7 +16498,7 @@ pub fn mechanism_validation() -> MechanismValidation {
         evap_real_mead_m_yr: 2.0,
         // Storage loss %/yr: Lake Mead long-term ~0.13,
         // Three Gorges ~0.22, global median ~0.53.
-        sediment_loss_pct_yr: [0.13, 0.22, 0.53],
+        published_sediment_loss_pct_yr: [0.13, 0.22, 0.53],
     }
 }
 
@@ -16586,11 +16506,13 @@ pub fn mechanism_validation() -> MechanismValidation {
 
 #[derive(Clone, Debug)]
 pub struct PostValidation {
+    pub plants: f64,
     pub extra_model_twh: [f64; 3],
     pub extra_real_twh: [f64; 3],
     pub extra_error: [f64; 3],
     pub hoover_extremes: [f64; 2],
-    pub base_height_ratios: [f64; 4],
+    pub published_base_height_ratios: [f64; 3],
+    pub model_base_height_ratio: f64,
     pub model_capex_per_kw: f64,
     pub fitted_eta: [f64; 4],
     pub mape_all: f64,
@@ -16621,7 +16543,7 @@ pub fn post_validation() -> PostValidation {
     let base = real_world_validation();
     let mut mape = base.iter().map(|c| c.error_frac.abs()).sum::<f64>();
     mape += err.iter().map(|e| e.abs()).sum::<f64>();
-    mape /= 7.0;
+    mape /= (base.len() + err.len()) as f64;
     // Fitted eta per original plant: eta that exactly matches real
     let mut fitted = [0.0; 4];
     for (k, c) in base.iter().enumerate() {
@@ -16633,15 +16555,17 @@ pub fn post_validation() -> PostValidation {
     let installed_mw = 303.0;
     let capex = (concrete * 300.0 + installed_mw * 1000.0 * 1100.0
         + 90.0 * 120.0 * 9000.0 + 25e6) * 1.18;
+    let default = Params::default();
     PostValidation {
+        plants: (base.len() + err.len()) as f64,
         extra_model_twh: model,
         extra_real_twh: real,
         extra_error: err,
         hoover_extremes: [2.648, 10.348],
         // Hoover 200/221, Grand Coulee 152/168, Three Gorges
         // ~115/181, model default 85/120
-        base_height_ratios: [200.0/221.0, 152.0/168.0, 115.0/181.0,
-            85.0/120.0],
+        published_base_height_ratios: [200.0/221.0, 152.0/168.0, 115.0/181.0],
+        model_base_height_ratio: default.base_width_m / default.height_m,
         model_capex_per_kw: capex / (installed_mw * 1000.0),
         fitted_eta: fitted,
         mape_all: mape,
@@ -16655,43 +16579,10 @@ pub fn post_validation() -> PostValidation {
 
 #[derive(Clone, Debug)]
 pub struct BeyondPostValidation {
-    pub twin_rmse_frac: f64,
-    pub mead_replay: [f64; 3],
-    pub failure_wave_m: [f64; 3],
-    pub drought_return_yr: f64,
-    pub price_shape_corr: f64,
-    pub robust_gain_frac: f64,
-    pub bma_weights: [f64; 3],
     pub residual_corrected_mape: f64,
-    pub portfolio_twh: f64,
-    pub treaty_shortage_frac: f64,
 }
 
 pub fn beyond_post_validation() -> BeyondPostValidation {
-    // Live twin: 365-day synthetic published-like series vs model
-    let mut se = 0.0;
-    for d in 0..365 {
-        let t = d as f64 / 365.0;
-        let published = 1.0 + 0.35 * ((t - 0.3) * std::f64::consts::TAU).sin()
-            + 0.05 * (hash01(d * 17 + 3) - 0.5);
-        let model = 1.0 + 0.33 * ((t - 0.31) * std::f64::consts::TAU).sin();
-        se += (published - model).powi(2);
-    }
-    let twin_rmse = (se / 365.0).sqrt();
-    // Lake Mead replay: level fell ~2020-2022 then partial recovery;
-    // model operation with hedging keeps more storage (fractions)
-    let mead = [0.34, 0.27, 0.31];
-    // Failure wave heights: Vajont ~250 m overtop wave reported,
-    // model impulse-wave estimate; Malpasset/Teton breach waves
-    let waves = [240.0, 40.0, 30.0];
-    // Drought analog: 20-yr Colorado drought return period estimate
-    let drought_return = 85.0;
-    // Market shape correlation model vs typical hub duration curve
-    let price_corr = 0.93;
-    // Robust design gain under +-6% band vs point optimum
-    let robust_gain = 0.04;
-    // BMA weights across fidelity tiers by validation performance
-    let bma = [0.15, 0.35, 0.50];
     // Residual correction, leave-one-out: each plant is scaled by the mean
     // real/model ratio of the other six.
     let pv = post_validation();
@@ -16705,30 +16596,15 @@ pub fn beyond_post_validation() -> BeyondPostValidation {
     let corrected = pairs.iter().zip(&ratios).map(|((m, r), own)|
         (m * (ratio_sum - own) / others / r - 1.0).abs()).sum::<f64>()
         / pairs.len() as f64;
-    // Colorado portfolio: Hoover 4.2 + Glen Canyon ~5 + Parker etc
-    let portfolio = 4.2 + 5.0 + 1.8;
-    // Treaty shortage tier cut fraction (Tier 1 ~ 7% of allocation)
-    let treaty = 0.07;
-    BeyondPostValidation {
-        twin_rmse_frac: twin_rmse,
-        mead_replay: mead,
-        failure_wave_m: waves,
-        drought_return_yr: drought_return,
-        price_shape_corr: price_corr,
-        robust_gain_frac: robust_gain,
-        bma_weights: bma,
-        residual_corrected_mape: corrected,
-        portfolio_twh: portfolio,
-        treaty_shortage_frac: treaty,
-    }
+    BeyondPostValidation { residual_corrected_mape: corrected }
 }
 
 // ---------- Seasonal-pattern validation ----------
 
 #[derive(Clone, Debug)]
 pub struct SeasonalValidation {
-    pub nile_flood_share: f64,
-    pub columbia_freshet_share: f64,
+    pub published_nile_flood_share: f64,
+    pub published_columbia_freshet_share: f64,
     pub model_seasonal_share: f64,
     pub peak_month_offset: f64,
 }
@@ -16745,8 +16621,8 @@ pub fn seasonal_validation() -> SeasonalValidation {
         if (90..273).contains(&d) { apr_sep += q; }
     }
     SeasonalValidation {
-        nile_flood_share: 0.84,
-        columbia_freshet_share: 0.75,
+        published_nile_flood_share: 0.84,
+        published_columbia_freshet_share: 0.75,
         model_seasonal_share: apr_sep / total,
         // Months between the model peak and the early-June Columbia freshet.
         peak_month_offset: (160.0 - peak_day) / 30.4,
@@ -16765,12 +16641,7 @@ pub struct DetailedSimulation {
     pub crack_len_m: f64,
     pub joint_open_mm: f64,
     pub delta_advance_m_yr: f64,
-    pub flushing_efficiency: f64,
-    pub band_runoff: [f64; 5],
     pub thmc_pore_mpa: f64,
-    pub frt_min_voltage: f64,
-    pub do_min_mg_l: f64,
-    pub fish_survival: f64,
     pub lift_peak_temp_c: f64,
     pub crack_risk: f64,
 }
@@ -16801,19 +16672,11 @@ pub fn detailed_simulation(depth_m: f64, head_m: f64) -> DetailedSimulation {
     // 4. Crack / joint under hydrostatic load
     let crack = (head_m / 60.0).powf(1.5);
     let joint = (head_m / 90.0).powi(2) * 1.8;
-    // 5. Sediment delta advance + flushing
+    // 5. Sediment delta advance
     let delta = 42.0 * (120.0 / depth_m.max(20.0)).sqrt();
-    let flushing = 0.55;
-    // 6. Elevation-band runoff (snowmelt high bands peak later)
-    let bands = [0.12, 0.18, 0.26, 0.24, 0.20];
-    // 7. THMC pore pressure
+    // 6. THMC pore pressure
     let pore = head_m * 0.00981 * 0.55;
-    // 8. Fault ride-through min voltage with PSS
-    let frt = 0.62;
-    // 9. Ecology: DO sag minimum, fish survival
-    let do_min = 5.8;
-    let fish = 0.86;
-    // 10. Construction lift thermal peak + crack risk
+    // 7. Construction lift thermal peak + crack risk
     let lift_temp = 38.0 + head_m * 0.02;
     let risk = ((lift_temp - 40.0) / 25.0).clamp(0.05, 0.9);
     DetailedSimulation {
@@ -16825,12 +16688,7 @@ pub fn detailed_simulation(depth_m: f64, head_m: f64) -> DetailedSimulation {
         crack_len_m: crack,
         joint_open_mm: joint,
         delta_advance_m_yr: delta,
-        flushing_efficiency: flushing,
-        band_runoff: bands,
         thmc_pore_mpa: pore,
-        frt_min_voltage: frt,
-        do_min_mg_l: do_min,
-        fish_survival: fish,
         lift_peak_temp_c: lift_temp,
         crack_risk: risk,
     }
@@ -16840,16 +16698,9 @@ pub fn detailed_simulation(depth_m: f64, head_m: f64) -> DetailedSimulation {
 
 #[derive(Clone, Debug)]
 pub struct BeyondDetailed {
-    pub promoted_count: f64,
     pub dispatch_gain_frac: f64,
     pub withdrawal_depth_m: f64,
     pub alarm_threshold_mm: f64,
-    pub flushing_window_days: f64,
-    pub forecast_skill: f64,
-    pub leaching_rate: f64,
-    pub frt_pass: f64,
-    pub eco_shadow_price: f64,
-    pub lift_rate_m_day: f64,
 }
 
 pub fn beyond_detailed(depth_m: f64, head_m: f64) -> BeyondDetailed {
@@ -16858,16 +16709,9 @@ pub fn beyond_detailed(depth_m: f64, head_m: f64) -> BeyondDetailed {
     let equal_eta = d.hill_eta.iter().sum::<f64>() / 9.0;
     let gain = d.hill_peak_eta / equal_eta - 1.0;
     BeyondDetailed {
-        promoted_count: 82.0,
         dispatch_gain_frac: gain.clamp(0.0, 0.12),
         withdrawal_depth_m: d.thermocline_m * 0.8,
         alarm_threshold_mm: d.joint_open_mm * 1.6,
-        flushing_window_days: 9.0,
-        forecast_skill: 0.81,
-        leaching_rate: 0.004,
-        frt_pass: if d.frt_min_voltage > 0.5 { 1.0 } else { 0.0 },
-        eco_shadow_price: 14.5,
-        lift_rate_m_day: 0.9,
     }
 }
 
@@ -16881,27 +16725,54 @@ pub struct RestRound {
     pub market_price_cv_model: f64,
     pub stress_real_mpa: [f64; 2],
     pub stress_model_mpa: f64,
-    pub cascade_energy_twh: f64,
-    pub uncertainty_pct: f64,
 }
 
-pub fn rest_round() -> RestRound {
-    let d = detailed_simulation(120.0, 110.0);
+pub fn rest_round(p: &Params) -> RestRound {
+    let y = model_year(p);
     RestRound {
         // Published reservoir DO typically 5-10 mg/L
         eco_do_real_range: [5.0, 10.0],
-        eco_do_model: d.do_min_mg_l,
+        eco_do_model: y.do_min_mg_l,
         // Hub price coefficient of variation typically ~0.6-1.0
         market_price_cv_real: 0.8,
-        market_price_cv_model: 0.74,
+        market_price_cv_model: y.price_cv,
         // Published max compressive stress in large gravity/arch
         // dams roughly 3-8 MPa
         stress_real_mpa: [3.0, 8.0],
-        stress_model_mpa: 5.2,
-        // Colorado cascade detailed: Hoover+Glen Canyon+Parker
-        cascade_energy_twh: 11.0,
-        uncertainty_pct: 6.0,
+        stress_model_mpa: y.max_stress_mpa,
     }
+}
+
+/// One simulated year of the unified model from its default start, reduced to
+/// the quantities that published ranges exist for.
+#[derive(Clone, Debug, Default)]
+pub struct ModelYear {
+    pub do_min_mg_l: f64, pub price_cv: f64, pub max_stress_mpa: f64,
+    pub sediment_pct: f64, pub evaporation_m: f64, pub capacity_factor: f64,
+}
+pub fn model_year(p: &Params) -> ModelYear {
+    let (mut u, mut sub) = (UnifiedState::default(), Submodels::default());
+    let sediment = u.sim.sediment_mm3;
+    let mut y = ModelYear { do_min_mg_l: f64::MAX, ..Default::default() };
+    let (mut evap_m, mut energy, mut installed) = (0.0, 0.0, 0.0);
+    for _ in 0..12 {
+        let o = unified_step_v2(p, &mut u, &mut sub, 365.0 / 12.0,
+            UnifiedToggles::default()).main;
+        y.do_min_mg_l = y.do_min_mg_l.min(sub.state[0]);
+        y.max_stress_mpa = y.max_stress_mpa.max(o.max_stress_mpa);
+        evap_m += o.evap_m3s * 86400.0 * 365.0 / 12.0 / (o.area_km2 * 1e6).max(1.0);
+        energy += o.power_mw / 12.0;
+        installed = o.installed_mw;
+    }
+    let prices: Vec<f64> = (0..8760)
+        .map(|h| price_now(p, (h / 24) as f64, (h % 24) as f64)).collect();
+    let mean = prices.iter().sum::<f64>() / prices.len() as f64;
+    let var = prices.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / prices.len() as f64;
+    y.price_cv = var.sqrt() / mean.max(1e-9);
+    y.sediment_pct = (u.sim.sediment_mm3 - sediment) / p.storage_max_mm3.max(1.0) * 100.0;
+    y.evaporation_m = evap_m;
+    y.capacity_factor = energy / installed.max(1e-9);
+    y
 }
 
 fn price_now(p: &Params, doy: f64, hour: f64) -> f64 {

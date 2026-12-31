@@ -116,13 +116,13 @@ pub fn hex20_wall(p: &Params, w: &Wall3dParams) -> Hex20WallResult {
 #[derive(Clone, Debug, Default)]
 pub struct GmgResult {
     pub block_iterations: f64, pub amg_iterations: f64,
-    pub levels: f64, pub reduction_pct: f64,
+    pub reduction_pct: f64,
 }
 pub fn gmg(p: &Params, w: &Wall3dParams) -> GmgResult {
     let (block, aggregate) = solver_iterations(p, w, 2);
     GmgResult {
         block_iterations: block, amg_iterations: aggregate,
-        levels: 2.0, reduction_pct: (1.0 - aggregate / block.max(1.0)) * 100.0,
+        reduction_pct: (1.0 - aggregate / block.max(1.0)) * 100.0,
     }
 }
 
@@ -130,7 +130,7 @@ pub fn gmg(p: &Params, w: &Wall3dParams) -> GmgResult {
 #[derive(Clone, Debug, Default)]
 pub struct ExternalResult {
     pub internal_crown_mm: f64, pub analytical_mm: f64,
-    pub difference_pct: f64, pub ccx_available: f64,
+    pub difference_pct: f64,
 }
 pub fn external(p: &Params, w: &Wall3dParams) -> ExternalResult {
     let r = wall3d(p, &coarse(w));
@@ -144,7 +144,6 @@ pub fn external(p: &Params, w: &Wall3dParams) -> ExternalResult {
         analytical_mm: cantilever,
         difference_pct: (r.crown_disp_mm - cantilever).abs()
             / r.crown_disp_mm.max(1.0) * 100.0,
-        ccx_available: 0.0,
     }
 }
 
@@ -277,13 +276,12 @@ pub fn twin_enkf(p: &Params, w: &Wall3dParams, observed: f64)
 #[derive(Clone, Debug, Default)]
 pub struct ReportResult {
     pub crown_mm: f64, pub vm_mpa: f64, pub grade: f64,
-    pub languages: f64,
 }
 pub fn report_data(p: &Params, w: &Wall3dParams) -> ReportResult {
     let r = crate::calibration::expert_review(p, w);
     ReportResult {
         crown_mm: r.crown_mm, vm_mpa: r.vm_mpa,
-        grade: r.grade, languages: 3.0,
+        grade: r.grade,
     }
 }
 

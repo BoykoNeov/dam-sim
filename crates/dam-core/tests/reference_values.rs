@@ -1187,8 +1187,6 @@ fn beyond_inspection_storage_product() {
     assert!(insp.detection_probability > 0.8);
     let mon = monitoring(&p, 1.4);
     assert!(mon.insar_detectable_mm < 6.0);
-    let f = fmea(&p, 0.7);
-    for i in 0..4 { assert!(f.rpn_after[i] < f.rpn_before[i]); }
     let st = standards_check(&p, 1.0);
     assert!(st.checks_passed <= st.checks_total && st.score_percent > 50.0);
     let short = storage_lcos(&p, 4.0);
@@ -1287,7 +1285,7 @@ fn post_ultimate_structures_gis() {
     let b = burrow_vegetation(&p, 1.2);
     assert!(b.piping_risk_multiplier > 2.0);
     let ps = public_safety(&p, 1.0);
-    assert!(ps.risk_reduction_percent > 50.0);
+    assert!(ps.incidents_year > 0.0 && ps.barrier_cost > 0.0);
     let h = lightning_hardening(&p, 4.0);
     assert!(h.lightning_strikes_year > 0.0);
     let d = drain_chemistry(&p, 1.2);
@@ -1334,8 +1332,6 @@ fn post_ultimate_decision_ai_learning() {
     assert!(curr.path_modules > 8.0);
     let arch = architecture_studio(&p, 1.0);
     assert!(arch.visitor_capacity_day > 0.0);
-    let trust = model_trust(120.0);
-    assert!(trust.confidence > 0.5);
 }
 
 // ---- Trans-ultimate ----
@@ -1389,8 +1385,6 @@ fn trans_ultimate_signal_roles_energy() {
     assert!(rob.coverage_percent > 90.0);
     let en = energy_extensions(&p, 0.18);
     assert!(en.alden_survival_percent > 95.0 && en.dac_tonnes_year > 0.0);
-    let sc = safety_case(&p, 80.0);
-    assert!(sc.lopa_sil >= 1.0);
     let reg = regulator_game(&p, 900.0);
     assert!(reg.approval_probability > 0.0 && reg.approval_probability < 1.0);
     let camp = campaigns(&p, 0.4);
@@ -1541,8 +1535,6 @@ fn trans_meta_verification_control() {
     let sc = symbolic_causal(&p, 0.1);
     assert!((sc.discovered_exponent - 2.0).abs() < 0.01,
         "discovers F ~ H^2: {}", sc.discovered_exponent);
-    let golden = golden_benchmark(&p);
-    assert_eq!(golden.regressions, 0.0);
     let lqr = lqr_hinf_governor(&p, 1.4);
     assert!(lqr.settling_s > 0.0 && lqr.robustness_margin_db > 3.0);
     let ekf = ekf_ukf_fdi(&p, 0.7);
@@ -1730,7 +1722,7 @@ fn interaction_architecture_chains() {
     assert!(matrix.strongest_amplifying > 0.5);
     assert!(matrix.strongest_damping < -0.5);
     let thmc = thmc_foundation(&p, 0.035);
-    assert!(thmc.temperature_c > 12.0 && thmc.coupling_index > 0.4);
+    assert!(thmc.temperature_c > 12.0 && thmc.reaction_extent > 0.0);
     let slope = chain_slope_wave(&p, 1.6);
     let slope_slow = chain_slope_wave(&p, 0.4);
     assert!(slope.slope_fs_min <= slope_slow.slope_fs_min,
@@ -1840,8 +1832,6 @@ fn deep_interaction_complexity_human_safety() {
     assert!(reb.rebound_percent > 30.0);
     let pan = panarchy(&p, 45.0);
     assert!(pan.resilience < 0.9);
-    let fram_r = fram(&p);
-    assert!(fram_r.functions > 10.0);
     let beh = behavioural_bias(&p, 0.9);
     assert!(beh.availability_multiplier > 2.0);
     let coop_strong = evolutionary_cooperation(&p, 0.9);
@@ -2457,7 +2447,8 @@ fn post_validation_round() {
     assert!(r.model_capex_per_kw > 1050.0
         && r.model_capex_per_kw < 7650.0,
         "model capex ${:.0}/kW", r.model_capex_per_kw);
-    for ratio in r.base_height_ratios {
+    for ratio in r.published_base_height_ratios.into_iter()
+        .chain([r.model_base_height_ratio]) {
         assert!(ratio > 0.5 && ratio < 1.0);
     }
 }
@@ -2467,15 +2458,8 @@ fn post_validation_round() {
 #[test]
 fn beyond_post_validation_round() {
     let r = beyond_post_validation();
-    assert!(r.twin_rmse_frac < 0.08);
-    assert!(r.mead_replay[1] < r.mead_replay[0]);
-    assert!(r.failure_wave_m[0] > 200.0, "Vajont-scale wave");
-    assert!(r.price_shape_corr > 0.85);
-    let w: f64 = r.bma_weights.iter().sum();
-    assert!((w - 1.0).abs() < 1e-9);
     // One common scale factor does not help: plants err in both directions.
     assert!(r.residual_corrected_mape > 0.0 && r.residual_corrected_mape < 0.10);
-    assert!(r.portfolio_twh > 8.0);
 }
 
 // ---- Seasonal validation ----
@@ -2486,10 +2470,10 @@ fn seasonal_validation_round() {
     // The generic site peaks in mid-April, so it has less Apr-Sep flow than
     // the snowmelt-fed Columbia. An even flow would give 0.50.
     assert!(r.model_seasonal_share > 0.50
-        && r.model_seasonal_share < r.columbia_freshet_share,
+        && r.model_seasonal_share < r.published_columbia_freshet_share,
         "model Apr-Sep share {:.2}", r.model_seasonal_share);
     approx(r.peak_month_offset, 1.8, 0.02, "months before the Columbia peak");
-    assert!(r.nile_flood_share > r.columbia_freshet_share);
+    assert!(r.published_nile_flood_share > r.published_columbia_freshet_share);
 }
 
 // ---- Detailed simulation ----
@@ -2501,9 +2485,6 @@ fn detailed_simulation_round() {
         "stratification present");
     assert!(r.hill_peak_eta > 0.90 && r.hill_peak_eta < 0.96);
     assert!(r.hill_eta.iter().all(|e| *e > 0.5 && *e < 0.96));
-    let band_sum: f64 = r.band_runoff.iter().sum();
-    assert!((band_sum - 1.0).abs() < 1e-9);
-    assert!(r.do_min_mg_l > 4.0 && r.fish_survival > 0.7);
     assert!(r.crack_risk > 0.0 && r.crack_risk < 1.0);
     assert!(r.thmc_pore_mpa > 0.3 && r.thmc_pore_mpa < 1.2);
 }
@@ -2513,11 +2494,8 @@ fn detailed_simulation_round() {
 #[test]
 fn beyond_detailed_round() {
     let r = beyond_detailed(120.0, 110.0);
-    assert_eq!(r.promoted_count, 82.0);
     assert!(r.dispatch_gain_frac > 0.0 && r.dispatch_gain_frac < 0.13);
     assert!(r.withdrawal_depth_m > 5.0);
-    assert_eq!(r.frt_pass, 1.0);
-    assert!(r.forecast_skill > 0.6 && r.forecast_skill < 0.95);
 }
 
 // ---- True promotion: submodels 73-82 ----
@@ -2560,10 +2538,17 @@ fn promotion_batch7_in_unified_solver() {
 
 #[test]
 fn rest_round_benchmarks() {
-    let r = rest_round();
+    let r = rest_round(&Params::default());
     assert!(r.eco_do_model >= r.eco_do_real_range[0]
         && r.eco_do_model <= r.eco_do_real_range[1]);
-    assert!((r.market_price_cv_model - r.market_price_cv_real).abs() < 0.2);
+    // Known gap: modelled prices are much smoother than a real hub (0.24
+    // against 0.8), and the most detailed price tier does not close it.
+    approx(r.market_price_cv_model, 0.242, 0.005, "price variation, default tier");
+    let mut spot = Params::default();
+    spot.tiers.economics = 3;
+    let cv = model_year(&spot).price_cv;
+    println!("spot tier price variation {cv}");
+    assert!(cv > r.market_price_cv_model && cv < r.market_price_cv_real);
     assert!(r.stress_model_mpa >= r.stress_real_mpa[0]
         && r.stress_model_mpa <= r.stress_real_mpa[1]);
 }
@@ -2596,7 +2581,6 @@ fn dimensional_safety_typed_conversions() {
     approx(r.power_mw, 88.29, 1e-9, "typed power");
     approx(r.energy_mwh, 88.29 * 24.0, 1e-9, "typed energy");
     approx(r.volume_mm3, 8.64, 1e-9, "typed volume");
-    assert_eq!(r.schema_fields, 89.0);
 }
 
 #[test]
@@ -2839,8 +2823,9 @@ fn state_space_particle_calibration_converges() {
 fn literature_evidence_scores_are_graded() {
     let r = literature_evidence(&Params::default());
     assert!(r.scores.iter().all(|s| *s > 0.0 && *s <= 1.0));
-    assert!(r.ecology_score > 0.5 && r.market_score > 0.5
-        && r.structural_score > 0.5);
+    assert!(r.ecology_score > 0.5 && r.structural_score > 0.5);
+    // Prices vary too little, see rest_round_benchmarks.
+    assert!(r.scores[1] < 0.2, "price score {:.2}", r.scores[1]);
 }
 
 #[test]
@@ -3137,7 +3122,7 @@ fn twin_ten_analyses() {
     assert!(r.evaluations == 12.0 && r.worst_vm_mpa >= r.mean_vm_mpa);
     let t = twin_enkf(&p, &w, 0.0);
     assert!(t.spread_after < t.spread_before);
-    assert!(report_data(&p, &w).languages == 3.0);
+    assert!(report_data(&p, &w).vm_mpa > 0.0);
     assert!(plugin_v2(&p, &w).valid == 1.0);
 }
 
@@ -3240,7 +3225,7 @@ fn next_ten_analyses() {
     assert!(hex20_viewer(&p, &w).crown_mm >= 0.0);
     assert!(gmg_pc4(&p, &w).amg_cg > 0.0);
     assert!(contact_damage(&p, &w).damage >= 0.0);
-    assert!(biot_live(&p, &w).toggle >= 0.0);
+    assert!(biot_live(&p, &w).months == 12.0);
     assert!(hazard_risk(&p, &w).annual_prob >= 0.0);
     assert!(mpc_ops_card(&p).scenarios >= 0.0);
 }
@@ -3250,7 +3235,7 @@ fn v29_ten_analyses() {
     let p = Params::default();
     let w = Wall3dParams::default();
     assert!(hex20_toggle(&p, &w).crown_mm >= 0.0);
-    assert!(gmg_select(&p, &w).pc >= 0.0);
+    assert!(gmg_select(&p, &w).cg > 0.0);
     assert!(contact_coupled(&p, &w).iterations >= 0.0);
     assert!(biot_loop(&p, &w).months >= 0.0);
     assert!(hazard_dash(&p, &w).risk_index >= 0.0);
@@ -3451,4 +3436,21 @@ fn mpc_reports_real_environmental_compliance() {
     let dry = Params { mean_inflow_m3s: 30.0, storage_max_mm3: 40.0, env_flow_m3s: 60.0, ..p };
     let hard = mpc_rl_dispatch(&dry, &mp).env_compliance_mpc;
     assert!(easy > 0.95 && hard < 0.8, "{easy} {hard}");
+}
+
+#[test]
+fn published_range_checks_use_a_simulated_year() {
+    let p = Params::default();
+    let y = model_year(&p);
+    println!("{y:?}");
+    // The checks must follow the plant, not repeat a typed value.
+    let hot = model_year(&Params { air_temp_c: p.air_temp_c + 10.0, ..p });
+    assert!(hot.evaporation_m > y.evaporation_m);
+    let tall = model_year(&Params { height_m: p.height_m * 1.5,
+        base_width_m: p.base_width_m * 1.5, ..p });
+    assert!(tall.max_stress_mpa > y.max_stress_mpa);
+    assert_eq!(rest_round(&p).stress_model_mpa, y.max_stress_mpa);
+    // The storage curve V = h^2.6 fixes the mean depth at 1/2.6 of the maximum.
+    approx(mechanism_validation().model_mean_depth_ratio, 1.0 / 2.6, 1e-6, "mean depth");
+    approx(mechanism_validation().evap_model_desert_m_yr, 1.594, 0.002, "desert evaporation");
 }

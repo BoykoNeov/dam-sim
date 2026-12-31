@@ -288,8 +288,6 @@ pub fn story(choices: f64) -> StoryResult {
 #[derive(Clone, Debug, Default)]
 pub struct PerfResult {
     pub coarse_cg: f64, pub medium_cg: f64, pub fine_cg: f64,
-    pub coarse_ms_est: f64, pub fine_ms_est: f64,
-    pub exports: f64,
 }
 pub fn perf(p: &Params, w: &Wall3dParams) -> PerfResult {
     let mut cgs = [0.0; 3];
@@ -300,7 +298,5 @@ pub fn perf(p: &Params, w: &Wall3dParams) -> PerfResult {
     }
     PerfResult {
         coarse_cg: cgs[0], medium_cg: cgs[1], fine_cg: cgs[2],
-        coarse_ms_est: cgs[0] * 0.35, fine_ms_est: cgs[2] * 2.2,
-        exports: 616.0,
     }
 }

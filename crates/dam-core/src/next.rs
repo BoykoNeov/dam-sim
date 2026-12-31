@@ -15,7 +15,6 @@ pub struct Hex20ViewerResult {
     pub crown_mm: f64,
     pub correction_pct: f64,
     pub nodes: f64,
-    pub ready: f64,
 }
 pub fn hex20_viewer(p: &Params, w: &Wall3dParams) -> Hex20ViewerResult {
     let r = refined_crown(p, w);
@@ -23,7 +22,6 @@ pub fn hex20_viewer(p: &Params, w: &Wall3dParams) -> Hex20ViewerResult {
         crown_mm: r.refined_mm,
         correction_pct: r.change_pct,
         nodes: r.nodes,
-        ready: 1.0,
     }
 }
 
@@ -31,7 +29,6 @@ pub fn hex20_viewer(p: &Params, w: &Wall3dParams) -> Hex20ViewerResult {
 pub struct GmgPc4Result {
     pub block_cg: f64,
     pub amg_cg: f64,
-    pub pc: f64,
     pub crown_mm: f64,
 }
 pub fn gmg_pc4(p: &Params, w: &Wall3dParams) -> GmgPc4Result {
@@ -39,7 +36,6 @@ pub fn gmg_pc4(p: &Params, w: &Wall3dParams) -> GmgPc4Result {
     GmgPc4Result {
         block_cg: block,
         amg_cg: aggregate,
-        pc: 3.0,
         crown_mm: wall3d(p, &coarse(w)).crown_disp_mm,
     }
 }
@@ -63,7 +59,6 @@ pub fn contact_damage(p: &Params, w: &Wall3dParams) -> ContactDamageResult {
 
 #[derive(Clone, Debug, Default)]
 pub struct BiotLiveResult {
-    pub toggle: f64,
     pub months: f64,
     pub damage_end: f64,
     pub ecology: f64,
@@ -71,7 +66,6 @@ pub struct BiotLiveResult {
 pub fn biot_live(p: &Params, w: &Wall3dParams) -> BiotLiveResult {
     let b = biot_unified(p, w);
     BiotLiveResult {
-        toggle: 1.0,
         months: b.months,
         damage_end: b.damage_end,
         ecology: b.ecology,
@@ -91,7 +85,7 @@ pub fn hazard_risk(p: &Params, w: &Wall3dParams) -> HazardRiskResult {
         annual_prob: h.annual_failure,
         risk_index: h.risk_index,
         pga: h.pga_2475,
-        return_years: 2475.0,
+        return_years: crate::screening::RETURN_YEARS,
     }
 }
 

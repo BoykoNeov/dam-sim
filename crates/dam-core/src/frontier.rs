@@ -12,7 +12,7 @@ fn coarse(w: &Wall3dParams) -> Wall3dParams {
 
 #[derive(Clone, Debug, Default)]
 pub struct GlenResult {
-    pub capacity_mw: f64, pub avg_twh: f64,
+    pub published_capacity_mw: f64, pub published_twh: f64,
     pub model_twh: f64, pub error_pct: f64,
 }
 pub fn glen_canyon() -> GlenResult {
@@ -21,7 +21,7 @@ pub fn glen_canyon() -> GlenResult {
     let p_mw = 0.90 * 9810.0 * 380.0 * 150.0 / 1.0e6;
     let model = p_mw * 8760.0 / 1.0e6;
     GlenResult {
-        capacity_mw: 1320.0, avg_twh: 5.0, model_twh: model,
+        published_capacity_mw: 1320.0, published_twh: 5.0, model_twh: model,
         error_pct: (model - 5.0) / 5.0 * 100.0,
     }
 }
@@ -60,10 +60,13 @@ pub struct ContactPenaltyResult {
     pub penalty: f64, pub penetration_mm: f64,
     pub crown_mm: f64, pub iterations: f64,
 }
+/// Assumed stiffness of the contact spring, MPa per mm.
+pub const CONTACT_PENALTY: f64 = 800.0;
+
 pub fn contact_penalty(p: &Params, w: &Wall3dParams)
     -> ContactPenaltyResult {
     // Overlap left by a penalty spring under the largest compression.
-    let penalty = 800.0; // MPa per mm
+    let penalty = CONTACT_PENALTY;
     let c = wall_contact(p, w);
     let r = wall3d(p, &coarse(w));
     ContactPenaltyResult {
@@ -93,7 +96,7 @@ pub struct HazardResult {
 pub fn hazard_integration(p: &Params, w: &Wall3dParams) -> HazardResult {
     let h = hazard(p, w);
     HazardResult {
-        annual_prob: h.annual_failure, return_years: 2475.0,
+        annual_prob: h.annual_failure, return_years: crate::screening::RETURN_YEARS,
         pga_2475: h.pga_2475, risk_index: h.risk_index,
     }
 }

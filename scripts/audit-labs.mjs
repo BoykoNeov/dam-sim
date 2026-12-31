@@ -9,6 +9,9 @@
 // varied AND the Rust source assigns it a literal number. The page marks
 // those with a dagger. Outputs that are constant because they are calculated
 // from bundled records are listed with --all but not marked.
+// An assumption that other results are calculated from is a named constant in
+// the source (ROAD_CAPACITY_VPH) and is called "assumed" on the page. Those are
+// listed on every run. A result must never be stored as one.
 import fs from "node:fs";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
@@ -21,6 +24,8 @@ const inputs = JSON.parse(read("scripts/lab-inputs.json"));
 const names = WebAssembly.Module.exports(module)
   .filter(e => e.kind === "function" && /^dam_/.test(e.name) && !/_ptr$/.test(e.name))
   .map(e => e.name);
+// The earthquake outputs of the wall are zero unless its time history is on.
+const SWITCH_ON = { dam_wall3d: { 1463: 1 } };
 const EMPTY = -7.123e77, FIRST = 120, COUNT = 60;
 
 function worker() {
@@ -49,7 +54,8 @@ function worker() {
   parentPort.on("message", name => {
     seed = 12345;
     let traps = 0, samples = 0, first;
-    try { first = run(name, inputs); } catch (e) {
+    const base = Object.assign([...inputs], SWITCH_ON[name]);
+    try { first = run(name, base); } catch (e) {
       start();
       parentPort.postMessage({ name, values: {}, fixed: [], samples, traps: 1 });
       return;
@@ -58,7 +64,7 @@ function worker() {
     const fixed = new Set(written), t0 = Date.now();
     for (let k = 0; k < 10 && fixed.size && (samples < 1 || Date.now() - t0 < 300); k++) {
       try {
-        const o = run(name, inputs.map(vary));
+        const o = run(name, base.map((v, i) => SWITCH_ON[name]?.[i] ?? vary(v)));
         samples++;
         for (const i of [...fixed]) if (o[i] !== first[i]) fixed.delete(i);
       } catch (e) { traps++; start(); if (traps > 3) break; }
@@ -117,31 +123,37 @@ function sourceReader() {
     }
     if (!e) return { e: "?", literal: false };
     if (new RegExp(`^${NUM}$`).test(e.trim())) return { e, literal: true };
-    const field = e.match(/\.(\w+)(?:\[(\d+)\])?/);
+    const field = e.match(/\.([a-z_]\w*)(?:\[(\d+)\])?/);
     if (!field || REFERENCE.test(e)) return { e, literal: false };
     const [, f, at] = field;
     const literal = text => at !== undefined && /^\[/.test(text)
       ? new RegExp(`^${NUM}$`).test(items(text, 0)[+at] ?? "")
       : new RegExp(`^${NUM}\\s*[,}\\n;]`).test(text);
+    const named = text => /^(?:\w+::)*[A-Z][A-Z0-9_]{3,}\b/.test(text);
+    let assumed = false;
     const uses = [...code.matchAll(new RegExp(`\\b${f}(:\\s*|,|\\s*\\})`, "g"))];
     const hit = uses.some(u => {
       const rest = u[1].startsWith(":") ? code.slice(u.index + u[0].length) : f + ",";
       if (/^f64|^\[f64|^bool/.test(rest)) return false;
       if (literal(rest)) return true;
+      assumed ||= named(rest);
       const v = rest.match(/^(\w+)\s*[,}\n]/)?.[1];
       if (!v) return false;
       const lets = [...code.matchAll(new RegExp(`let (?:mut )?${v}(?:: \\w+)? = `, "g"))];
-      return lets.length === 1 && !/let mut/.test(lets[0][0]) &&
-        literal(code.slice(lets[0].index + lets[0][0].length));
+      if (lets.length !== 1 || /let mut/.test(lets[0][0])) return false;
+      const value = code.slice(lets[0].index + lets[0][0].length);
+      assumed ||= named(value);
+      return literal(value);
     });
-    return { e, literal: hit };
+    return { e, literal: hit, assumed };
   };
 }
 
 async function main() {
   const expression = sourceReader(), all = process.argv.includes("--all");
+  // Assumptions are listed on every run, so labs that hold one always run.
   const candidate = name => Array.from({ length: COUNT }, (_, k) => k + FIRST)
-    .some(i => expression(name, i).literal);
+    .some(i => { const x = expression(name, i); return x.literal || x.assumed; });
   // The slow 3D-wall labs come last in the core; start with them.
   const results = [], queue = names.filter(n => all || candidate(n)).reverse();
   await Promise.all(Array.from({ length: 4 }, () => new Promise((resolve, reject) => {
@@ -154,19 +166,22 @@ async function main() {
     });
   })));
   results.sort((a, b) => a.name < b.name ? -1 : 1);
-  const table = {}, constant = [];
+  const table = {}, constant = [], assumptions = [];
   let outputs = 0;
   for (const r of results) {
     outputs += Object.keys(r.values).length;
     for (const i of r.fixed) {
       const x = expression(r.name, i);
       if (x.literal) (table[r.name] ??= []).push(i);
+      else if (x.assumed) assumptions.push(`${r.name}[${i}] = ${+r.values[i].toPrecision(4)}`);
       else constant.push(`${r.name}[${i}] ${x.e.slice(0, 40)} = ${+r.values[i].toPrecision(4)}`);
     }
   }
   const marked = Object.values(table).flat().length;
   console.log(`${names.length} labs, ${results.length} run, ${outputs} outputs: ${marked} typed-in, ` +
-    `${constant.length} constant for other reasons, ${outputs - marked - constant.length} respond to inputs`);
+    `${assumptions.length} assumptions, ${constant.length} constant for other reasons, ` +
+    `${outputs - marked - assumptions.length - constant.length} respond to inputs`);
+  console.log("assumptions:", assumptions.join(", "));
   const traps = results.filter(r => r.traps).map(r => `${r.name} (${r.traps})`);
   if (traps.length) console.log("labs that crashed on some input:", traps.join(", "));
   if (all) console.log(constant.join("\n"));

@@ -13,3 +13,9 @@ smoke checks, 616 exports, 89-field ABI schema.
 152 Rust reference tests, 981 WASM checks, 516 UI checks, 1,167 DOM
 smoke checks, 588 exports. `scripts/audit-labs.mjs --check` verifies that
 typed-in lab outputs are marked on the page.
+
+## Lab clean-up, first batch (31 Dec 2026)
+153 Rust reference tests, 976 WASM checks, 516 UI checks, 1,163 DOM
+smoke checks, 583 exports. 430 typed-in lab outputs remain marked on the
+page, down from 558. The buttons of the changed labs were also pressed in
+Chromium without script errors.

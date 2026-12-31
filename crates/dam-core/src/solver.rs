@@ -13,7 +13,7 @@ fn coarse(w: &Wall3dParams) -> Wall3dParams {
 #[derive(Clone, Debug, Default)]
 pub struct Hex20RealResult {
     pub tip_mm: f64, pub exact_mm: f64, pub error_pct: f64,
-    pub nodes: f64, pub gauss_points: f64,
+    pub nodes: f64, pub hex8_tip_mm: f64,
 }
 pub fn hex20_real() -> Hex20RealResult {
     // Element 10 x 1 x 1, E=30 GPa, tip load 1 MN in -z.
@@ -22,7 +22,7 @@ pub fn hex20_real() -> Hex20RealResult {
     Hex20RealResult {
         tip_mm: r.tip_mm, exact_mm: exact,
         error_pct: (exact - r.tip_mm).abs() / exact * 100.0,
-        nodes: r.nodes as f64, gauss_points: 27.0,
+        nodes: r.nodes as f64, hex8_tip_mm: beam(false, [8, 2, 2]).tip_mm,
     }
 }
 
@@ -312,6 +312,6 @@ pub fn sobol_wall(p: &Params, w: &Wall3dParams) -> SobolResult {
         joint: effects[1].powi(2) / total.max(1e-9),
         water: effects[2].powi(2) / total.max(1e-9),
         thermal: effects[3].powi(2) / total.max(1e-9),
-        samples: 5.0,
+        samples: (1 + effects.len()) as f64,
     }
 }

@@ -395,7 +395,6 @@ pub struct DimensionalSafety {
     pub energy_mwh: f64,
     pub volume_mm3: f64,
     pub revenue_usd: f64,
-    pub schema_fields: f64,
 }
 
 pub fn dimensional_safety() -> DimensionalSafety {
@@ -423,7 +422,6 @@ pub fn dimensional_safety() -> DimensionalSafety {
         failures: checks.iter().filter(|ok| !**ok).count() as f64,
         power_mw: power.value(), energy_mwh: energy.value(),
         volume_mm3: volume.value(), revenue_usd: revenue.value(),
-        schema_fields: 89.0, // regenerated ABI schema, v2.3.0
     }
 }
 
@@ -1856,7 +1854,7 @@ pub fn assurance_case(
         .filter(|score| **score >= 0.5).count() as f64;
 
     AssuranceCase {
-        claims: 8.0,
+        claims: claim_scores.len() as f64,
         evidence_items: invariant_checks + passport.total
             + mutants.len() as f64,
         supported_claims: supported,

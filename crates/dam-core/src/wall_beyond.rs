@@ -99,7 +99,7 @@ pub fn wall_real_presets(w: &Wall3dParams) -> RealPresetResult {
 pub struct GpuResult {
     pub fine_nodes: f64, pub fine_elements: f64,
     pub matvec_flops_m: f64, pub memory_mb: f64,
-    pub est_gpu_speedup: f64, pub est_fine_solve_s: f64,
+   
 }
 pub fn wall_gpu(p: &Params, w: &Wall3dParams) -> GpuResult {
     let mut fine = coarse(w);
@@ -111,9 +111,6 @@ pub fn wall_gpu(p: &Params, w: &Wall3dParams) -> GpuResult {
         fine_nodes: r.total_nodes as f64, fine_elements: elems,
         matvec_flops_m: flops / 1.0e6,
         memory_mb: elems * 24.0 * 24.0 * 8.0 / 1.0e6,
-        est_gpu_speedup: 18.0,
-        est_fine_solve_s: (r.cg_iterations as f64 * flops)
-            / 2.0e10,
     }
 }
 
@@ -183,13 +180,16 @@ pub struct ErosionResult {
     pub piping_fs: f64, pub years_to_piping: f64,
     pub fines_loss_pct: f64, pub series: Vec<[f64; 2]>,
 }
+/// Assumed hydraulic gradient at which a granular foundation starts to pipe.
+pub const CRITICAL_GRADIENT: f64 = 0.95;
+
 pub fn wall_erosion(p: &Params, w: &Wall3dParams) -> ErosionResult {
     let r = wall3d(p, &coarse(w));
     let head = w.water_frac.clamp(0.0, 1.05) * p.height_m;
     let path = p.base_width_m.max(10.0)
         * (1.0 + 0.5 * w.fault_factor);
     let grad = head / path;
-    let crit = 0.95; // critical gradient, granular foundation
+    let crit = CRITICAL_GRADIENT;
     let fs = crit / grad.max(0.01);
     let rate = (grad / crit).powi(3) * 0.8; // %/yr fines loss proxy
     let series: Vec<[f64; 2]> = (0..16).map(|k| {

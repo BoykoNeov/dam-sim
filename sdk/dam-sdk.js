@@ -23,7 +23,7 @@ export async function loadDamCore(wasmBytes) {
       return JSON.parse(new TextDecoder().decode(bytes));
     },
     dimensionalSafety() {
-      return this.call("dam_dimensional_safety").slice(120, 127);
+      return this.call("dam_dimensional_safety").slice(120, 126);
     },
     assurance(cases = 250, seed = 20261230) {
       return this.call("dam_assurance_case",

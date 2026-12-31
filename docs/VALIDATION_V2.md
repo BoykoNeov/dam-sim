@@ -27,6 +27,12 @@ Screening model; not design sign-off.
   (80.0 mm vs exact 133.3); hex20 element 101.9 mm.
 - Gravity-wall geometry bug found via Coulee preset and fixed.
 
+## Published ranges (31 December 2026)
+One simulated year of the default plant, not typed values:
+- lowest dissolved oxygen 6.9 mg/L, published 5-10: inside.
+- highest stress 3.1 MPa, published 3-8: inside, at the low end.
+- hourly price variation 0.24 of the mean, real hubs about 0.8: **too low**.
+
 ## Passport
 - 158 entries: 12 real-case, 46 benchmarked, 76 plausible,
   24 unvalidated. Internal tests verify implementation,

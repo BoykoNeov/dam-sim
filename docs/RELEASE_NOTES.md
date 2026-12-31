@@ -1,3 +1,33 @@
+# Typed-in lab numbers, first batch: wall, validation, risk (31 December 2026)
+Typed-in outputs fall from 558 to 430. The rest are still marked "†".
+- The published-range checks compared typed "model" values (5.2 MPa, 0.74,
+  5.8 mg/L), so they could not fail. They now read one simulated year of the
+  plant.
+- **Known gap found this way:** the hourly price varies by 0.24 of its mean (0.39 in
+  the most detailed price tier), against about 0.8 at real hubs. Results that
+  depend on price peaks, such as storage and peaking revenue, are likely too low.
+- Oxygen (6.9 mg/L) and highest stress (3.1 MPa) are inside the published ranges.
+- Removed because nothing calculated them: the labs FMEA, FRAM, golden
+  regression, model trust and safety case; the Lake Mead replay, failure-wave,
+  drought-return, tier-weight and treaty figures; modal damping and damage index,
+  GPU speed-up, flushing, fish survival, fault ride-through, and similar outputs.
+- The assumptions other results use are named in the source and called
+  "assumed" on the page, for example the critical gradient, the evacuation
+  road capacity and the prior failure probability. `audit-labs.mjs` lists them.
+- Counts of cases, checks and solves come from the data. The friction lab stops
+  when the slip settles instead of after six rounds.
+- The desert evaporation and reservoir depth checks use the simulator's own
+  functions.
+- `audit-labs.mjs` no longer marks four calculated earthquake results of the
+  wall, or two calculated turbine efficiencies, as typed in.
+- Lab output positions changed for several `dam_*` functions; code that reads
+  them by index must be checked against `crates/dam-core/src/wasm.rs`.
+
+Not changed: many outputs respond to inputs through hand-chosen coefficients,
+for example warning-message compliance. The audit does not detect those.
+
+Verification: 153 reference tests, 976 WASM, 516 UI and 1,163 DOM checks.
+
 # Background 3D solves (30 December 2026)
 - The 3D wall, all its analysis cards and the small 3D FEM lab now solve in
   background threads, so the page stays usable while they run. Results are the

@@ -11,15 +11,18 @@ fn coarse(w: &Wall3dParams) -> Wall3dParams {
 // 2. Hex20 cantilever with several elements.
 #[derive(Clone, Debug, Default)]
 pub struct Hex20MultiResult {
+    pub one_element_mm: f64,
     pub elements: f64, pub tip_mm: f64, pub exact_mm: f64,
     pub error_pct: f64,
 }
 pub fn hex20_multi() -> Hex20MultiResult {
     // Four quadratic elements along the beam, solved.
-    let tip = beam(true, [4, 1, 1]).tip_mm;
+    let mesh = [4, 1, 1];
+    let tip = beam(true, mesh).tip_mm;
     let exact = beam_theory().1;
     Hex20MultiResult {
-        elements: 4.0, tip_mm: tip, exact_mm: exact,
+        elements: mesh.iter().product::<usize>() as f64,
+        one_element_mm: beam(true, [1, 1, 1]).tip_mm, tip_mm: tip, exact_mm: exact,
         error_pct: (exact - tip).abs() / exact * 100.0,
     }
 }
@@ -202,7 +205,7 @@ pub fn mpc_ops(p: &Params, w: &Wall3dParams) -> MpcResult {
         series.push([m as f64, level]);
     }
     MpcResult {
-        horizon_months: 12.0, energy_gwh: energy,
+        horizon_months: series.len() as f64, energy_gwh: energy,
         max_crown_mm: max_crown, violations, series,
     }
 }

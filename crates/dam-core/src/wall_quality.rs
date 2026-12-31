@@ -131,20 +131,21 @@ pub fn wall_friction(p: &Params, w: &Wall3dParams, mu: f64)
     let mu = mu.clamp(0.1, 1.2);
     let mut cur = coarse(w);
     let mut last = wall3d(p, &cur);
-    let mut slip = 0.0;
-    for it in 0..6 {
+    let (mut slip, mut iterations) = (0.0f64, 0.0);
+    for _ in 0..12 {
         last = wall3d(p, &cur);
+        iterations += 1.0;
         // Coulomb cap: slip limited by mu * normal proxy.
-        let cap = mu * 14.0;
-        slip = last.fault_slip_mm.min(cap);
+        let before = slip;
+        slip = last.fault_slip_mm.min(mu * 14.0);
+        if iterations > 1.0 && (slip - before).abs() < 1.0e-3 { break; }
         cur.fault_factor = (w.fault_factor
             - 0.008 * slip).clamp(0.02, 1.0);
         cur.joint_factor = (w.joint_factor
             - 0.03 * last.joint_opening_mm).clamp(0.08, 1.0);
-        let _ = it;
     }
     FrictionResult {
-        iterations: 6.0, joint_opening_mm: last.joint_opening_mm,
+        iterations, joint_opening_mm: last.joint_opening_mm,
         fault_slip_mm: last.fault_slip_mm, slip_capped_mm: slip,
         friction_coeff: mu, crown_mm: last.crown_disp_mm,
         dissipated_mj: mu * slip * last.abutment_mn * 0.01,
@@ -361,7 +362,7 @@ pub fn wall_climate(p: &Params, w: &Wall3dParams)
 // 10. CalculiX deck data (UI builds .inp download).
 #[derive(Clone, Debug, Default)]
 pub struct CalculixResult {
-    pub nodes: f64, pub elements: f64, pub load_steps: f64,
+    pub nodes: f64, pub elements: f64,
     pub deck_kb_estimate: f64, pub checksum: f64,
 }
 pub fn wall_calculix(p: &Params, w: &Wall3dParams)
@@ -373,7 +374,6 @@ pub fn wall_calculix(p: &Params, w: &Wall3dParams)
         .sum::<f64>().abs() % 1.0e9;
     CalculixResult {
         nodes: r.total_nodes as f64, elements: elems as f64,
-        load_steps: 3.0,
         deck_kb_estimate: (r.total_nodes * 42 + elems * 58) as f64
             / 1024.0,
         checksum,
