@@ -1,0 +1,45 @@
+name,country,height_m,thickness_m,length_m,type
+Subiaco Dams,Italy,50.0,13.5,70.0,gravity
+Almonacid de la Cuba Dam,Spain,34.0,38.0,120.0,gravity
+Cornalvo Dam,Spain,28.0,26.0,194.0,gravity
+Proserpina Dam,Spain,21.6,5.9,427.8,gravity
+Ermita de la Virgen del Pilar Dam,Spain,16.6,6.9,80.0,gravity
+Glanum Dam,France,12.0,3.9,18.0,arch
+Kasserine Dam,Tunisia,10.0,7.3,150.0,arch
+La Pared de los Moros,Spain,8.4,2.7,68.0,gravity
+Arroyo Salado,Spain,7.0,2.0,50.0,gravity
+Lake of Homs dam,Syria,7.0,20.0,2000.0,gravity
+Esparragalejo Dam,Spain,5.6,2.2,320.0,buttress
+Las Tomas,Spain,5.2,1.9,95.0,buttress
+Consuegra Dam,Spain,4.8,2.6,632.0,buttress
+Muro Dam,Portugal,4.6,4.2,174.0,other
+El Paredón,Spain,4.5,2.7,141.1,gravity
+Melque VI,Spain,4.5,2.5,19.5,gravity
+Lower Iturranduz Dam,Spain,4.0,1.0,102.0,buttress
+La Pesquera,Spain,4.0,5.6,100.0,gravity
+Araya,Spain,3.7,1.8,139.0,buttress
+Vega de Sta. María,Spain,3.6,3.5,97.8,buttress
+Arroyo Bejarano,Spain,3.5,2.0,40.0,gravity
+Charca de Valverde,Spain,3.0,3.0,170.0,gravity
+Las Muelas,Spain,3.0,3.4,200.0,buttress
+Les Parets Antiques,Spain,3.0,2.3,30.0,gravity
+Villafranca,Spain,3.0,2.2,150.0,buttress
+Roman Dam of Pego da Moura,Portugal,3.0,2.9,40.0,buttress
+Valhermoso Dam,Spain,3.0,1.8,98.0,gravity
+Castillo de Bayuela,Spain,3.0,1.5,30.0,buttress
+Cañada del Huevo,Spain,2.5,5.0,100.0,buttress
+Pineda o Ca'La Verda,Spain,2.5,1.5,25.0,gravity
+Paerón I,Spain,2.4,1.2,80.0,gravity
+Palomera Baja,Spain,2.2,1.0,15.0,gravity
+Moracantá Dam,Spain,2.1,1.9,40.8,gravity
+Los Paredones,Spain,2.0,2.5,80.0,gravity
+Puy Foradado Dam,Spain,2.0,1.0,56.0,arch
+Paerón II,Spain,1.5,1.1,30.0,buttress
+El Pont d'Armentera,Spain,1.5,0.8,35.0,gravity
+El Hinojal (Las Tiendas),Spain,1.3,1.6,230.0,buttress
+El Argamasón,Spain,1.3,1.4,14.7,gravity
+Balsa de Cañaveral,Spain,1.2,2.4,30.0,gravity
+Río Frío,Spain,1.1,0.7,13.4,gravity
+El Peral II,Spain,0.9,0.7,7.6,buttress
+Azud de los Moros,Spain,0.9,0.7,40.0,gravity
+El Chaparral,Spain,0.8,1.1,50.0,gravity

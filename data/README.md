@@ -96,3 +96,44 @@ evaporation, reduced to yearly means:
   missing sensor are left out.
 Lake areas and depths in `crates/dam-core/src/evaporation.rs` are approximate.
 Reproduce with scripts/reduce-lake-evaporation.py.
+
+# Eight published data sets (31 December 2026)
+
+Retrieved 31 Dec 2026 and reduced by scripts/reduce-published-records.py; the
+downloads are not in this repository. Used by `crates/dam-core/src/published.rs`.
+
+- `snake-river-fish-returns.csv`, `columbia-adult-fish-passage.csv`: Columbia River
+  DART, Columbia Basin Research, University of Washington, from the PTAGIS tag
+  database. Reports https://www.cbr.washington.edu/dart/query/pit_sar_esu (Lower
+  Granite to Lower Granite, in-river only and transport only, all rearing types)
+  and https://www.cbr.washington.edu/dart/query/pitadult_conrate (Bonneville to
+  McNary, fish released above Lower Granite, `trans` = no and only). Young fish of
+  2002-2021 and adults of 2002-2024; DART marks later years incomplete or
+  provisional. The two routes were not assigned at random.
+- `radar-against-gauge-sums.csv`: Lansford, Walsh, Hromadka and Rao, CC0,
+  https://doi.org/10.6084/m9.figshare.11811675.v1. 8,830 pairs from ten studies,
+  reduced to sums in 20 groups of radar amount, every second pair kept for testing.
+  Pairs of one storm can be in both halves; the file does not name storms.
+- `wood-jam-backwater.csv`: I. Schalko, ETH Zurich, CC BY 4.0,
+  https://doi.org/10.5281/zenodo.2640932. Tests with all values given; volume is
+  solid wood over channel width times flow depth squared.
+- `lc3-strength-ratios.csv`: D. Benkeser, Georgia Tech,
+  https://hdl.handle.net/1853/77036, 20 papers, values read from their figures. The
+  database is not openly licensed, so only averages of strength ratios per paper,
+  age and clinker group are kept. 18 papers have a plain cement mix to compare with.
+- `neutron-soil-moisture-campaigns.csv`: COSMOS-Europe, Bogena et al. 2022, CC BY
+  4.0, https://doi.org/10.34731/x9s3-kr48. Stations with two or more days of at
+  least 15 soil samples. Samples are weighted by depth and distance after Schroen
+  et al. 2017, simplified; the reader reproduces the published station values.
+- `people-near-dams.csv`: National Inventory of Dams, U.S. Army Corps of Engineers
+  (https://nid.sec.usace.army.mil/, file of 29 Dec 2026), high-hazard dams, and
+  those rated poor or unsatisfactory; American Community Survey 2017-2021, tables
+  B03002 and C17002, and the 2020 centres of population of 242,335 block groups,
+  U.S. Census Bureau. Public domain. Low income is under twice the poverty line.
+  Straight-line distance, not flood zones. EPA's EJScreen files, planned first, are
+  no longer on EPA's server.
+- `roman-dams.csv`: Wikipedia, "List of Roman dams and reservoirs", CC BY-SA 4.0,
+  https://en.wikipedia.org/wiki/List_of_Roman_dams_and_reservoirs, mostly after
+  Arenillas and Castillo 2003. Dams with height, thickness and length; not checked
+  against the books it cites. Sadd el-Kafara:
+  https://en.wikipedia.org/wiki/Sadd_el-Kafara.

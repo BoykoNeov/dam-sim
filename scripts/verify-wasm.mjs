@@ -380,7 +380,7 @@ for (const name of ["dam_coupled_mega", "dam_jacobian", "dam_impulse", "dam_prop
   const r = lab(name, integInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
-for (const name of ["dam_echo_state", "dam_neural_ai", "dam_dmd", "dam_gp_shap", "dam_causal_learning", "dam_mediation", "dam_bayes_opt", "dam_cmaes_diffev", "dam_rl_release", "dam_viability", "dam_temporal_logic", "dam_causal_loop", "dam_parts_list"]) {
+for (const name of ["dam_trap_haul", "dam_pit_counts", "dam_radar_rain", "dam_large_wood", "dam_lc3", "dam_neutrons", "dam_ancient_dams", "dam_people_near_dams", "dam_echo_state", "dam_neural_ai", "dam_dmd", "dam_gp_shap", "dam_causal_learning", "dam_mediation", "dam_bayes_opt", "dam_cmaes_diffev", "dam_rl_release", "dam_viability", "dam_temporal_logic", "dam_causal_loop", "dam_parts_list"]) {
   const r = lab(name, {});
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }

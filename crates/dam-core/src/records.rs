@@ -33,21 +33,21 @@ impl Rng {
     fn below(&mut self, n: usize) -> usize { ((self.next() * n as f64) as usize).min(n - 1) }
 }
 
-fn mean(v: &[f64]) -> f64 { v.iter().sum::<f64>() / v.len().max(1) as f64 }
-fn sd(v: &[f64]) -> f64 {
+pub(crate) fn mean(v: &[f64]) -> f64 { v.iter().sum::<f64>() / v.len().max(1) as f64 }
+pub(crate) fn sd(v: &[f64]) -> f64 {
     let m = mean(v);
     (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt()
 }
-fn rmse(a: &[f64], b: &[f64]) -> f64 {
+pub(crate) fn rmse(a: &[f64], b: &[f64]) -> f64 {
     (a.iter().zip(b).map(|(x, y)| (x - y).powi(2)).sum::<f64>() / a.len().max(1) as f64).sqrt()
 }
 /// Mean absolute error in percent of the observed value.
-fn percent_error(observed: &[f64], predicted: &[f64]) -> f64 {
+pub(crate) fn percent_error(observed: &[f64], predicted: &[f64]) -> f64 {
     100.0 * observed.iter().zip(predicted).map(|(o, p)| (p - o).abs() / o).sum::<f64>()
         / observed.len().max(1) as f64
 }
 /// Value at a fraction of the sorted list.
-fn quantile(v: &[f64], q: f64) -> f64 {
+pub(crate) fn quantile(v: &[f64], q: f64) -> f64 {
     let mut s = v.to_vec();
     s.sort_by(f64::total_cmp);
     s[((s.len() - 1) as f64 * q).round() as usize]
@@ -76,7 +76,7 @@ fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Vec<f64> {
     b
 }
 /// Least squares with a penalty on large weights (`ridge` = 0: ordinary).
-fn least_squares(x: &[Vec<f64>], y: &[f64], ridge: f64) -> Vec<f64> {
+pub(crate) fn least_squares(x: &[Vec<f64>], y: &[f64], ridge: f64) -> Vec<f64> {
     let n = x[0].len();
     let mut a = vec![vec![0.0; n]; n];
     let mut b = vec![0.0; n];

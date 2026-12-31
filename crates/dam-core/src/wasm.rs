@@ -5929,3 +5929,51 @@ pub extern "C" fn dam_parts_list() {
     let values = [r.packages, r.from_outside, r.with_checksum, r.in_page, r.in_page_outside];
     put_records(&values, &[]);
 }
+#[no_mangle]
+pub extern "C" fn dam_trap_haul() {
+    let r = crate::published::trap_haul();
+    let values = [r.back_hauled[0], r.back_hauled[1], r.back_river[0], r.back_river[1], r.ratio[0], r.ratio[1], r.ratio_low[0], r.ratio_low[1], r.ratio_high[0], r.ratio_high[1], r.years, r.years_better[0], r.years_better[1], r.passage_loss[0], r.passage_loss[1]];
+    put_records(&values, &[&r.ratio_by_year]);
+}
+#[no_mangle]
+pub extern "C" fn dam_pit_counts() {
+    let r = crate::published::pit_counts();
+    let values = [r.passage[0], r.passage[1], r.per_dam[0], r.per_dam[1], r.spread[0], r.spread[1], r.chance[0], r.chance[1], r.error_mean[0], r.error_mean[1], r.error_last[0], r.error_last[1], r.tags_needed[0], r.tags_needed[1], r.years];
+    put_records(&values, &[&r.by_year]);
+}
+#[no_mangle]
+pub extern "C" fn dam_radar_rain() {
+    let r = crate::published::radar_rain();
+    let values = [r.pairs, r.error_raw, r.error_factor, r.error_line, r.error_average, r.factor, r.slope, r.offset, r.lightest, r.heaviest];
+    put_records(&values, &[&r.radar_mean, &r.gauge_mean]);
+}
+#[no_mangle]
+pub extern "C" fn dam_large_wood() {
+    let r = crate::published::large_wood();
+    let values = [r.tests_small, r.tests_large, r.error_small, r.error_large, r.error_guess, r.powers[0], r.powers[1], r.powers[2], r.powers[3], r.scale];
+    put_records(&values, &[&r.observed, &r.predicted]);
+}
+#[no_mangle]
+pub extern "C" fn dam_lc3() {
+    let r = crate::published::lc3();
+    let values = [r.strength[0], r.strength[1], r.strength[2], r.strength[3], r.papers[0], r.papers[1], r.papers[2], r.papers[3], r.weakest, r.strongest, r.clinker_saved, r.saved_per_strength, r.error_curve, r.error_same, r.error_clinker];
+    put_records(&values, &[&r.curve]);
+}
+#[no_mangle]
+pub extern "C" fn dam_neutrons() {
+    let r = crate::published::neutrons();
+    let values = [r.stations, r.checks, r.error_counter, r.error_guess, r.worst_counter, r.stations_better];
+    put_records(&values, &[&r.counter, &r.guess]);
+}
+#[no_mangle]
+pub extern "C" fn dam_ancient_dams() {
+    let r = crate::published::ancient_dams();
+    let values = [r.walls, r.too_thin, r.propped, r.propped_too_thin, r.needed, r.kafara_margin];
+    put_records(&values, &[&r.height, &r.thickness]);
+}
+#[no_mangle]
+pub extern "C" fn dam_people_near_dams() {
+    let r = crate::published::people_near_dams();
+    let values = [r.near_poor, r.near_high, r.low_income_near, r.low_income_rest, r.minority_near, r.minority_rest, r.low_income_in_state, r.minority_in_state, r.states];
+    put_records(&values, &[&r.low_income_by_distance, &r.minority_by_distance]);
+}

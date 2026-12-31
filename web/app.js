@@ -4809,6 +4809,81 @@ const RECORDS = {
       `outside; the page uses ${fmt(b[123],0)}, ${fmt(b[124],0)} from outside, and loads ${scripts} script file(s) from elsewhere. ` +
       (b[121] ? "Check the outside ones with cargo audit. " : "With no outside packages there is nothing to look up in a list of known faults. ") +
       `The Rust standard library and compiler are not in the list. Nothing is signed; file checksums are in MANIFEST.sha256.`; }],
+  trapHaul: ["dam_trap_haul", b => {
+    recordsChart([{ data: b.slice(140, 160), color: C.blue, name: "Chinook" },
+      { data: b.slice(160, 180), color: C.orange, name: "steelhead" }],
+      { x: [2002, 2021], xlabel: "year the young fish left", dec: 1, lo: 0, label: "return rate of hauled over in-river fish (1 = no difference)" });
+    const line = (k, name) => `${name}: <b>${fmt(b[120+k],2)}%</b> of hauled young fish came back as adults, ${fmt(b[122+k],2)}% of those ` +
+      `that swam. Typical year: ${fmt(b[124+k],1)} times (95% range ${fmt(b[126+k],1)} to ${fmt(b[128+k],1)}), better in ${fmt(b[131+k],0)} of ${fmt(b[130],0)} years.<br>`;
+    return line(0, "Spring/summer Chinook") + line(1, "Steelhead") +
+      `The price: as adults, hauled fish find the way less well. ${fmt(b[133],1)} and ${fmt(b[134],1)} points fewer get from Bonneville to McNary Dam. ` +
+      `Fish were not drawn by lot, and hauling starts later in spring, so part of the gap can be timing. ` +
+      `Tagged fish at Lower Granite Dam, Snake River (Columbia River DART).`; }],
+  pit: ["dam_pit_counts", b => {
+    recordsChart([{ data: b.slice(140, 163), color: C.blue, name: "Chinook" },
+      { data: b.slice(163, 186), color: C.orange, name: "steelhead" }],
+      { x: [2002, 2024], xlabel: "year", dec: 0, label: "tagged adults that got from Bonneville to McNary Dam, %" });
+    const line = (k, name) => `${name}: <b>${fmt(b[120+k],0)}%</b> arrive, or ${fmt(b[122+k],0)}% per dam. Years differ by ${fmt(b[124+k],1)} points; ` +
+      `counting luck alone gives ${fmt(b[126+k],1)}. Forecast of the next year: average of the past misses by ${fmt(b[128+k],1)}, “same as last year” by ${fmt(b[130+k],1)}.<br>`;
+    return line(0, "Spring Chinook") + line(1, "Steelhead") +
+      `So the differences between years are real, but the past hardly predicts them. To know one year within 3 points takes about ` +
+      `<b>${fmt(b[132],0)}</b> and ${fmt(b[133],0)} tagged fish. The missing fish also include those caught or gone up another river. ` +
+      `Tag counts only: no open sonar count was found. Snake River fish (Columbia River DART).`; }],
+  largeWood: ["dam_large_wood", b => {
+    recordsChart([{ data: b.slice(140, 278), color: C.blue, name: "measured" },
+      { data: b.slice(278, 416), color: C.orange, name: "predicted" }],
+      { x: [1, 138], xlabel: "test on the large model, in order of rise", dec: 1, lo: 0, label: "rise of the water behind the jam, times the flow depth" });
+    return `A rule fitted to ${fmt(b[120],0)} tests on a 1:30 model predicts ${fmt(b[121],0)} tests on a 1:6 model with an average error of ` +
+      `<b>${fmt(b[123],0)}%</b> (${fmt(b[122],0)}% on its own tests; a constant guess ${fmt(b[124],0)}%). ` +
+      `The rise grows with flow speed (power ${fmt(b[125],1)}) and with twigs and leaves between the logs (${fmt(b[128],1)}), ` +
+      `falls when the jam is loose (${fmt(b[127],1)}), and hardly depends on the amount of wood (${fmt(b[126],1)}). ` +
+      `Flume tests by I. Schalko, ETH Zurich. How much wood a river brings is not in these data.`; }],
+  radarRain: ["dam_radar_rain", b => {
+    recordsChart([{ data: b.slice(140, 160), color: C.orange, name: "radar" },
+      { data: b.slice(160, 180), color: C.blue, name: "gauge" }],
+      { x: [1, 20], xlabel: "pairs in 20 equal groups, from least to most radar rain", dec: 0, lo: 0, label: "average rain, mm" });
+    return `${fmt(b[120],0)} pairs of radar and gauge rain, half of them kept for testing. Typical error: raw radar <b>${fmt(b[121],1)} mm</b>, ` +
+      `one correction factor (${fmt(b[125],2)}) ${fmt(b[122],1)}, a fitted line ${fmt(b[123],1)}, “always the average” ${fmt(b[124],1)}. ` +
+      (b[122] > b[121] ? "<b>The usual single factor makes it worse</b>: " : "") +
+      `the radar misses most of the light rain and reads ${fmt((1/b[129]-1)*100,0)}% too high in the heaviest group. ` +
+      `Neither correction helps much; the scatter stays. Collected from ten studies by Lansford and others.`; }],
+  lc3: ["dam_lc3", b => {
+    recordsChart([{ data: b.slice(140, 149).map(v => 100 * v), color: C.blue, name: "strength after 28 days" }],
+      { x: [20, 100], xlabel: "clinker, % of plain cement", dec: 0, lo: 0, label: "strength, % of plain cement mortar" });
+    return `Mortars with about half the clinker reach ${fmt(b[120]*100,0)}% of plain cement's strength after 3 days, ${fmt(b[121]*100,0)}% after 7, ` +
+      `<b>${fmt(b[122]*100,0)}%</b> after 28 and ${fmt(b[123]*100,0)}% after 90 (${fmt(b[126],0)} papers at 28 days, ${fmt(b[128]*100,0)}% to ${fmt(b[129]*100,0)}%). ` +
+      `They save ${fmt(b[130]*100,0)}% of the clinker, or <b>${fmt(b[131]*100,0)}%</b> for the same strength; clinker makes most of cement's CO₂. ` +
+      `For a paper left out the curve misses by ${fmt(b[132],0)} points, “as strong as cement” by ${fmt(b[133],0)}, “as strong as its clinker” by ${fmt(b[134],0)}. ` +
+      `No comparable data on biochar was found, so it is left out. Collected by D. Benkeser, Georgia Tech.`; }],
+  nearDams: ["dam_people_near_dams", b => {
+    recordsChart([{ data: b.slice(140, 145), color: C.orange, name: "low income" },
+      { data: b.slice(145, 150), color: C.blue, name: "minority" }],
+      { x: [1, 5], xlabel: "distance: 1 = under 2 km, 2 = 2–5, 3 = 5–10, 4 = 10–25, 5 = over 25 km", dec: 0, lo: 0, label: "share of the people living there, %" });
+    return `<b>${fmt(b[120],0)} million</b> people live within 5 km of a US dam that could kill if it failed and is rated poor or unsatisfactory; ` +
+      `${fmt(b[121],0)} million near any dam that could kill.<br>Low income: ${fmt(b[122],1)}% near the poor ones, ${fmt(b[123],1)}% elsewhere. ` +
+      `Minority: ${fmt(b[124],1)}% and ${fmt(b[125],1)}%. Against the rest of the same state: <b>${fmt(b[126],2)}</b> and <b>${fmt(b[127],2)}</b> times the expected number. ` +
+      `So nationwide these people are not poorer or more often from a minority. Single towns can differ, distance is not a flood map, and many dams have no published rating. ` +
+      `National Inventory of Dams and US Census.`; }],
+  neutrons: ["dam_neutrons", b => {
+    const n = b[120];
+    recordsChart([{ data: b.slice(140, 140 + n), color: C.blue, name: "counter" },
+      { data: b.slice(140 + n, 140 + 2 * n), color: C.orange, name: "no change" }],
+      { x: [1, n], xlabel: "station", dec: 2, lo: 0, label: "error against soil samples, m³ of water per m³ of soil" });
+    return `Each of ${fmt(n,0)} European counters is set on its first day of soil samples and checked on ${fmt(b[121],0)} later days. ` +
+      `Middle station: error <b>${fmt(b[122],3)} m³/m³</b>, against ${fmt(b[123],3)} for “as wet as on the first day”. ` +
+      `The counter wins at ${fmt(b[125],0)} of ${fmt(n,0)} stations; the worst is off by ${fmt(b[124],2)}. ` +
+      `One day of samples is not enough everywhere. COSMOS-Europe (Bogena and others, 2022).`; }],
+  ancient: ["dam_ancient_dams", b => {
+    const n = b[120], need = b[124];
+    const walls = [...Array(n).keys()].map(k => [b[140 + k], b[140 + n + k]]).reverse();
+    recordsChart([{ data: walls.map(w => w[1] / w[0]), color: C.blue, name: "built" },
+      { data: walls.map(() => need), color: C.orange, name: "needed" }],
+      { x: [1, n], xlabel: "Roman dam, from lowest to highest", dec: 1, lo: 0, label: "thickness over height" });
+    return `An upright stone wall must be <b>${fmt(need,2)}</b> times as thick as it is high to hold a full lake by weight alone. ` +
+      `Of ${fmt(n,0)} Roman gravity dams with known sizes ${fmt(n - b[121],0)} are, ${fmt(b[121],0)} are not, among them the highest, Subiaco (50 m), and Proserpina, ` +
+      `which leans on an earth bank and still stands. Of ${fmt(b[122],0)} walls with buttresses ${fmt(b[123],0)} are too thin alone.<br>` +
+      `Egypt's Sadd el-Kafara (about 2650 BC) could take ${fmt(b[125],0)} times the push of its lake. It was lost to a flood while being built: strength was not the problem, the missing spillway was. ` +
+      `Assumed: stone 2.2 and rock fill 1.8 times as heavy as water, grip 0.7. Sizes from Wikipedia's lists.`; }],
 };
 function runRecords(key) {
   if (!out) return;

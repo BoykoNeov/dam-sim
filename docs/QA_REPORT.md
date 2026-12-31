@@ -49,3 +49,8 @@ rebuilt.
 smoke checks, 541 exports. The 13 new labs were pressed in Chromium without script
 errors. Both monthly records were fetched again from Reclamation and compared:
 Grand Coulee matched, Hoover did not and was replaced.
+
+## Published measurements (31 Dec 2026)
+165 Rust reference tests plus 3 others, 935 WASM checks, 516 UI checks, 1,150 DOM
+smoke checks, 549 exports. The 8 new labs were pressed in Chromium without script
+errors. The soil-moisture formula reproduces the station values published with the data.

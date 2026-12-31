@@ -1,3 +1,19 @@
+# Eight more labs back, on published measurements (31 December 2026)
+In the card "Real records", all calculated from downloaded data (data/README.md):
+- **Trap-and-haul:** young Snake River fish carried past the dams came back 1.6
+  (Chinook) and 1.9 (steelhead) times as often as those that swam, in 18 of 20
+  years; as adults fewer of them get from Bonneville to McNary Dam.
+- **PIT-tag counts:** years differ by more than counting luck, and the past hardly
+  predicts the next year.
+- **Driftwood jam:** a rule fitted to a 1:30 model predicts a 1:6 model within 24%.
+- **Radar rain:** one correction factor makes the radar worse, not better.
+- **LC3 concrete:** half the clinker, 89% of the strength after 28 days.
+- **People near risky dams (US):** nationwide not poorer or more often from a
+  minority than elsewhere in the same state.
+- **Soil water from cosmic neutrons:** better than "no change" at 17 of 24 stations.
+- **Roman dams:** 22 of 26 gravity dams are thick enough to stand by weight alone.
+- Left out for lack of data: sonar fish counts, wood supply of rivers, biochar.
+
 # Thirteen labs back on real records, and a wrong Hoover file replaced (31 December 2026)
 - **The bundled Hoover record was not the Reclamation record** it claimed to be:
   generation was 33% off on average, storage 16%, release 25%. It is replaced by

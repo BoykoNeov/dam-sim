@@ -3535,3 +3535,60 @@ fn safe_range_loops_and_parts_list() {
     let parts = parts_list();
     assert_eq!((parts.packages, parts.from_outside, parts.in_page), (3.0, 0.0, 1.0));
 }
+
+/// Hand-checked totals, so a changed file or reader does not pass unseen.
+#[test]
+fn published_tables_are_read_whole() {
+    use dam_core::published::*;
+    let t = trap_haul();
+    assert_eq!((t.years, t.ratio_by_year.len()), (20.0, 40));
+    // Chinook of 2002: 156 of 9,059 hauled, 123 of 11,381 in the river.
+    approx(t.ratio_by_year[0], (156.0 / 9059.0) / (123.0 / 11381.0), 1e-12, "first year");
+    let p = pit_counts();
+    // Chinook of 2024: 775 of 894 and 142 of 165.
+    approx(p.by_year[22], 100.0 * 917.0 / 1059.0, 1e-9, "last year");
+    assert_eq!(radar_rain().pairs, 8830.0);
+    let w = large_wood();
+    assert_eq!((w.tests_small, w.tests_large), (257.0, 138.0));
+    let n = neutrons();
+    assert_eq!((n.stations, n.checks), (24.0, 79.0));
+    let d = people_near_dams();
+    // Every resident of the 2021 survey is in one distance band of each group.
+    let people: f64 = include_str!("../../../data/people-near-dams.csv").lines().skip(1)
+        .map(|l| l.split(',').nth(3).unwrap().parse::<f64>().unwrap()).sum();
+    assert!((people / 2.0 / 333.0e6 - 1.0).abs() < 0.02, "{people}");
+    assert!(d.near_poor < d.near_high);
+}
+
+#[test]
+fn published_data_methods_against_simple_guesses() {
+    use dam_core::published::*;
+    let t = trap_haul();
+    for k in 0..2 { assert!(t.ratio_low[k] > 1.0 && t.ratio_low[k] < t.ratio[k] && t.ratio[k] < t.ratio_high[k], "{t:?}"); }
+    let p = pit_counts();
+    for k in 0..2 {
+        assert!(p.spread[k] > 2.0 * p.chance[k], "years differ by more than chance: {p:?}");
+        approx((p.per_dam[k] / 100.0).powi(3), p.passage[k] / 100.0, 1e-9, "three dams");
+    }
+    let r = radar_rain();
+    assert!(r.error_line < r.error_raw && r.error_raw < r.error_average, "{r:?}");
+    let w = large_wood();
+    assert!(w.error_small < w.error_large && w.error_large < 0.5 * w.error_guess, "{w:?}");
+    let c = lc3();
+    approx(*c.curve.last().unwrap(), 1.0, 1e-12, "all the clinker is plain cement");
+    assert!(c.error_curve < c.error_same && c.error_curve < c.error_clinker, "{c:?}");
+    let n = neutrons();
+    assert!(n.error_counter < n.error_guess && n.stations_better < n.stations, "{n:?}");
+}
+
+/// A wall just as thick as needed is exactly at its tipping point.
+#[test]
+fn ancient_walls_follow_the_block_balance() {
+    let a = dam_core::published::ancient_dams();
+    // Moments about the toe per metre, water 1: weight s b h * b/2, push h^2/2 * h/3.
+    let (h, b) = (10.0, 10.0 * a.needed);
+    approx(2.2 * b * h * b / 2.0, h * h / 2.0 * h / 3.0, 1e-9, "tipping");
+    let thin = a.height.iter().zip(&a.thickness).filter(|(h, t)| *t / *h < a.needed).count();
+    assert_eq!(a.too_thin, thin as f64);
+    assert!(a.too_thin < a.walls && a.kafara_margin > 10.0, "{a:?}");
+}
