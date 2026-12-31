@@ -1,3 +1,23 @@
+# Real price data, and typed-in finance and energy results (31 December 2026)
+Typed-in outputs fall from 430 to 360.
+- **Hourly prices:** the spot tier follows a profile fitted to German day-ahead
+  prices (SMARD.de, 2019, 2021, 2023, 2025) and tested on the four years between.
+  Its variation is 0.55 of the mean, was 0.39. The earlier target of 0.8 had no
+  source; the real yearly values are 0.41 to 0.76.
+- **Every price tier now averages to the price you set.** The time-of-use tariff
+  averaged about 5% more, and long steps used the price of a single hour.
+- **Merit-order market:** renewable penetration is now the share of yearly demand
+  it says it is, wind lasts for about a day instead of six hours, and prices rise
+  within each fuel. Price variation 0.18 -> 0.50.
+- **Calculated instead of typed:** equity and project returns, break-even tariff,
+  the value of heightening in stages, the water market between users, the river
+  warming of a reactor, the electricity cost of synthetic fuel.
+- **Removed, nothing calculated them:** the labs basin+grid+market, bid/FIDIC,
+  bilevel, black start, blended finance, compressed-air storage, refinancing,
+  pension/carbon border, smart-contract escrow, plant+transmission; and single
+  figures such as fish survival, green-disclosure scores and insurance spreads.
+- Output positions moved in the changed labs.
+
 # Typed-in lab numbers, first batch: wall, validation, risk (31 December 2026)
 Typed-in outputs fall from 558 to 430. The rest are still marked "†".
 - The published-range checks compared typed "model" values (5.2 MPa, 0.74,

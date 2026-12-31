@@ -292,8 +292,8 @@ Four event labs under the readouts, all computed in the Rust core:
   multiple-arch/hollow/RCC sections; PMP/PMF/IDF/SPI-SPEI; reservoir-
   induced seismicity/fault/rim/drawdown; wind waves/freeboard/TDG/
   incision; stilling-basin/flip-bucket/morning-glory/fuse-plug; gate
-  downpull/vibration/intake vortex; anchor/buttress rehab; variable-
-  speed/S-curve/runaway/transmission; project finance DSCR; asset
+  downpull/vibration/intake vortex; anchor/buttress rehab; project
+  finance (cash flow, equity return); asset
   management; interbasin/district heat; SWOT/GRACE; fractal/EnKF; GP+
   SHAP; deep-RL/QAOA/diffusion; metamaterials/lattice; deep time;
   low-tech archive; strategic resilience. Exports: OpenFOAM, HEC-RAS,
@@ -322,7 +322,7 @@ Four event labs under the readouts, all computed in the Rust core:
   Bayesian network, Markov/Weibull RUL, ENSO forecast; vibration DFT
   spectrum, transformer DGA/Duval, crack-detection CV (Sobel pipeline),
   NDWI/bathymetry, LiDAR ICP, inspection robots; energy extensions
-  (Alden/eel/wetland/DAC/desal/ammonia/battery/EMS), 
+  (DAC/desal/ammonia),
   LOPA, regulator game, Hoover/Mars campaigns. Product: undo/redo,
   branches+diff, ECDSA-signed and AES-GCM-encrypted snapshots, lab
   profiler, accessibility audit, theme/focus/presentation/exam modes,
@@ -336,7 +336,7 @@ Four event labs under the readouts, all computed in the Rust core:
   L-moments/PHABSIM; generator protection/TRV/SSR, earthing IEEE 80,
   transformer thermal ageing, cathodic/coating, acoustics/EMF;
   first filling, Gibson commissioning, concrete acceptance/NDT,
-  bid/FIDIC/delay, construction safety, fitness/obsolescence; WFD
+  construction safety, fitness/obsolescence; WFD
   status, species connectivity, distributional CBA, risk-perception
   A/B, particle filter/data quality, IEC 62443/model cards. Product:
   provenance graph, methods compendium + API reference exports, worked
@@ -389,8 +389,8 @@ Four event labs under the readouts, all computed in the Rust core:
   SEU, photogrammetry/thermal, inspection robots, BIM 5D/COBie,
   CMA-ES/DE, adaptive timestepping; SMR/fusion cooling, OTEC/wave/
   current, e-fuels, bacterial/graphene concrete, phase-change/
-  aerogel; reinsurance/ILS, pension/carbon border, virtual water,
-  climate migration, election/grievance, refinancing/ICOLD.
+  aerogel; reinsurance, virtual water,
+  climate migration, election/grievance.
   Product: projection-mapping show, citation/preregistration,
   replication pack, synthetic data/dictionary, SSO/API/billing
   mocks, A/B framework, in-browser JS unit tests, quickstart/video
@@ -427,7 +427,7 @@ Four event labs under the readouts, all computed in the Rust core:
   and state-of-project exports; rainflow/Miner fatigue, exergy,
   Leontief IO, hedonic pricing, Wright learning, bullwhip, maintenance
   queueing, Bass diffusion, material flow, gravity model, citizens'
-  assembly, federated learning, ZK compliance, smart-contract escrow,
+  assembly, federated learning, ZK compliance,
   post-quantum migration, active-learning sensors, POD ROM,
   echo-state forecast, quantum gravimetry.
 
@@ -437,11 +437,11 @@ Four event labs under the readouts, all computed in the Rust core:
   volumetric/streamline views; Richards flow, dual porosity,
   selective withdrawal/internal seiche, plunging inflow, Londe wedge,
   RCC joints, CFRD slab, draft-tube surge, cavitation erosion,
-  thrust bearing, black start, power quality; ORDC scarcity, CfD,
-  negative prices, VPP, lifeline tariffs, water-law regimes, blended
-  finance, decision rules; bandits, optimal stopping, bilevel,
+  thrust bearing, power quality; ORDC scarcity, CfD,
+  negative prices, VPP, lifeline tariffs, water-law regimes,
+  decision rules; bandits, optimal stopping,
   chance-constrained, Mann-Kendall, peridynamics, cellular automata;
-  OPC UA/IEC 61850, SBOM, satellite tasking, CAES, printed concrete,
+  OPC UA/IEC 61850, SBOM, satellite tasking, printed concrete,
   misconception diagnostics, eye-gaze access.
 
 - **Post-beyond round (30 Dec 2026)** — Saint-Venant routing,

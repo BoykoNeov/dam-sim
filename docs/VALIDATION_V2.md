@@ -31,7 +31,12 @@ Screening model; not design sign-off.
 One simulated year of the default plant, not typed values:
 - lowest dissolved oxygen 6.9 mg/L, published 5-10: inside.
 - highest stress 3.1 MPa, published 3-8: inside, at the low end.
-- hourly price variation 0.24 of the mean, real hubs about 0.8: **too low**.
+- hourly spot-price variation 0.55 of the mean, German prices 2019-2026 0.41-0.76:
+  inside. The spot model is fitted to the odd years. The even years, left out of
+  the fit, average 0.63; their dearest 42% of hours average 1.52 times the mean,
+  the model's 1.50. The merit-order market, not fitted, gives 0.50.
+- The oxygen and stress ranges have no source recorded in this repository. The
+  earlier price figure of 0.8 had none either, and real data did not support it.
 
 ## Passport
 - 158 entries: 12 real-case, 46 benchmarked, 76 plausible,

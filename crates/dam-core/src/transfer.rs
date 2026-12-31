@@ -393,7 +393,7 @@ pub struct LiteratureEvidence {
 }
 
 /// Score ecology/market/structural layers against published reference
-/// ranges (DO 5-10 mg/L, price CV ~0.8, arch stress 3-8 MPa, plus
+/// ranges (DO 5-10 mg/L, German hourly price variation 0.41-0.76, arch stress 3-8 MPa, plus
 /// sediment, evaporation and capacity-factor benchmarks).  A layer is
 /// an upgrade candidate only if its score clears 0.8; the passport
 /// grade itself changes only with site data, so this reports
@@ -411,7 +411,8 @@ pub fn literature_evidence(p: &Params) -> LiteratureEvidence {
     let y = crate::model_year(p);
     let scores = [
         in_range(y.do_min_mg_l, 5.0, 10.0),
-        in_range(y.price_cv, 0.5, 1.1),
+        in_range(y.price_cv, crate::prices::REAL_PRICE_VARIATION[0],
+            crate::prices::REAL_PRICE_VARIATION[1]),
         in_range(y.max_stress_mpa, 3.0, 8.0),
         in_range(y.sediment_pct, 0.05, 0.6),
         in_range(y.evaporation_m, 1.2, 2.4),

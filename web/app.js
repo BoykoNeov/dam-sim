@@ -157,28 +157,20 @@ const FIXED_OUTPUTS = {
   dam_acoustics_emf: [120,122,123],
   dam_active_learning: [122],
   dam_adaptive_timestep: [122,123],
-  dam_agent_market: [122,123],
   dam_ancient: [120,121,122,123],
   dam_asv: [120,121,122],
   dam_bacterial_graphene: [120,122,123],
   dam_bandit: [122],
   dam_bank_storage: [123],
   dam_baseflow: [121,122,123],
-  dam_basin_grid_market: [121,122],
   dam_battery_runaway: [122],
   dam_bayes_opt: [121,122],
   dam_bedload: [123],
   dam_behavioural: [120,123],
-  dam_bid_fidic: [120,122,123],
-  dam_bilevel: [120],
   dam_bim5d_cobie: [120,122,123],
-  dam_black_start: [120,123],
-  dam_blended_finance: [120,121,122],
   dam_blue_space: [120,123],
   dam_boomtown: [122],
-  dam_caes: [121,122],
   dam_campaigns: [121,123],
-  dam_carbon_matching: [122],
   dam_cathodic: [123],
   dam_causal_learning: [120,122],
   dam_causal_loop: [120,121,122,123],
@@ -187,7 +179,6 @@ const FIXED_OUTPUTS = {
   dam_climate_migration: [121,123],
   dam_cmaes_diffev: [120,121,123],
   dam_commissioning: [120,121,122,123],
-  dam_concession: [121],
   dam_conformal: [122],
   dam_construction_safety: [121,123],
   dam_cores: [121],
@@ -200,10 +191,7 @@ const FIXED_OUTPUTS = {
   dam_cross_entropy: [120,121,122],
   dam_crossing: [121],
   dam_cyber_ai: [120,121],
-  dam_dapp: [123],
   dam_das: [121,122],
-  dam_dc_opf: [123],
-  dam_dea: [122,123],
   dam_decision_layer: [123,127],
   dam_decision_rules: [120,121],
   dam_diagnostics: [121,122,123],
@@ -216,35 +204,29 @@ const FIXED_OUTPUTS = {
   dam_earthing: [123],
   dam_echo_state: [120,122],
   dam_eddy_covariance: [122],
-  dam_efuels_methanol: [123],
   dam_ej_mapping: [120,121,122],
   dam_ekf: [123],
   dam_election_grievance: [120,122,123],
   dam_embankment: [121,122],
-  dam_energy_ext: [120,121,122,126,127],
   dam_europa: [121,122,123],
   dam_excitation: [123],
   dam_exotic: [121,123],
   dam_eye_gaze: [120,121,122],
   dam_fatigue: [122,123],
   dam_federated: [122,123],
-  dam_finance: [121],
   dam_fire_hydrogen: [122,123],
   dam_fitness: [122,123],
-  dam_floating_solar: [122],
   dam_food_web: [122],
   dam_fractal_enkf: [122],
   dam_frontier_ai: [122,123],
   dam_gain_scheduling: [120,121,122],
   dam_gauging_uh: [120,121],
   dam_generic_wrapper: [140,141,142,143,144],
-  dam_geothermal_dc: [122],
   dam_gp_shap: [122,140,141,142,143],
   dam_gpr: [120,122],
   dam_gradient_optimise: [123],
   dam_gravel: [121],
   dam_gravity_model: [122],
-  dam_gravity_wind: [123],
   dam_groundwater: [122],
   dam_gum_uncertainty: [122,123],
   dam_habitat_features: [121,122,123],
@@ -254,16 +236,12 @@ const FIXED_OUTPUTS = {
   dam_ice_debris: [123],
   dam_ice_stupa: [121,122],
   dam_inspection_robots: [120,122,123],
-  dam_interbasin: [123,124],
   dam_large_wood: [120,121,122],
   dam_lc3: [120,121,122],
-  dam_lca: [121,122,123],
-  dam_leontief: [120],
   dam_levee_barrier: [120,122],
   dam_licensing: [121,122],
   dam_lidar: [123],
   dam_lmoments: [120,121],
-  dam_load_flow: [122],
   dam_lowtech: [120,121,122],
   dam_mann_kendall: [123],
   dam_markov_weibull: [122],
@@ -273,46 +251,35 @@ const FIXED_OUTPUTS = {
   dam_mediation: [120,121,122],
   dam_metamaterial: [120,121,122,123],
   dam_micropollutants: [123],
-  dam_mini_iam: [122],
   dam_misconception: [120,121,122],
   dam_muon: [122,123],
   dam_nappe_gate_abrasion: [120,122,123],
   dam_ndwi: [122,123],
   dam_neural_ai: [120,121,122],
   dam_opc_ua: [120,121,122,123],
-  dam_optimal_stopping: [120],
   dam_oral_history: [120,121,122,123],
-  dam_otec_wave_current: [121,122,123],
   dam_panarchy: [122],
   dam_paris_crack: [121],
-  dam_pension_carbon_border: [120,121,123],
   dam_peridynamics: [121],
   dam_permafrost_lahar: [123],
   dam_phase_portrait: [120,121],
   dam_phasechange_aerogel: [121,122,123],
   dam_photogrammetry_thermal: [120,121,122],
   dam_pit: [120,122,123],
-  dam_plant_grid: [120,121,122,124,125],
   dam_plugin_v2: [120,122],
   dam_pod: [120,121,122,123],
   dam_poly_chaos: [122,123],
-  dam_portfolio_twin: [150,151,152],
   dam_pqc: [120,121,122],
   dam_press_story: [121,122,123],
   dam_printed_concrete: [120,121,122],
   dam_product_depth: [123],
   dam_propagation: [121],
-  dam_property: [122],
   dam_protection_depth: [120,122,123,124],
   dam_ptp_gnss: [120,121,122,123],
   dam_pump_valve: [121,122],
-  dam_pumped_variants: [120,123],
   dam_quantile_map: [120,121],
   dam_quantum_grav: [120,121,122],
   dam_radar_qpe: [121,122,123],
-  dam_refinance_icold: [122],
-  dam_regulator: [123],
-  dam_reinsurance_ils: [122],
   dam_removal_recovery: [120],
   dam_resettlement: [122],
   dam_river_network: [121,122,123],
@@ -326,14 +293,11 @@ const FIXED_OUTPUTS = {
   dam_sbom: [120,121,122],
   dam_seiche: [122],
   dam_sindy: [120,121,122,123],
-  dam_smart_contract: [121,122],
   dam_smith_predictor: [121],
-  dam_smr_fusion_cooling: [121],
   dam_sobol_interactions: [120,121,122,140,141,142,143,144],
   dam_soc: [120,121],
   dam_solastalgia: [121,122],
   dam_species_conn: [121,122,123],
-  dam_staged: [124],
   dam_standards: [122],
   dam_statcom: [121,122],
   dam_steel_ut: [121,122],
@@ -351,14 +315,9 @@ const FIXED_OUTPUTS = {
   dam_viability: [120,123],
   dam_vibration: [123],
   dam_viewshed: [120,122],
-  dam_virtual_water: [123],
-  dam_voltage_stability: [121,123],
   dam_wastewater: [121,123],
-  dam_water_market: [123],
-  dam_water_value: [121],
   dam_wavelet: [121,122,123],
   dam_wfd: [122,123],
-  dam_wright: [122],
   dam_xlpe: [121],
   dam_zk: [120,121,122],
 };
@@ -2129,7 +2088,7 @@ function runMarket() {
     `Average price <b>$${fmt(b[120],0)}/MWh</b> · hydro capture price <b>$${fmt(b[121],0)}/MWh</b> · ` +
     `optimised revenue <b>${money(b[122])}/yr</b> vs baseload <b>${money(b[123])}</b> · ` +
     `+ ancillary ${money(b[124])} + capacity ${money(b[125])} · energy ${fmt(b[126]/1000,0)} GWh in ` +
-    `${fmt(b[127],0)} dispatch hours · scarcity hours ${fmt(b[128],0)}.`;
+    `${fmt(b[127],0)} dispatch hours · scarcity hours ${fmt(b[128],0)} · price variation ${fmt(b[129],2)} of the mean.`;
 }
 function runCascade(coordinated) {
   if (!out) return;
@@ -3104,9 +3063,8 @@ const DEEP = {
       `the only renewable that keeps appointments.`;
   }],
   pumpedVar: ["dam_pumped_variants", b =>
-    `Seawater pumped storage round-trip ${fmt(b[120]*100,0)}%; underground cavern ` +
-    `capacity <b>${fmt(b[121],0)} GWh</b>; Archimedes screw (${fmt(P.screwDia,1)} m) ` +
-    `<b>${fmt(b[122],0)} kW</b> at ${fmt(b[123]*100,0)}% efficiency, fish-friendly.`],
+    `Underground cavern capacity <b>${fmt(b[120],0)} GWh</b>; Archimedes screw ` +
+    `(${fmt(P.screwDia,1)} m) <b>${fmt(b[121],0)} kW</b> at an assumed ${fmt(b[122]*100,0)}% efficiency.`],
   planetary: ["dam_planetary", b => {
     const names = ["Earth", "Mars", "Moon", "Titan (methane)"];
     return `${names[parseInt($("planetBody").value)]}: same dam makes <b>${fmt(b[120],0)} MW</b>, ` +
@@ -3507,9 +3465,8 @@ const POST = {
     `upstream; flushing flow ${fmt(b[123],0)} m³/s holds the wedge.`,
   ],
   geo: ["dam_geothermal_dc", b =>
-    `Geothermal <b>${fmt(b[120],0)} MW</b> + hydro supports a ${fmt(b[121],0)} MW data centre ` +
-    `with reservoir cooling saving ${fmt(b[122]*100,0)}% water; combined revenue ` +
-    `<b>${money(b[123])}/yr</b>. Firm clean power next to cold water is the product now.`],
+    `Geothermal <b>${fmt(b[120],0)} MW</b> + hydro supports a ${fmt(b[121],0)} MW data centre; ` +
+    `combined revenue <b>${money(b[122])}/yr</b>. Firm clean power next to cold water is the product now.`],
   living: ["dam_living", b =>
     `Living dam grows ${fmt(b[120],0)} mm/yr, strength +${fmt(b[121],0)}%, repair coverage ` +
     `<b>${fmt(b[122]*100,0)}%</b>, storing ${fmt(b[123],0)} t carbon in the structure itself.`],
@@ -3544,9 +3501,9 @@ const POST = {
     `with co-governance; delay risk ${fmt(b[122],2)}, legitimacy score ${fmt(b[123],2)}. ` +
     `Rights-of-river is not decoration — it moves the schedule.`],
   staged: ["dam_staged", b =>
-    `Build ${fmt(b[120],0)} m now, raise to ${fmt(b[121],0)} m later: real-option value ` +
-    `<b>${money(b[122])}</b>, staged NPV ${money(b[123])} vs full-now ${money(b[124])}. ` +
-    `Flexibility is worth paying for when demand is uncertain.`],
+    `Build ${fmt(b[120],0)} m now and decide in year 10 whether to raise to ` +
+    `${fmt(b[121],0)} m: net present value <b>${money(b[123])}</b>, against ${money(b[124])} for ` +
+    `full height now. Seeing the price before deciding is worth ${money(b[122])} of that.`],
   envReop: ["dam_env_reop", b =>
     `Env-flow re-operation: energy −${fmt(b[120],0)}%, habitat <b>+${fmt(b[121],0)}%</b>, ` +
     `pulse flow ${fmt(b[122],0)} m³/s, ramping limit ${fmt(b[123],0)} m³/s/h. ` +
@@ -3639,9 +3596,8 @@ const BEYOND2 = {
     `nadir improvement +${fmt(b[123],2)} Hz.`],
   waterMarket: ["dam_water_market", b =>
     `Water-rights trading moves ${fmt(b[120],0)} Mm³/yr, gains from trade ` +
-    `<b>${money(b[121])}/yr</b>. Drought index insurance premium ${money(b[122])}/yr ` +
-    `(${(b[123]*100).toFixed(0)}% payout chance); dam cat-bond spread ` +
-    `${fmt(b[124],1)}% over risk-free.`],
+    `<b>${money(b[121])}/yr</b>. Drought index insurance premium ${money(b[122])}/yr; ` +
+    `dam cat-bond spread ${fmt(b[123],1)}% over risk-free.`],
   circular: ["dam_circular", b =>
     `Circular economy: ${fmt(b[120],0)} t steel recycled, <b>${fmt(b[121]/1000,0)} kt CO₂</b> ` +
     `saved, ${fmt(b[122],1)} Mm³ sediment beneficially reused (beach nourishment). ` +
@@ -3704,24 +3660,20 @@ const ULTIMATE = {
     `Prestressed anchors: ${fmt(b[121],0)} anchors × 4.5 MN = <b>${fmt(b[120],0)} MN</b> ` +
     `for FS gain +${fmt(b[122],2)}; buttress alternative ${fmt(b[123],2)} Mm³; ` +
     `rehab ${money(b[124])}.`],
-  plantGrid: ["dam_plant_grid", b =>
-    `Variable-speed full-converter gain +${fmt(b[120],1)}% energy, pump-turbine ` +
-    `S-curve margin ${fmt(b[121],2)}, runaway speed <b>${fmt(b[122],2)}×</b> rated, ` +
-    `line sag ${fmt(b[123],1)} m, corona ${fmt(b[124],1)} kW/km, galloping ` +
-    `${fmt(b[125],1)} m amplitude.`],
   finance: ["dam_finance", b =>
-    `Project finance: debt capacity <b>${money(b[120])}</b> sculpted to min DSCR ` +
-    `${fmt(b[121],2)}, equity IRR ${fmt(b[122],1)}%, tariff needed ` +
-    `$${fmt(b[123],0)}/MWh, green-bond saving ${money(b[124])}.`],
+    `Project finance: cash flow supports <b>${money(b[120])}</b> of debt at an assumed ` +
+    `cover ratio of ${fmt(b[125],2)}; ${money(b[121])} drawn, equity return ` +
+    (b[122] <= -100 ? "none (never repaid)" : `${fmt(b[122],1)}%/yr`) +
+    `. Tariff that repays the plant at this interest rate: $${fmt(b[123],0)}/MWh; ` +
+    `green-bond saving ${money(b[124])}.`],
   asset: ["dam_asset_mgmt", b =>
     `Asset management: availability <b>${fmt(b[120],1)}%</b>, spares ${money(b[121])}, ` +
     `outage ${fmt(b[122],0)} d/yr, alarm rate ${fmt(b[123],1)}/h ` +
     `(EEMUA target <6), operator score ${fmt(b[124],2)}.`],
   interbasin: ["dam_interbasin", b =>
     `Interbasin transfer ${fmt(b[120],0)} m³/s needs ${fmt(b[121],0)} MW pumping, ` +
-    `canal losses ${fmt(b[122]*100,0)}%, irrigation-efficiency rebound ` +
-    `${fmt(b[123]*100,0)}%. Reservoir heat pumps: COP ${fmt(b[124],1)}, ` +
-    `<b>${fmt(b[125],0)} MW</b> district heat.`],
+    `canal losses ${fmt(b[122]*100,0)}%. Reservoir heat pumps: ` +
+    `<b>${fmt(b[123],0)} MW</b> district heat.`],
   satellite: ["dam_satellite", b =>
     `SWOT altimetry level error ±${fmt(b[120],0)} cm, GRACE storage error ` +
     `${fmt(b[121]*100,1)}%, multibeam bathymetry volume error ` +
@@ -3892,13 +3844,10 @@ const POSTULT = {
   stpa: ["dam_stpa", b =>
     `Human error: <b>${fmt(b[120]*100,2)}%</b> per action, a nominal 0.4% scaled by the performance factor.`],
   lca: ["dam_lca", b =>
-    `Lifecycle <b>${fmt(b[120],0)} gCO₂e/kWh</b>, EPD score ${fmt(b[121],2)}, ` +
-    `EU-taxonomy alignment ${fmt(b[122]*100,0)}%, TNFD/CSRD disclosure ` +
-    `${fmt(b[123]*100,0)}% complete.`],
+    `Lifecycle <b>${fmt(b[120],0)} gCO₂e/kWh</b>.`],
   carbonMatch: ["dam_carbon_matching", b =>
     `24/7 carbon-free score <b>${fmt(b[120],0)}%</b>, guarantees of origin ` +
-    `${fmt(b[121]/1000,0)} GWh/yr, price cannibalisation −${fmt(b[122],0)}%, ` +
-    `virtual PPA value ${money(b[123])}/yr.`],
+    `${fmt(b[121]/1000,0)} GWh/yr, virtual PPA value ${money(b[122])}/yr.`],
   licensing: ["dam_licensing", b =>
     `Adaptive licensing: periodic safety review every ${fmt(b[120],0)} years, ` +
     `${fmt(b[121],0)} licence conditions, dam-safety maturity ${fmt(b[122],2)}, ` +
@@ -3966,9 +3915,8 @@ const TRANSULT = {
     `worst-decile NPV index ${fmt(b[123],2)}. Scenario discovery: failure ` +
     `concentrates in hot/dry/expensive futures.`],
   dapp: ["dam_dapp", b =>
-    `Adaptive pathways: current strategy tips in <b>${fmt(b[120],0)}</b>; pathway ` +
-    `cost ${money(b[121])} vs static ${money(b[122])}, preserving ` +
-    `${fmt(b[123],0)} future options.`],
+    `Adaptive pathways: current strategy tips in <b>${Math.round(b[120])}</b>; pathway ` +
+    `cost ${money(b[121])} vs static ${money(b[122])}.`],
   coupled: ["dam_coupled_chain", b =>
     `Coupled chain at +${fmt(P.climateDelta,1)} °C: inflow ${fmt(b[120],1)}%, ` +
     `energy ${fmt(b[121],1)}%, revenue ${fmt(b[122],1)}%, failure risk ` +
@@ -3979,9 +3927,9 @@ const TRANSULT = {
     `${fmt(b[121],2)}, ${fmt(b[122]*100,0)}% out before wave arrival, ` +
     `assumed road capacity ${fmt(b[123],0)} veh/h.`],
   agentMarket: ["dam_agent_market", b =>
-    `Agent water market: clearing price $${fmt(b[120],2)}/m³, ` +
-    `${fmt(b[121],0)} Mm³ traded, efficiency ${fmt(b[122]*100,0)}%, ` +
-    `allocation Gini ${fmt(b[123],2)}.`],
+    `Agent water market: users settle at $${fmt(b[120],2)}/m³ and trade ` +
+    `<b>${fmt(b[121],0)} Mm³/yr</b>, worth ${money(b[122])}/yr to them; ` +
+    `inequality of the water held afterwards (Gini) ${fmt(b[123],2)}.`],
   discreteEvent: ["dam_discrete_event", b =>
     `Construction logistics: batch plant utilisation ${fmt(b[120]*100,0)}%, ` +
     `${fmt(b[121],0)} crane cycles/day, concrete completion ` +
@@ -4030,15 +3978,13 @@ const TRANSULT = {
     `6-drone swarm finishes in ${fmt(b[122],1)} h, ROV tether drag ` +
     `${fmt(b[123],0)} N, penstock pig success ${fmt(b[124]*100,0)}%.`],
   energyExt: ["dam_energy_ext", b =>
-    `Alden turbine fish survival <b>${fmt(b[120],0)}%</b>, eel passage ` +
-    `${fmt(b[121],0)}%, floating wetlands remove ${fmt(b[122],0)}% nutrients. ` +
-    `Surplus hydro: DAC ${fmt(b[123]/1000,0)} kt CO₂/yr, desalination ` +
-    `${fmt(b[124]/1000,0)}k m³/day, ammonia ${fmt(b[125]/1000,0)} kt/yr, ` +
-    `battery fade ${fmt(b[126],1)}%/yr, microgrid EMS saves ${fmt(b[127],0)}%.`],
+    `What this plant's surplus could make, one at a time: CO₂ captured from air ` +
+    `<b>${fmt(b[120]/1000,0)} kt/yr</b>, or desalinated water ${fmt(b[121]/1000,0)}k m³/day, ` +
+    `or ammonia ${fmt(b[122]/1000,0)} kt/yr.`],
   regulator: ["dam_regulator", b =>
     `Regulator game: approval probability <b>${fmt(b[120]*100,0)}%</b>, ` +
-    `${fmt(b[121],0)} conditions imposed, budget overrun ${fmt(b[122],0)}%, ` +
-    `public-benefit score ${fmt(b[123],2)}. Approve, condition, or reject?`],
+    `${fmt(b[121],0)} conditions imposed, budget overrun ${fmt(b[122],0)}%. ` +
+    `Approve, condition, or reject?`],
   campaigns: ["dam_campaigns", b =>
     `Campaigns: Hoover 1931 score <b>${fmt(b[120],0)}/1000</b> (period-tech penalty ` +
     `${fmt(b[122],0)}%), Mars colony ${fmt(b[121],0)}/1000, tournament seed ` +
@@ -4063,12 +4009,12 @@ function runTransUlt(key) {
 const METAULT = {
   loadFlow: ["dam_load_flow", b =>
     `Newton-Raphson load flow converged in <b>${fmt(b[120],0)} iterations</b> ` +
-    `(mismatch ${b[121].toExponential(1)} pu). Hydro PV bus ${fmt(b[122],3)} pu at ` +
+    `(mismatch ${b[121].toExponential(1)} pu). Hydro bus held at an assumed ${fmt(b[122],3)} pu, ` +
     `${fmt(b[124],1)}°, load PQ bus <b>${fmt(b[123],3)} pu</b> at ${fmt(b[125],1)}°, ` +
     `losses ~${fmt(b[126],1)} MW.`],
   dcOpf: ["dam_dc_opf", b =>
     `DC-OPF: hydro dispatched <b>${fmt(b[120],0)} MW</b> (line-limited), thermal ` +
-    `${fmt(b[121],0)} MW. LMP hydro $${fmt(b[122],0)} vs load $${fmt(b[123],0)}/MWh — ` +
+    `${fmt(b[121],0)} MW. LMP hydro $${fmt(b[122],0)} vs load $${fmt(b[123],0)}/MWh (assumed thermal cost) — ` +
     `congestion rent $${fmt(b[124],0)}/h is the value of transmission.`],
   groundwater: ["dam_groundwater", b => {
     plotHeat($("metaUltChart"), b.slice(140, 140 + 432), 24, 18,
@@ -4131,11 +4077,6 @@ const METAULT = {
     `Concrete quality: acceptance probability <b>${fmt(b[120]*100,0)}%</b>, rebound ` +
     `estimate ${fmt(b[121],0)} MPa, UPV ${fmt(b[122],1)} km/s, characteristic ` +
     `strength ${fmt(b[123],0)} MPa.`],
-  bidFidic: ["dam_bid_fidic", b =>
-    `Bid evaluation: winning score ${fmt(b[120],0)}/100` +
-    (b[121] ? ", ⚠ abnormally low bid flagged" : "") +
-    `, contractor carries ${fmt(b[122],0)}% of risk (FIDIC), delay ` +
-    `${fmt(b[123],0)} weeks costing ${money(b[124])}.`],
   constSafety: ["dam_construction_safety", b =>
     `Construction safety: lift utilisation <b>${fmt(b[120],0)}%</b>, gallery O₂ ` +
     `${fmt(b[121],1)}%, rescue time ${fmt(b[122],0)} min, LTIFR ${fmt(b[123],1)}.`],
@@ -4209,17 +4150,14 @@ const POSTMETA = {
     `${fmt(b[121],0)}%, Howell-Bunger valve dissipates ${fmt(b[122],0)}% of energy, ` +
     `guide-bearing oil whirl at ${fmt(b[123],1)} Hz.`],
   voltage: ["dam_voltage_stability", b =>
-    `Voltage stability: collapse margin <b>${fmt(b[120],0)}%</b>, small-signal ` +
-    `damping ${fmt(b[121],1)}%, AGC response ${fmt(b[122],1)} MW/min, QV ` +
-    `sensitivity ${fmt(b[123],2)}.`],
+    `Voltage stability: collapse margin <b>${fmt(b[120],0)}%</b>, AGC response ` +
+    `${fmt(b[121],1)} MW/min.`],
   auction: ["dam_auction", b =>
     `Day-ahead auction clears at <b>$${fmt(b[120],0)}/MWh</b>, HHI ${fmt(b[121],0)}` +
     (b[122] ? " — ⚠ pivotal supplier present (market power)" : " — competitive") +
     `, consumer surplus ${money(b[123])}/yr.`],
   dea: ["dam_dea", b =>
-    `DEA yardstick: efficiency <b>${fmt(b[120],2)}</b>, frontier gap ` +
-    `${fmt(b[121],0)}%, price cap ${fmt(b[122],1)}%/yr, totex incentive ` +
-    `sharing ${fmt(b[123]*100,0)}%.`],
+    `DEA yardstick: efficiency <b>${fmt(b[120],2)}</b>, frontier gap ${fmt(b[121],0)}%.`],
   gic: ["dam_gic", b =>
     `Geomagnetic storm level ${fmt(P.stormLevel,1)}: GIC <b>${fmt(b[120],0)} A</b> ` +
     `in transformer neutrals, core saturation ${fmt(b[121],0)}%, harmonic THD ` +
@@ -4281,8 +4219,7 @@ const TRANSMETA = {
   property: ["dam_property", b =>
     `Property tests: <b>${fmt(b[120],0)} random designs</b>, ${fmt(b[121],0)} ` +
     `invariant violations — wider base never reduces sliding FS ` +
-    `(metamorphic relation). Worst random FS ${fmt(b[123],2)}, coverage ` +
-    `${fmt(b[122],0)}%.`],
+    `(metamorphic relation). Worst random FS ${fmt(b[122],2)}.`],
   convergence: ["dam_convergence", b => {
     plotLines($("transMetaChart"),
       [{ data: b.slice(120, 124).map(v => Math.log10(v)), color: "#4cc38a" }],
@@ -4353,9 +4290,10 @@ const TRANSMETA = {
     `IFC/Equator compliance <b>${fmt(b[120],0)}%</b>, ${fmt(b[121],0)} gaps, ` +
     `Category A project, action plan ${fmt(b[123],0)} months.`],
   concession: ["dam_concession", b =>
-    `BOT concession: tariff <b>$${fmt(b[120],0)}/MWh</b>, equity IRR ` +
-    `${fmt(b[121],1)}%, transfer year ${fmt(b[122],0)}, availability payment ` +
-    `${money(b[123])}/yr.`],
+    `BOT concession: tariff <b>$${fmt(b[120],0)}/MWh</b> returns ` +
+    (b[121] <= -100 ? "less than half the capital" : `${fmt(b[121],1)}%/yr`) +
+    ` on the whole project before handover in year ${fmt(b[122],0)}; ` +
+    `an availability payment would have to be ${money(b[123])}/yr.`],
   boomtown: ["dam_boomtown", b =>
     `Boomtown: peak population <b>${fmt(b[120]/1000,0)}k</b>, rent inflation ` +
     `+${fmt(b[121],0)}%, local hire ${fmt(b[122],0)}%, mitigation ` +
@@ -4365,7 +4303,7 @@ const TRANSMETA = {
     `bat roosts, ${fmt(b[122],0)} swift bricks — biodiversity net gain ` +
     `<b>+${fmt(b[123],0)}%</b>.`],
   gravityWind: ["dam_gravity_wind", b =>
-    `Gravity storage <b>${fmt(b[120],0)} MWh</b> (${fmt(b[123],0)}% round-trip), ` +
+    `Gravity storage <b>${fmt(b[120],0)} MWh</b> (assumed ${fmt(b[123],0)}% round-trip), ` +
     `crest wind ${fmt(b[121],1)} MW, surplus charges ${fmt(b[122],0)} EVs/day.`],
   wastewater: ["dam_wastewater", b =>
     `Wastewater reuse <b>${fmt(b[120],1)} Mm³/yr</b>, stormwater capture ` +
@@ -4637,8 +4575,7 @@ const ULTRA = {
     `${fmt(b[123],1)} m³. Second-life grade SoH ${fmt(b[122],0)}%.`],
   floatingSolar: ["dam_floating_solar", b =>
     `Floating solar: mooring load <b>${fmt(b[120],0)} kN</b> at ` +
-    `${fmt(P.solarWind,0)} m/s wind, wave ${fmt(b[121],2)} m, biofouling ` +
-    `−${fmt(b[122],1)}%, ${fmt(b[123],0)} anchors.`],
+    `${fmt(P.solarWind,0)} m/s wind, wave ${fmt(b[121],2)} m, ${fmt(b[122],0)} anchors.`],
   cpt: ["dam_cpt", b => {
     const classes = ["rock (A/B)", "stiff soil (C)", "soft soil (D)"];
     return `Vs30 <b>${fmt(b[120],0)} m/s</b> (${classes[Math.round(b[121])]}), ` +
@@ -4735,17 +4672,18 @@ const HYPER = {
   bim5d: ["dam_bim5d_cobie", b => `${fmt(b[120],0)} clashes detected, quantity takeoff ${fmt(b[121]/1e6,2)} Mm³ concrete, cost variance ${fmt(b[122],1)}%, ${fmt(b[123],0)} COBie assets.`],
   cmaes: ["dam_cmaes_diffev", b => `CMA-ES best ${fmt(b[120],4)} vs DE ${fmt(b[121],4)} at ${fmt(b[122],0)} evaluations — CMA-ES ×${fmt(b[123],1)} closer.`],
   adaptive: ["dam_adaptive_timestep", b => `Mean step ${fmt(b[120],2)} days, error estimate ${fmt(b[121],1)}%, speedup <b>×${fmt(b[122],1)}</b>, rejected steps ${fmt(b[123],0)}%.`],
-  smr: ["dam_smr_fusion_cooling", b => `Cooling flow <b>${fmt(b[121-1],1)} m³/s</b>, thermal plume +${fmt(b[121],1)} °C, hydro capacity loss ${fmt(b[122],0)}%, consumption ${fmt(b[123],0)} Mm³/yr.`],
-  otec: ["dam_otec_wave_current", b => `OTEC ${fmt(b[120],0)} MW, wave ${fmt(b[121],0)} MW, current ${fmt(b[122],0)} MW, combined CF ${fmt(b[123],0)}%.`],
-  efuels: ["dam_efuels_methanol", b => `Green methanol <b>${fmt(b[120]/1000,0)} kt/yr</b>, SAF ${fmt(b[121]/1e6,0)} ML/yr, CO₂ recycled ${fmt(b[122]/1000,0)} kt, cost $${fmt(b[123],2)}/L.`],
+  smr: ["dam_smr_fusion_cooling", b => `Cooling flow <b>${fmt(b[121-1],1)} m³/s</b>, river warmed by ${fmt(b[121],1)} °C once mixed, hydro capacity loss ${fmt(b[122],0)}%, consumption ${fmt(b[123],0)} Mm³/yr.`],
+  otec: ["dam_otec_wave_current", b =>
+    `Ocean thermal energy: ${fmt(b[120],0)} MW from this temperature difference.`],
+  efuels: ["dam_efuels_methanol", b => `Green methanol <b>${fmt(b[120]/1000,0)} kt/yr</b>, SAF ${fmt(b[121]/1e6,0)} ML/yr, CO₂ recycled ${fmt(b[122]/1000,0)} kt; electricity alone costs $${fmt(b[123],2)}/L.`],
   bacterial: ["dam_bacterial_graphene", b => `Bacterial healing ${fmt(b[120],0)}%, strength +${fmt(b[121],0)}%, carbon −${fmt(b[122],0)}%, cost premium +${fmt(b[123],0)}%.`],
   phasechange: ["dam_phasechange_aerogel", b => `Thermal storage ${fmt(b[120],0)} MWh, gallery swing ±${fmt(b[121],1)} °C, aerogel R=${fmt(b[122],1)}, payback ${fmt(b[123],1)} yr.`],
-  reinsurance: ["dam_reinsurance_ils", b => `Tower limit ${money(b[120])}, attachment ${money(b[121])}, ILS spread ${fmt(b[122],0)} bps, expected loss ${money(b[123])}/yr.`],
-  pension: ["dam_pension_carbon_border", b => `Infrastructure allocation ${fmt(b[120],1)}%, yield ${fmt(b[121],1)}%, CBAM cost ${money(b[122])}/yr at ETS €${fmt(b[123],0)}/t.`],
-  virtualWater: ["dam_virtual_water", b => `Virtual water exports <b>${fmt(b[120],0)} Mm³/yr</b>, food equivalent ${fmt(b[121]/1000,0)} kt, trade balance +${fmt(b[122],0)} Mm³, productivity $${fmt(b[123],1)}/m³.`],
+  reinsurance: ["dam_reinsurance_ils", b =>
+    `Tower limit ${money(b[120])}, attachment ${money(b[121])}, expected loss ${money(b[122])}/yr.`],
+  virtualWater: ["dam_virtual_water", b =>
+    `Virtual water exports <b>${fmt(b[120],0)} Mm³/yr</b>, food equivalent ${fmt(b[121]/1000,0)} kt, trade balance +${fmt(b[122],0)} Mm³.`],
   migration: ["dam_climate_migration", b => `Displaced <b>${fmt(b[120]/1000,0)}k people</b>, host capacity ${fmt(b[121]/1000,0)}k, adaptation ${money(b[122])}, return rate ${fmt(b[123],0)}%.`],
   election: ["dam_election_grievance", b => `Election timing advantage +${fmt(b[120],1)}%, ${fmt(b[121],0)} grievance cases resolved in ${fmt(b[122],0)} days, satisfaction ${fmt(b[123],0)}%.`],
-  refinance: ["dam_refinance_icold", b => `Refinancing saves ${money(b[120])}, owner capability ${fmt(b[121],2)}, ${fmt(b[122],0)} ICOLD bulletins tracked, divestment value ${money(b[123])}.`],
 };
 function runHyper(key) {
   if (!out) return;
@@ -4857,9 +4795,9 @@ function runLiving(key) {
 const ALL = {
   rainflow: ["dam_rainflow", b => `Rainflow: ${fmt(b[120],0)} cycles/yr, Miner damage ${fmt(b[121],2)} over 40 yr, remaining life <b>${fmt(b[122],0)} yr</b>, largest range ${fmt(b[123],0)} MPa.`],
   exergy: ["dam_exergy", b => `Exergy efficiency ${fmt(b[120],0)}%, ${fmt(b[121],0)} MW destroyed in friction/turbulence/heat, entropy production ${fmt(b[122],0)} kW/K.`],
-  leontief: ["dam_leontief", b => `Output multiplier ×${fmt(b[120],2)}, ${fmt(b[121],0)} jobs, regional impact ${money(b[122])}.`],
+  leontief: ["dam_leontief", b => `Assumed output multiplier ×${fmt(b[120],2)}, ${fmt(b[121],0)} jobs, regional impact ${money(b[122])}.`],
   hedonic: ["dam_hedonic", b => `Amenity premium +${fmt(b[120],1)}%, flood-risk discount −${fmt(b[121],1)}%, net <b>${fmt(b[122],1)}%</b> on property values.`],
-  wright: ["dam_wright", b => `Cost down ${fmt(b[120],0)}% after ${fmt(b[121],1)} doublings at ${fmt(b[122],0)}% learning rate.`],
+  wright: ["dam_wright", b => `Cost down ${fmt(b[120],0)}% after ${fmt(b[121],1)} doublings at an assumed ${fmt(b[122],0)}% learning rate.`],
   bullwhip: ["dam_bullwhip", b => `Demand variability amplifies ×<b>${fmt(b[120],1)}</b> up the supply chain; inventory swings ±${fmt(b[121],0)}%.`],
   queue: ["dam_queue", b => `Crew utilisation ${fmt(b[120]*100,0)}%, wait ${fmt(b[121],1)} days, optimal crews ${fmt(b[122],0)}, backlog ${fmt(b[123],0)} jobs.`],
   diffusion: ["dam_diffusion", b => { plotLines($("allChart"), [{data:b.slice(140,164),color:"#4cc38a"}], {dec:0,label:"adoption % (Bass S-curve)"}); return `Adoption reaches ${fmt(b[120],0)}% in 24 yr, peak uptake year ${fmt(b[121],0)}.`; }],
@@ -4868,7 +4806,6 @@ const ALL = {
   citizens: ["dam_citizens", b => `Sortition assembly of ${fmt(b[120],0)}, representativeness ${fmt(b[121],2)}, recommendation support ${fmt(b[122],0)}%.`],
   federated: ["dam_federated", b => `${fmt(b[120],0)} operators train jointly at ${fmt(b[121],0)}% accuracy, privacy ε=${fmt(b[122],1)}, no raw data shared.`],
   zk: ["dam_zk", b => `Zero-knowledge proof ${fmt(b[120],1)} kB, verified in ${fmt(b[121],0)} ms, ${fmt(b[122],0)} compliance statements proved without revealing operations.`],
-  smartContract: ["dam_smart_contract", b => `Escrow ${money(b[120])} released on ${fmt(b[121],0)} sensor-verified conditions; oracle risk ${fmt(b[122],0)}% is the weak link.`],
   pqc: ["dam_pqc", b => `${fmt(b[120],0)} SCADA systems to migrate over ${fmt(b[121],1)} yr; harvest-now-decrypt-later risk ${fmt(b[122],0)}%.`],
   activeLearning: ["dam_active_learning", b => `Optimal ${fmt(b[120],0)} sensors cut uncertainty ${fmt(b[121],0)}%, saving ${fmt(b[122],0)}% vs uniform placement.`],
   pod: ["dam_pod", b => `${fmt(b[120],0)} POD modes capture ${fmt(b[121],1)}% energy, ×${fmt(b[122],0)} speedup at ${fmt(b[123],1)}% error.`],
@@ -4906,7 +4843,6 @@ const BEYONDALL = {
   draftTube: ["dam_draft_tube", b => `Surge amplitude <b>${fmt(b[120],1)} m</b> at ${fmt(b[121],2)} Hz; avoid sustained operation below ${fmt(b[122],0)}% load.`],
   cavErosion: ["dam_cavitation_erosion", b => `Erosion ${fmt(b[120],2)} mm/yr after ${fmt(b[121],0)} h incubation; repair every ${fmt(b[122],1)} yr.`],
   thrustBearing: ["dam_thrust_bearing", b => `Pad ${fmt(b[120],0)} °C, oil film ${fmt(b[121],0)} µm, load ${fmt(b[122],0)} tonnes.`],
-  blackStart: ["dam_black_start", b => `Black start in ${fmt(b[120],0)} min, cranking ${fmt(b[121],0)} MW, island load ${fmt(b[122],0)} MW, success ${fmt(b[123],0)}%.`],
   powerQuality: ["dam_power_quality", b => `THD ${fmt(b[120],1)}%, flicker Pst ${fmt(b[121],2)}, unbalance ${fmt(b[122],1)}%.`],
   ordc: ["dam_ordc", b => `Scarcity adder <b>$${fmt(b[120],0)}/MWh</b> at ${fmt(b[121],0)}% reserve margin; LOLP ${fmt(b[122],1)}%.`],
   cfd: ["dam_cfd", b => `Strike $${fmt(b[120],0)}/MWh, top-up $${fmt(b[121],0)}/MWh, annual settlement ${money(b[122])}.`],
@@ -4914,11 +4850,9 @@ const BEYONDALL = {
   vpp: ["dam_vpp", b => `Aggregated ${fmt(b[120],0)} MW / ${fmt(b[121],0)} MWh flexibility, revenue ${money(b[122])}/yr.`],
   lifeline: ["dam_lifeline", b => `Assumed lifeline block ${fmt(b[120],0)} kWh/month, affordability burden ${fmt(b[121],1)}% of income, subsidy ${money(b[122])}/yr.`],
   waterLaw: ["dam_water_law", b => `Allocation efficiency ${fmt(b[120],0)}%, ${fmt(b[121],0)} conflict cases/yr, drought curtailment ${fmt(b[122],0)}% under this regime.`],
-  blended: ["dam_blended_finance", b => `Concessional share ${fmt(b[120],0)}% cuts WACC by ${fmt(b[121],1)} pts; guarantees cover ${fmt(b[122],0)}%.`],
   decisionRules: ["dam_decision_rules", b => `Precautionary builds to ${fmt(b[120]*100,0)}%, maximin ${fmt(b[121]*100,0)}%, expected-value ${fmt(b[122]*100,0)}% — disagreement grows with uncertainty.`],
   bandit: ["dam_bandit", b => `Bandit regret ${fmt(b[120],1)} over ${fmt(b[122],0)} pulls; best sensor found ${fmt(b[121],0)}% of the time.`],
-  optimalStopping: ["dam_optimal_stopping", b => `Stop and refurbish at health ${fmt(b[120],2)} (year ${fmt(b[122],0)}); expected saving ${money(b[121])}.`],
-  bilevel: ["dam_bilevel", b => `Regulator objective ${fmt(b[120],2)}, operator profit ${money(b[121])}, equilibrium tariff $${fmt(b[122],0)}/MWh.`],
+  optimalStopping: ["dam_optimal_stopping", b => `Stop and refurbish at an assumed health of ${fmt(b[120],2)} (year ${fmt(b[122],0)}); expected saving ${money(b[121])}.`],
   chanceConstrained: ["dam_chance_constrained", b => `${fmt(b[120],0)}% reliability costs ${fmt(b[121],1)}% of energy; safety margin ${fmt(b[122],1)} m.`],
   mannKendall: ["dam_mann_kendall", b => `τ = <b>${fmt(b[120],2)}</b>, p = ${fmt(b[121],3)}, Sen slope ${fmt(b[122],1)}%/yr, change point ${fmt(b[123],0)}.`],
   peridynamics: ["dam_peridynamics", b => `Crack ${fmt(b[120],0)} m at horizon ${fmt(b[121],1)} m; damage index ${fmt(b[122],2)}.`],
@@ -4926,7 +4860,6 @@ const BEYONDALL = {
   opcUa: ["dam_opc_ua", b => `${fmt(b[120],0)} OPC UA nodes, ${fmt(b[121],0)} subscriptions, ${fmt(b[122],0)} ms latency, ${fmt(b[123],0)} GOOSE msg/s.`],
   sbom: ["dam_sbom", b => `${fmt(b[120],0)} components, ${fmt(b[121],0)} known vulnerabilities, ${fmt(b[122],0)}% firmware signed.`],
   satTasking: ["dam_satellite_tasking", b => `Revisit ${fmt(b[120],1)} days at ${fmt(b[121],1)} m, ${money(b[122])}/scene, ${fmt(b[123],0)}% cloud-free.`],
-  caes: ["dam_caes", b => `${fmt(b[120],0)} MWh at ${fmt(b[121],0)}% round-trip in a ${fmt(b[122],2)} Mm³ cavern.`],
   printed: ["dam_printed_concrete", b => `Print rate ${fmt(b[120],0)} m³/day, layer bond ${fmt(b[121],0)}%, cost premium ${fmt(b[122],0)}%.`],
   misconception: ["dam_misconception", b => `${fmt(b[120],0)} misconceptions found, mastery ${fmt(b[121],0)}%, remediation ${fmt(b[122],0)} min.`],
   eyeGaze: ["dam_eye_gaze", b => `Dwell ${fmt(b[120],0)} ms, error rate ${fmt(b[121],1)}%, ${fmt(b[122],0)} tasks/min hands-free.`],
@@ -4952,7 +4885,7 @@ const POSTB = {
   statcom: ["dam_statcom", b => `±${fmt(b[120],0)} Mvar in ${fmt(b[122],0)} ms, voltage support +${fmt(b[121],1)}%.`],
   hvdc: ["dam_hvdc", b => `${fmt(b[120],0)} MW over ${fmt(b[122],0)} km at ${fmt(b[121],1)}% losses; converters ${money(b[123])}.`],
   synchronising: ["dam_synchronising", b => `ΔV ${fmt(b[120],1)}%, phase ${fmt(b[121],0)}°, slip ${fmt(b[122],2)} Hz — <b>${b[123]?"SAFE to close":"DO NOT CLOSE"}</b>.`],
-  waterValue: ["dam_water_value", b => { plotLines($("riverChart"), [{data:b.slice(140,164),color:"#e5b567"}], {dec:0,label:"marginal water value $/MWh vs storage"}); return `Water worth $${fmt(b[120],0)}/MWh at half storage, near zero above ${fmt(b[121]*100,0)}% (spill threshold).`; }],
+  waterValue: ["dam_water_value", b => { plotLines($("riverChart"), [{data:b.slice(140,164),color:"#e5b567"}], {dec:0,label:"marginal water value $/MWh vs storage"}); return `Water worth $${fmt(b[120],0)}/MWh at half storage.`; }],
   energyReserve: ["dam_energy_reserve", b => `Co-optimised: ${fmt(b[120],0)} MW energy + ${fmt(b[121],0)} MW reserve, revenue uplift ${fmt(b[122],0)}%.`],
   gravel: ["dam_gravel", b => `${fmt(b[120],0)} t/yr gravel restores spawning area +${fmt(b[121],0)}% for ${money(b[122])}/yr.`],
   largeWood: ["dam_large_wood", b => `${fmt(b[120],0)} pieces/yr, habitat complexity ${fmt(b[121],2)}, jam risk ${fmt(b[122],0)}%.`],
@@ -5008,12 +4941,10 @@ const INTEG = {
     `ecology/licence ${fmt(b[121],2)} — ${fmt(b[122],0)}% mediated.`],
   mcChain: ["dam_mc_chain", b => `Uncertainty through the chain: outcome P10 ${fmt(b[121],2)} – ` +
     `P90 ${fmt(b[122],2)}, amplification ×${fmt(b[123],2)}.`],
-  basinGridMarket: ["dam_basin_grid_market", b => `Joint co-simulation revenue ${money(b[120])}/yr, stability ` +
-    `margin ${fmt(b[121],0)}%, coordination gain +${fmt(b[122],1)}%.`],
   miniIam: ["dam_mini_iam", b => { plotLines($("integChart"), [{data:b.slice(140,164),color:"#e56b6b"}],
       {dec:1,label:"global temperature °C by decade"});
     return `Optimal carbon price $${fmt(b[120],0)}/t, warming ${fmt(b[121],1)} °C ` +
-      `by 2100; this dam contributes ${fmt(b[122],1)}% of abatement.`; }],
+      `by 2100.`; }],
   closedLoopAbm: ["dam_closed_loop_abm", b => { plotLines($("integChart"), [{data:b.slice(140,164),color:"#3fb6d9"}],
       {dec:2,label:"reservoir level with adaptive irrigators"});
     return `Irrigators adapt to level, level responds to irrigators: ` +
@@ -7534,8 +7465,8 @@ const coreStarted = loadWasm().then(() => {
     card.querySelector("#restHint").innerHTML =
       `One simulated year of this plant against published ranges: lowest dissolved oxygen ` +
       `${fmt(b[122],1)} mg/L, ${inside(b[122], b[120], b[121])} ${fmt(b[120],0)}–${fmt(b[121],0)}; ` +
-      `hourly price variation ${fmt(b[124],2)} against a typical ${fmt(b[123],2)}; highest stress ` +
-      `${fmt(b[127],1)} MPa, ${inside(b[127], b[125], b[126])} ${fmt(b[125],0)}–${fmt(b[126],0)} MPa.`;
+      `hourly spot-price variation ${fmt(b[125],2)}, ${inside(b[125], b[123], b[124])} the ${fmt(b[123],2)}–${fmt(b[124],2)} of German prices in 2019–2026; highest stress ` +
+      `${fmt(b[128],1)} MPa, ${inside(b[128], b[126], b[127])} ${fmt(b[126],0)}–${fmt(b[127],0)} MPa.`;
   };
   card.querySelector("#liveDataBtn").onclick = async () => {
     const hint = card.querySelector("#restHint");
@@ -8264,8 +8195,7 @@ const coreStarted = loadWasm().then(() => {
       assets.map((name, i) =>
         `${name} ${money(b[130 + i] * 1e6)} → health ` +
         `${fmt(b[140 + i]*100,1)}%`).join(" · ") +
-      `<br>Adaptive pathways at years ${b.slice(150,153)
-        .map(v => fmt(v,0)).join("/")}, triggers ` +
+      `<br>Lowest health / worst-to-expected energy / share of budget placed: ` +
       `${b.slice(160,163).map(v => fmt(v,2)).join(" / ")}.`;
   };
 
@@ -8806,7 +8736,8 @@ const coreStarted = loadWasm().then(() => {
     say(`📖 <b>Literature evidence:</b> ecology ${fmt(b[121],2)}, ` +
       `market ${fmt(b[122],2)}, structural ${fmt(b[123],2)}; ` +
       `${fmt(b[124],0)}/3 layers are upgrade candidates — passport ` +
-      `grades still change only with site data fitted out-of-sample.`);
+      `grades still change only with site data fitted out-of-sample. The price model ` +
+      `is fitted to real prices, so its score is not independent evidence.`);
   };
   card.querySelector("#legacyDiffBtn").onclick = () => {
     const b = labCall("dam_legacy_differentiation", () => {});

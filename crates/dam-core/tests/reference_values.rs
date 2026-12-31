@@ -1148,7 +1148,9 @@ fn post_final_hazards_values() {
     let gov_low = governance(0.01, 0.05, 0.05);
     assert!(gov.consent_probability > gov_low.consent_probability);
     let staged = staged_heightening(&p, 0.025, 0.32);
-    assert!(staged.option_value > 0.0);
+    let steady = staged_heightening(&p, 0.025, 0.02);
+    assert!(staged.option_value >= steady.option_value && steady.option_value >= 0.0,
+        "an option is never worth less when the price is less certain");
     assert!(staged.build_now_height_m < staged.raise_to_height_m);
     let env = env_reoperation(&p, 0.28, 12.0);
     assert!(env.habitat_gain_percent > env.energy_loss_percent);
@@ -1244,14 +1246,18 @@ fn ultimate_engineering_gaps() {
 #[test]
 fn ultimate_plant_science_civilisation() {
     let p = Params::default();
-    let pg = plant_grid_depth(&p, 85.0);
-    assert!(pg.runaway_ratio > 1.5);
     let f = project_finance(&p, 0.065);
-    assert!(f.debt_capacity > 0.0 && (f.min_dscr - 1.3).abs() < 1e-9);
+    assert!(f.debt_capacity > 0.0 && f.debt_drawn <= f.debt_capacity);
+    // At the tariff it asks for, the plant returns exactly the interest rate.
+    let at_tariff = Params { price_per_mwh: f.tariff_needed, ..Params::default() };
+    let g = project_finance(&at_tariff, 0.065);
+    approx(g.tariff_needed, f.tariff_needed, 1e-6, "tariff does not depend on price");
+    approx(g.equity_irr_percent, 6.5, 0.05, "equity return at the break-even tariff");
+    assert!(project_finance(&p, 0.12).tariff_needed > f.tariff_needed);
     let a = asset_management(&p, 1.0);
     assert!(a.availability_percent > 90.0);
     let ib = interbasin_district(&p, 140.0);
-    assert!(ib.heat_pump_cop > 3.0 && ib.rebound_frac > 0.0);
+    assert!(ib.canal_loss_frac > 0.0 && ib.pumping_mw > 0.0);
     let sat = satellite_bathymetry(&p);
     assert!(sat.swot_level_error_cm < 20.0);
     let fr = fractal_enkf(&p, 0.78);
@@ -1354,7 +1360,9 @@ fn trans_ultimate_coupled_algorithmic() {
     let ev = agent_evacuation(&p, 24.0);
     assert!(ev.clearance_hours > 0.0);
     let am = agent_water_market(&p, 400.0);
-    assert!(am.efficiency_frac > 0.8);
+    assert!(am.clearing_price > 0.0 && am.clearing_price < 0.6);
+    assert!(am.gains_from_trade > 0.0 && am.gini > 0.0 && am.gini < 1.0);
+    assert!(am.traded_mm3 < p.mean_inflow_m3s * 31.536);
     let de = discrete_event(&p, 260.0);
     assert!(de.completion_months > 3.0);
     let bn = bayesian_network(&p, 1.5);
@@ -1384,7 +1392,7 @@ fn trans_ultimate_signal_roles_energy() {
     let rob = robot_coverage(&p, 0.8);
     assert!(rob.coverage_percent > 90.0);
     let en = energy_extensions(&p, 0.18);
-    assert!(en.alden_survival_percent > 95.0 && en.dac_tonnes_year > 0.0);
+    assert!(en.dac_tonnes_year > 0.0);
     let reg = regulator_game(&p, 900.0);
     assert!(reg.approval_probability > 0.0 && reg.approval_probability < 1.0);
     let camp = campaigns(&p, 0.4);
@@ -1440,8 +1448,6 @@ fn meta_ultimate_plant_society() {
     assert!(comm.gibson_efficiency_percent > 85.0);
     let cq = concrete_quality(&p, 38.0);
     assert!(cq.acceptance_probability > 0.5);
-    let bid = bid_fidic_delay(&p, 5.0);
-    assert!(bid.winning_score > 50.0);
     let cs = construction_safety(&p, 120.0);
     assert!(cs.lift_utilisation_percent < 100.0);
     let fit = fitness_obsolescence(&p, 40.0);
@@ -1566,6 +1572,7 @@ fn trans_meta_types_society() {
     assert!(safe.compliance_percent > 70.0);
     let conc = concession_bot(&p, 30.0);
     assert!(conc.tariff_per_mwh > p.price_per_mwh);
+    assert!(concession_bot(&p, 60.0).project_irr_percent > conc.project_irr_percent);
     let boom = boomtown(&p, 4000.0);
     assert!(boom.peak_population > 4000.0);
     let hab = habitat_features(&p);
@@ -1690,16 +1697,12 @@ fn hyper_meta_energy_economy() {
     assert!(pcm.thermal_storage_mwh > 0.0);
     let reins = reinsurance_ils(&p, 800.0);
     assert!(reins.tower_limit > reins.attachment_point);
-    let pension = pension_carbon_border(&p);
-    assert!(pension.ets_price > 0.0);
     let vw = virtual_water(&p, 0.4);
     assert!(vw.virtual_water_mm3 > 0.0);
     let mig = climate_migration(&p, 1.2);
     assert!(mig.displaced_people > 50000.0);
     let elec = election_grievance(&p, 320.0);
     assert!(elec.resolution_days > 0.0);
-    let refi = refinance_icold(&p, 0.75);
-    assert!(refi.refinance_saving > 0.0 && refi.bulletins_tracked > 100.0);
 }
 
 // ---- Interaction complexity ----
@@ -1896,8 +1899,6 @@ fn all_of_it_labs() {
     assert!(fed.model_accuracy_percent > 80.0);
     let zk = zk_compliance(&p);
     assert!(zk.verify_ms < 100.0);
-    let sc = smart_contract_escrow(&p);
-    assert!(sc.escrow_value > 0.0);
     let pqc = pqc_migration(&p);
     assert!(pqc.systems_to_migrate > 5.0);
     let al = active_learning_sensors(&p, 500000.0);
@@ -1940,8 +1941,6 @@ fn beyond_all_of_it_labs() {
     assert!(cav.erosion_mm_year > 0.5);
     let tb = thrust_bearing(&p);
     assert!(tb.pad_temp_c > 60.0);
-    let bs = black_start(&p);
-    assert!(bs.success_percent > 80.0);
     let pq = power_quality(&p, 0.6);
     assert!(pq.thd_percent > 3.0);
     let ordc_tight = ordc_scarcity(&p, 0.03);
@@ -1959,16 +1958,12 @@ fn beyond_all_of_it_labs() {
     let law_approp = water_law(&p, 0.0);
     assert!(law_permit.allocation_efficiency_percent
         > law_approp.allocation_efficiency_percent);
-    let blend = blended_finance(&p);
-    assert!(blend.wacc_reduction_percent > 0.0);
     let rules = decision_rules(&p, 0.8);
     assert!(rules.expected_value_choice > rules.precautionary_choice);
     let bandit = bandit_monitoring(&p, 12.0);
     assert!(bandit.regret > 0.0);
     let stop = optimal_stopping(&p, 0.02);
     assert!(stop.stop_year > 5.0);
-    let bi = bilevel(&p);
-    assert!(bi.equilibrium_tariff > p.price_per_mwh);
     let cc = chance_constrained(&p, 0.95);
     assert!(cc.safety_margin_m > 0.0);
     let mk_up = mann_kendall(&p, 1.6);
@@ -1986,8 +1981,6 @@ fn beyond_all_of_it_labs() {
     assert!(sbom.signed_percent > 80.0);
     let sat = satellite_tasking(&p);
     assert!(sat.resolution_m < 2.0);
-    let caes = caes_liquid_air(&p);
-    assert!(caes.capacity_mwh > 500.0);
     let printed = printed_concrete(&p);
     assert!(printed.print_rate_m3_day > 0.0);
     let misc = misconception_diagnostics(&p);
@@ -2109,8 +2102,6 @@ fn integration_coupled_system() {
     assert!(med.mediated_share_percent > 10.0);
     let mc = mc_chain(&p, 0.4);
     assert!(mc.p90 > mc.p10);
-    let bgm = basin_grid_market(&p);
-    assert!(bgm.coordination_gain_percent > 0.0);
     let iam_low = mini_iam(&p, 0.01);
     let iam_high = mini_iam(&p, 0.05);
     assert!(iam_low.optimal_carbon_price > iam_high.optimal_carbon_price,
@@ -2541,14 +2532,8 @@ fn rest_round_benchmarks() {
     let r = rest_round(&Params::default());
     assert!(r.eco_do_model >= r.eco_do_real_range[0]
         && r.eco_do_model <= r.eco_do_real_range[1]);
-    // Known gap: modelled prices are much smoother than a real hub (0.24
-    // against 0.8), and the most detailed price tier does not close it.
-    approx(r.market_price_cv_model, 0.242, 0.005, "price variation, default tier");
-    let mut spot = Params::default();
-    spot.tiers.economics = 3;
-    let cv = model_year(&spot).price_cv;
-    println!("spot tier price variation {cv}");
-    assert!(cv > r.market_price_cv_model && cv < r.market_price_cv_real);
+    assert!(r.market_price_cv_model >= r.market_price_cv_real[0]
+        && r.market_price_cv_model <= r.market_price_cv_real[1]);
     assert!(r.stress_model_mpa >= r.stress_real_mpa[0]
         && r.stress_model_mpa <= r.stress_real_mpa[1]);
 }
@@ -2824,8 +2809,7 @@ fn literature_evidence_scores_are_graded() {
     let r = literature_evidence(&Params::default());
     assert!(r.scores.iter().all(|s| *s > 0.0 && *s <= 1.0));
     assert!(r.ecology_score > 0.5 && r.structural_score > 0.5);
-    // Prices vary too little, see rest_round_benchmarks.
-    assert!(r.scores[1] < 0.2, "price score {:.2}", r.scores[1]);
+    assert!(r.scores[1] > 0.6, "price score {:.2}", r.scores[1]);
 }
 
 #[test]
@@ -3453,4 +3437,54 @@ fn published_range_checks_use_a_simulated_year() {
     // The storage curve V = h^2.6 fixes the mean depth at 1/2.6 of the maximum.
     approx(mechanism_validation().model_mean_depth_ratio, 1.0 / 2.6, 1e-6, "mean depth");
     approx(mechanism_validation().evap_model_desert_m_yr, 1.594, 0.002, "desert evaporation");
+}
+
+/// Columns of data/german-hourly-price-statistics-2019-2026.csv averaged over
+/// the years that `keep` accepts.
+fn real_prices(keep: impl Fn(u32) -> bool, column: &str) -> f64 {
+    let text = include_str!("../../../data/german-hourly-price-statistics-2019-2026.csv");
+    let mut lines = text.lines();
+    let k = lines.next().unwrap().split(',').position(|c| c == column).unwrap();
+    let rows: Vec<f64> = lines.map(|l| l.split(',').collect::<Vec<_>>())
+        .filter(|r| keep(r[0].parse().unwrap())).map(|r| r[k].parse().unwrap()).collect();
+    assert!(!rows.is_empty());
+    rows.iter().sum::<f64>() / rows.len() as f64
+}
+
+#[test]
+fn spot_prices_match_german_years_left_out_of_the_fit() {
+    use dam_core::prices::{spot_year, variation, REAL_PRICE_VARIATION};
+    let year = spot_year();
+    let held_out = |c: &str| real_prices(|y| y % 2 == 0, c);
+    let mut sorted = year.to_vec();
+    sorted.sort_by(|a, b| b.total_cmp(a));
+    let top = |n: usize| sorted[..n].iter().sum::<f64>() / n as f64;
+    let cv = variation(year);
+    println!("model {cv:.3} {:.3} {:.3}, left-out years {:.3} {:.3} {:.3}", top(876), top(3679),
+        held_out("variation"), held_out("top_10pct_mean"), held_out("top_42pct_mean"));
+    approx(year.iter().sum::<f64>() / 8760.0, 1.0, 1e-9, "a year averages to the set price");
+    approx(cv, held_out("variation"), 0.10, "hourly variation");
+    approx(top(876), held_out("top_10pct_mean"), 0.15, "dearest tenth of hours");
+    approx(top(3679), held_out("top_42pct_mean"), 0.08, "dearest 42% of hours");
+    // The published range is the data's own.
+    for (bound, pick) in [(0, 2019), (1, 2021)] {
+        approx(REAL_PRICE_VARIATION[bound], real_prices(|y| y == pick, "variation"), 0.005, "range");
+    }
+    // Merit-order market: not fitted to these prices at all.
+    let m = market_sim(&Params::default(), &MarketParams::default(), 303.0);
+    assert!(m.price_variation > REAL_PRICE_VARIATION[0]
+        && m.price_variation < REAL_PRICE_VARIATION[1], "merit order {}", m.price_variation);
+}
+
+#[test]
+fn mean_price_does_not_depend_on_step_length() {
+    use dam_core::prices::mean_price;
+    for tier in 1..=3 {
+        let mut p = Params::default();
+        p.tiers.economics = tier;
+        approx(mean_price(&p, 0.0, 365.0), p.price_per_mwh, 1e-6, "yearly mean");
+        let hourly = (0..720).map(|h| mean_price(&p, 40.0 + h as f64 / 24.0, 1.0 / 24.0))
+            .sum::<f64>() / 720.0;
+        approx(mean_price(&p, 40.0, 30.0), hourly, 1e-6, "30 days in one step or 720");
+    }
 }

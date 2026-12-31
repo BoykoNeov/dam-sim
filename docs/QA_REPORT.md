@@ -19,3 +19,8 @@ typed-in lab outputs are marked on the page.
 smoke checks, 583 exports. 430 typed-in lab outputs remain marked on the
 page, down from 558. The buttons of the changed labs were also pressed in
 Chromium without script errors.
+
+## Lab clean-up, second batch: prices, finance, energy (31 Dec 2026)
+155 Rust reference tests, 968 WASM checks, 516 UI checks, 1,160 DOM
+smoke checks, 575 exports. 360 typed-in lab outputs remain marked on the
+page. The changed labs were also run in Chromium without script errors.

@@ -33,3 +33,15 @@ kept in the CSV and excluded from transfer scoring. Annual
 generation 15.4-21.2 TWh, all years distinct, no duplicate
 (generation,elevation) pairs. Provisional data. Reproduce with
 scripts/fetch-coulee-rise.py.
+
+# German hourly electricity price statistics 2019-2026
+
+Retrieved 31 Dec 2026 from the German regulator's market data service,
+Bundesnetzagentur | SMARD.de, series 4169 (day-ahead price, Germany/Luxembourg,
+EUR/MWh), licensed CC BY 4.0. 70,000 hourly prices reduced to one row a year:
+mean, variation (standard deviation over mean), negative hours, mean of the
+dearest 10% and 42% of hours, and the parts the spot-price model uses. Every
+column except `year`, `hours`, `mean_eur_mwh` and `negative_hours` is a fraction
+of that year's mean. The model in `crates/dam-core/src/prices.rs` is fitted to
+the odd years and tested against the even years. This is one European market;
+other markets differ. Reproduce with scripts/fetch-smard-prices.py.

@@ -27,6 +27,7 @@ pub mod depth;
 pub mod frontier;
 pub mod next;
 pub mod v29;
+pub mod prices;
 pub mod v30;
 pub mod wasm;
 
@@ -288,6 +289,7 @@ pub struct Outputs {
     pub jump_conjugate_depth_m: f64, pub jump_energy_loss_frac: f64,
     pub capex: f64, pub opex_per_year: f64, pub revenue_rate_per_day: f64,
     pub npv: f64, pub payback_years: f64, pub lcoe_per_mwh: f64, pub price_now: f64,
+    pub annual_energy_mwh: f64,
     pub turbine_health: f64, pub dam_health: f64, pub rul_years: f64,
     pub sediment_frac: f64, pub warnings: f64, // bitmask, see WARN_*
     pub rule_target_frac: f64, pub guide_vane_used: f64,
@@ -542,8 +544,7 @@ fn step_inner(
     // ---- Management: choose turbine flow ----
     let rule_target = rule_curve_target(doy, p.target_level_frac);
     o.rule_target_frac = if t.management >= 1 { rule_target } else { p.target_level_frac };
-    let hour = (s.time_days.fract() * 24.0).floor();
-    let price = price_now(p, doy, hour);
+    let price = prices::mean_price(p, s.time_days, dt_days);
     o.price_now = price;
     let gross_head_pre = (level_m - p.tailwater_m).max(0.0);
     let turbine_kind = if p.turbine_type == TurbineType::Auto {
@@ -877,6 +878,7 @@ fn step_inner(
     let annual_energy = (power_mw(usable_flow, design_head * 0.92, turbine_kind.peak_efficiency() * 0.96) * 8760.0)
         .min(o.installed_mw * 8760.0 * 0.65)
         .max(1.0);
+    o.annual_energy_mwh = annual_energy;
     let annual_revenue = annual_energy * p.price_per_mwh
         + if t.economics >= 3 { o.installed_mw * 1000.0 * 55.0 + annual_energy * 0.42 * p.carbon_price } else { 0.0 };
     let annual_net = annual_revenue - o.opex_per_year;
@@ -2394,6 +2396,7 @@ impl Default for MarketParams {
 #[derive(Clone, Debug)]
 pub struct MarketResult {
     pub avg_price: f64,
+    pub price_variation: f64,
     pub capture_price: f64,
     pub revenue_optimised: f64,
     pub revenue_baseload: f64,
@@ -2422,7 +2425,8 @@ pub fn market_sim(p: &Params, mp: &MarketParams, installed_mw: f64) -> MarketRes
         (0.35, mp.gas_price / 0.35 + mp.carbon_price_mkt * 0.55),
     ];
     let mut prices = vec![0.0; hours];
-    let mut scarcity = 0.0;
+    let (mut demands, mut renewables) = (vec![0.0; hours], vec![0.0; hours]);
+    let mut wind_state = 0.0;
     for h in 0..hours {
         let doy = (h / 24) as f64;
         let hod = (h % 24) as f64;
@@ -2431,18 +2435,34 @@ pub fn market_sim(p: &Params, mp: &MarketParams, installed_mw: f64) -> MarketRes
             + 0.12 * (-((hod - 9.0) / 3.0).powi(2)).exp();
         let noise = 0.92 + 0.16 * hash01(9000 + h as i64 * 37);
         let demand = peak_demand * 0.72 * seasonal * daily * noise;
-        // Renewables: solar midday + wind noise, scaled by penetration.
+        // Solar midday and seasonal, dimmed by cloud day by day; wind holds
+        // for about a day.
         let solar = (-((hod - 13.0) / 3.2).powi(2)).exp()
-            * (0.6 + 0.4 * ((doy - 172.0) / 365.0 * std::f64::consts::TAU).cos());
-        let wind = 0.35 + 0.45 * hash01(5000 + (h / 6) as i64 * 91);
-        let renewable = peak_demand * mp.renewable_penetration * (0.55 * solar + 0.45 * wind);
+            * (0.6 + 0.4 * ((doy - 172.0) / 365.0 * std::f64::consts::TAU).cos())
+            * (0.4 + 0.6 * hash01(7000 + doy as i64 * 53));
+        wind_state = 0.96 * wind_state + 0.28 * (hash01(5000 + h as i64 * 91) - 0.5) * 12f64.sqrt();
+        let wind = (0.30 + 0.20 * wind_state).clamp(0.02, 0.95);
+        demands[h] = demand;
+        renewables[h] = 0.55 * solar / 0.10 + 0.45 * wind / 0.30;
+    }
+    // Penetration is the renewable share of the year's demand.
+    let scale = mp.renewable_penetration.max(0.0) * demands.iter().sum::<f64>()
+        / renewables.iter().sum::<f64>().max(1e-9);
+    let mut scarcity = 0.0;
+    for h in 0..hours {
+        let (demand, renewable) = (demands[h], renewables[h] * scale);
         let residual = (demand - renewable).max(0.0);
         // Walk the stack.
         let mut remaining = residual;
         let mut price = 4.0; // surplus renewables → near-zero
         for (share, cost) in stack {
             let cap = share * peak_demand;
-            if remaining <= cap { price = cost; remaining = 0.0; break; }
+            if remaining <= cap {
+                // Within a fuel, the least efficient unit running sets the price.
+                price = cost * (0.85 + 0.30 * remaining / cap);
+                remaining = 0.0;
+                break;
+            }
             remaining -= cap;
             price = cost;
         }
@@ -2489,6 +2509,7 @@ pub fn market_sim(p: &Params, mp: &MarketParams, installed_mw: f64) -> MarketRes
     }
     MarketResult {
         avg_price,
+        price_variation: prices::variation(&prices),
         capture_price: if energy_used > 0.0 { revenue_opt / energy_used } else { 0.0 },
         revenue_optimised: revenue_opt,
         revenue_baseload: revenue_base,
@@ -5597,6 +5618,52 @@ pub fn water_quality(p: &Params, nutrient_load: f64, reservoir_age_years: f64) -
 }
 
 
+// Assumptions of the finance and energy labs. The page calls them assumed.
+/// Yearly cash over debt service that lenders ask for.
+pub const TARGET_DSCR: f64 = 1.3;
+/// Largest share of the capital cost that lenders fund.
+const MAX_GEARING: f64 = 0.8;
+/// Interest saved by labelling the bond green.
+const GREEN_BOND_DISCOUNT: f64 = 0.0042;
+/// Raising a dam later costs more than building the same height at once.
+const RAISE_COST_PREMIUM: f64 = 1.15;
+/// Regional output per dollar spent on construction.
+pub const OUTPUT_MULTIPLIER: f64 = 1.72;
+/// Cost falls by this share each time cumulative capacity doubles.
+pub const LEARNING_RATE: f64 = 0.12;
+pub const SCREW_EFFICIENCY: f64 = 0.82;
+pub const GRAVITY_ROUND_TRIP: f64 = 0.82;
+/// Health at which refurbishment starts, and marginal costs in $/MWh.
+pub const REFURBISH_HEALTH: f64 = 0.62;
+pub const THERMAL_COST: f64 = 64.0;
+pub const HYDRO_COST: f64 = 18.0;
+/// Aviation fuel made from 1 GWh.
+const EFUEL_LITRES_PER_GWH: f64 = 42_000.0;
+/// Voltage the generator regulator holds, per unit.
+pub const VOLTAGE_SETPOINT: f64 = 1.01;
+
+/// Capital cost, yearly running cost and design-year energy (MWh) of a design.
+fn plant_cash(p: &Params) -> (f64, f64, f64) {
+    let o = step(p, &mut State::default(), 1.0 / 24.0);
+    (o.capex, o.opex_per_year, o.annual_energy_mwh)
+}
+/// Present value of 1 a year for `years`.
+fn annuity(rate: f64, years: f64) -> f64 {
+    if rate.abs() < 1e-9 { years } else { (1.0 - (1.0 + rate).powf(-years)) / rate }
+}
+/// Yearly return at which `cash` (year 1 onwards) repays `outlay`, in percent;
+/// -100 if it never does.
+fn irr_percent(outlay: f64, cash: &[f64]) -> f64 {
+    let npv = |r: f64| cash.iter().rev().fold(0.0, |v, c| (v + c) / (1.0 + r)) - outlay;
+    let (mut lo, mut hi) = (-0.5, 1.0);
+    if npv(lo) < 0.0 { return -100.0; }
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if npv(mid) > 0.0 { lo = mid } else { hi = mid }
+    }
+    100.0 * lo
+}
+
 fn concrete_volume_of(p: &Params) -> f64 {
     let section_area = (p.crest_width_m + p.base_width_m) / 2.0 * p.height_m;
     match p.dam_type {
@@ -6788,22 +6855,19 @@ pub fn tidal_barrage(basin_km2: f64, tidal_range_m: f64, turbine_mw: f64) -> Tid
 }
 
 #[derive(Clone, Debug)]
-pub struct PumpedVariantsResult {
-    pub seawater_round_trip: f64, pub underground_capacity_gwh: f64,
+pub struct PumpedVariantsResult { pub underground_capacity_gwh: f64,
     pub screw_power_kw: f64, pub screw_efficiency: f64,
 }
 /// Seawater/underground pumped storage + Archimedes screw microhydro.
 pub fn pumped_variants(p: &Params, screw_diameter_m: f64, screw_flow_m3s: f64) -> PumpedVariantsResult {
-    let seawater_rt = 0.76; // corrosion/biofouling penalty vs freshwater 0.80
     let underground_gwh = p.storage_max_mm3 * 0.02 * 1e6 * RHO * G
         * p.height_m * 2.2 / 3.6e12;
     let screw_head = screw_diameter_m.clamp(0.3, 5.0) * 1.7;
-    let screw_kw = RHO * G * screw_flow_m3s.max(0.01) * screw_head * 0.82 / 1000.0;
+    let screw_kw = RHO * G * screw_flow_m3s.max(0.01) * screw_head * SCREW_EFFICIENCY / 1000.0;
     PumpedVariantsResult {
-        seawater_round_trip: seawater_rt,
         underground_capacity_gwh: underground_gwh,
         screw_power_kw: screw_kw,
-        screw_efficiency: 0.82,
+        screw_efficiency: SCREW_EFFICIENCY,
     }
 }
 
@@ -7831,8 +7895,7 @@ pub fn urban_estuary(p: &Params, urban_area_km2: f64, sea_level_rise_m: f64) -> 
 
 #[derive(Clone, Debug)]
 pub struct GeothermalDcResult {
-    pub geothermal_mw: f64, pub datacentre_mw_supported: f64,
-    pub cooling_water_saved_frac: f64, pub combined_revenue: f64,
+    pub geothermal_mw: f64, pub datacentre_mw_supported: f64, pub combined_revenue: f64,
 }
 /// Geothermal hybrid + data-centre cooling co-location.
 pub fn geothermal_datacentre(p: &Params, geothermal_temp_c: f64, dc_load_mw: f64) -> GeothermalDcResult {
@@ -7842,7 +7905,6 @@ pub fn geothermal_datacentre(p: &Params, geothermal_temp_c: f64, dc_load_mw: f64
     GeothermalDcResult {
         geothermal_mw: geo_mw,
         datacentre_mw_supported: supported,
-        cooling_water_saved_frac: 0.78,
         combined_revenue: supported * 8760.0 * 118.0
             + geo_mw * 8760.0 * p.price_per_mwh,
     }
@@ -7998,16 +8060,30 @@ pub struct StagedHeighteningResult {
 }
 /// Staged heightening real-options analysis.
 pub fn staged_heightening(p: &Params, demand_growth: f64, volatility: f64) -> StagedHeighteningResult {
-    let full_npv = 420e6;
-    let staged_base = 310e6;
-    let option = staged_base * volatility.clamp(0.02, 0.8)
-        * (0.55 + demand_growth.clamp(0.0, 0.08) * 6.0);
+    let low = Params { height_m: p.height_m * 0.78, base_width_m: p.base_width_m * 0.78, ..p.clone() };
+    let (capex_low, opex_low, mwh_low) = plant_cash(&low);
+    let (capex, opex, mwh) = plant_cash(p);
+    let r = p.discount_rate.clamp(0.0, 0.3);
+    // Raise or not in year 10, once the price has gone one way or the other.
+    let (wait, life) = (10.0, 50.0);
+    let later = (1.0 + r).powf(-wait);
+    let expected = p.price_per_mwh * (1.0 + demand_growth.clamp(0.0, 0.08)).powf(wait);
+    let spread = volatility.clamp(0.02, 0.8) * wait.sqrt();
+    let up = expected * spread.exp() / spread.cosh();
+    let down = expected * (-spread).exp() / spread.cosh();
+    let value = |mwh: f64, opex: f64, capex: f64| -capex
+        + (mwh * p.price_per_mwh - opex) * annuity(r, wait)
+        + (mwh * expected - opex) * annuity(r, life - wait) * later;
+    let raise = |price: f64| ((mwh - mwh_low) * price - (opex - opex_low))
+        * annuity(r, life - wait) - (capex - capex_low) * RAISE_COST_PREMIUM;
+    let choice = 0.5 * (raise(up).max(0.0) + raise(down).max(0.0)) * later;
     StagedHeighteningResult {
-        build_now_height_m: p.height_m * 0.78,
+        build_now_height_m: low.height_m,
         raise_to_height_m: p.height_m,
-        option_value: option,
-        staged_npv: staged_base + option,
-        full_now_npv: full_npv,
+        // What waiting to see the price adds over deciding today.
+        option_value: (choice - raise(expected).max(0.0) * later).max(0.0),
+        staged_npv: value(mwh_low, opex_low, capex_low) + choice,
+        full_now_npv: value(mwh, opex, capex),
     }
 }
 
@@ -8346,9 +8422,7 @@ pub fn synthetic_inertia(p: &Params, inertia_h: f64) -> SyntheticInertiaResult {
 
 #[derive(Clone, Debug)]
 pub struct WaterMarketResult {
-    pub traded_volume_mm3: f64, pub gains_from_trade: f64,
-    pub drought_premium: f64, pub drought_payout_probability: f64,
-    pub cat_bond_spread_percent: f64,
+    pub traded_volume_mm3: f64, pub gains_from_trade: f64, pub drought_premium: f64, pub cat_bond_spread_percent: f64,
 }
 /// Water-rights trading, drought index insurance, dam cat bond.
 pub fn water_market(p: &Params, water_price: f64) -> WaterMarketResult {
@@ -8359,7 +8433,6 @@ pub fn water_market(p: &Params, water_price: f64) -> WaterMarketResult {
         traded_volume_mm3: traded,
         gains_from_trade: traded * 1e6 * water_price.max(0.0) * 0.31,
         drought_premium: annual * 1e6 * water_price.max(0.0) * 0.008,
-        drought_payout_probability: 0.11,
         cat_bond_spread_percent: 2.1 + qra.expected_annual_fatalities * 38.0,
     }
 }
@@ -8581,42 +8654,29 @@ pub fn rehab_anchors(p: &Params, target_fs: f64) -> RehabResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct PlantGridResult {
-    pub variable_speed_gain_percent: f64, pub s_curve_margin: f64,
-    pub runaway_ratio: f64, pub line_sag_m: f64,
-    pub corona_loss_kw_km: f64, pub galloping_amplitude_m: f64,
-}
-/// Variable-speed hydro, pump-turbine S-curve, transmission line.
-pub fn plant_grid_depth(p: &Params, line_length_km: f64) -> PlantGridResult {
-    PlantGridResult {
-        variable_speed_gain_percent: 3.8,
-        s_curve_margin: 0.14,
-        runaway_ratio: 1.86,
-        line_sag_m: 11.5 * (line_length_km.max(1.0) / 60.0).powf(0.3),
-        corona_loss_kw_km: 2.6,
-        galloping_amplitude_m: 2.9,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct FinanceResult {
-    pub debt_capacity: f64, pub min_dscr: f64, pub equity_irr_percent: f64,
-    pub tariff_needed: f64, pub green_bond_saving: f64,
+    pub debt_capacity: f64, pub debt_drawn: f64, pub equity_irr_percent: f64, pub tariff_needed: f64, pub green_bond_saving: f64, pub cover_ratio: f64,
 }
 /// Project finance with DSCR debt sculpting.
 pub fn project_finance(p: &Params, interest_rate: f64) -> FinanceResult {
-    let mw = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9);
-    let annual_cash = mw * 8760.0 * 0.42 * p.price_per_mwh * 0.86;
+    let (capex, opex, mwh) = plant_cash(p);
+    let net = mwh * p.price_per_mwh - opex;
     let rate = interest_rate.clamp(0.01, 0.18);
-    let annuity = (1.0 - (1.0 + rate).powf(-25.0)) / rate;
-    let debt = annual_cash / 1.3 * annuity;
+    let (tenor, life) = (25.0, 50usize);
+    let capacity = (net / TARGET_DSCR * annuity(rate, tenor)).max(0.0);
+    let debt = capacity.min(MAX_GEARING * capex);
+    let service = debt / annuity(rate, tenor);
+    let equity: Vec<f64> = (0..life)
+        .map(|y| if y < tenor as usize { net - service } else { net }).collect();
     FinanceResult {
-        debt_capacity: debt,
-        min_dscr: 1.3,
-        equity_irr_percent: 11.0 + (0.07 - rate) * 55.0,
-        tariff_needed: p.price_per_mwh * 1.04,
-        green_bond_saving: debt * 0.0042 * annuity,
+        debt_capacity: capacity,
+        debt_drawn: debt,
+        equity_irr_percent: irr_percent(capex - debt, &equity),
+        tariff_needed: (capex / annuity(rate, life as f64) + opex) / mwh,
+        green_bond_saving: debt - service * annuity(rate + GREEN_BOND_DISCOUNT, tenor),
+        cover_ratio: TARGET_DSCR,
     }
 }
 
@@ -8640,9 +8700,7 @@ pub fn asset_management(p: &Params, maintenance_budget_frac: f64) -> AssetMgmtRe
 
 #[derive(Clone, Debug)]
 pub struct InterbasinResult {
-    pub transfer_m3s: f64, pub pumping_mw: f64, pub canal_loss_frac: f64,
-    pub rebound_frac: f64, pub heat_pump_cop: f64,
-    pub district_heat_mw: f64,
+    pub transfer_m3s: f64, pub pumping_mw: f64, pub canal_loss_frac: f64, pub district_heat_mw: f64,
 }
 /// Interbasin transfer, canal losses, rebound, district heating.
 pub fn interbasin_district(p: &Params, transfer_distance_km: f64) -> InterbasinResult {
@@ -8651,8 +8709,6 @@ pub fn interbasin_district(p: &Params, transfer_distance_km: f64) -> InterbasinR
         transfer_m3s: transfer,
         pumping_mw: transfer * transfer_distance_km.max(0.0) * 0.011,
         canal_loss_frac: (transfer_distance_km.max(0.0) * 0.0009).clamp(0.0, 0.45),
-        rebound_frac: 0.38,
-        heat_pump_cop: 3.6,
         district_heat_mw: p.mean_inflow_m3s * 0.16,
     }
 }
@@ -9045,24 +9101,19 @@ pub fn stpa_bowtie(p: &Params, error_factor: f64) -> StpaResult {
 
 #[derive(Clone, Debug)]
 pub struct LcaResult {
-    pub lifecycle_gco2_kwh: f64, pub epd_score: f64,
-    pub taxonomy_aligned_frac: f64, pub disclosure_completeness: f64,
+    pub lifecycle_gco2_kwh: f64,
 }
 /// Full LCA/EPD and disclosure alignment.
 pub fn lca_disclosure(p: &Params, boundary: f64) -> LcaResult {
     let b = boundary.clamp(0.5, 1.5);
     LcaResult {
         lifecycle_gco2_kwh: 24.0 * b * (120.0 / p.height_m.max(10.0)).powf(0.3),
-        epd_score: 0.81,
-        taxonomy_aligned_frac: 0.92,
-        disclosure_completeness: 0.88,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct CarbonMatchingResult {
-    pub cfe_score_percent: f64, pub guarantees_of_origin_mwh: f64,
-    pub cannibalisation_discount_percent: f64, pub vppa_value: f64,
+    pub cfe_score_percent: f64, pub guarantees_of_origin_mwh: f64, pub vppa_value: f64,
 }
 /// 24/7 carbon-free matching, GOs, cannibalisation, virtual PPA.
 pub fn carbon_matching(p: &Params, cfe_target: f64) -> CarbonMatchingResult {
@@ -9071,7 +9122,6 @@ pub fn carbon_matching(p: &Params, cfe_target: f64) -> CarbonMatchingResult {
     CarbonMatchingResult {
         cfe_score_percent: (cfe_target.clamp(0.0, 1.0) * 100.0).min(97.0),
         guarantees_of_origin_mwh: annual,
-        cannibalisation_discount_percent: 13.0,
         vppa_value: annual * p.price_per_mwh * 0.94,
     }
 }
@@ -9293,8 +9343,7 @@ pub fn ema_exploratory(p: &Params, scenarios_k: f64) -> EmaResult {
 
 #[derive(Clone, Debug)]
 pub struct DappResult {
-    pub tipping_year: f64, pub pathway_cost: f64,
-    pub static_cost: f64, pub options_preserved: f64,
+    pub tipping_year: f64, pub pathway_cost: f64, pub static_cost: f64,
 }
 /// Dynamic adaptive policy pathways with tipping points.
 pub fn dapp_pathways(p: &Params, warming_rate: f64) -> DappResult {
@@ -9303,7 +9352,6 @@ pub fn dapp_pathways(p: &Params, warming_rate: f64) -> DappResult {
         tipping_year: 2026.0 + 1.15 / rate,
         pathway_cost: concrete_volume_of(p) * 62.0,
         static_cost: concrete_volume_of(p) * 94.0,
-        options_preserved: 4.0,
     }
 }
 
@@ -9359,17 +9407,45 @@ impl AgentEvacResult {
 
 #[derive(Clone, Debug)]
 pub struct AgentMarketResult {
-    pub clearing_price: f64, pub traded_mm3: f64,
-    pub efficiency_frac: f64, pub gini: f64,
+    pub clearing_price: f64, pub traded_mm3: f64, pub gains_from_trade: f64, pub gini: f64,
 }
 /// Agent-based water market with heterogeneous bidders.
 pub fn agent_water_market(p: &Params, n_agents: f64) -> AgentMarketResult {
-    let n = n_agents.clamp(10.0, 5000.0);
+    let n = n_agents.clamp(10.0, 5000.0) as i64;
+    let supply = p.mean_inflow_m3s * 31.536; // Mm3/yr
+    // Each user holds a random share of the water and values the first unit at
+    // `top` $/m3, falling to nothing at `need`.
+    let share: Vec<f64> = (0..n).map(|k| 0.2 + hash01(31_000 + k)).collect();
+    let total: f64 = share.iter().sum();
+    let users: Vec<(f64, f64, f64)> = share.iter().enumerate().map(|(k, s)| (
+        supply * s / total,
+        0.05 + 0.55 * hash01(32_000 + k as i64),
+        2.0 * supply / n as f64 * (0.5 + hash01(33_000 + k as i64)),
+    )).collect();
+    let wants = |price: f64, &(_, top, need): &(f64, f64, f64)| need * (1.0 - price / top).max(0.0);
+    // Price at which buyers want exactly what sellers release.
+    let (mut lo, mut hi) = (0.0, 0.6);
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if users.iter().map(|u| wants(mid, u)).sum::<f64>() > supply { lo = mid } else { hi = mid }
+    }
+    let price = 0.5 * (lo + hi);
+    let worth = |q: f64, top: f64, need: f64| {
+        let q = q.min(need);
+        top * (q - q * q / (2.0 * need))
+    };
+    let mut after: Vec<f64> = users.iter().map(|u| wants(price, u)).collect();
+    let traded = users.iter().zip(&after).map(|(u, a)| (a - u.0).max(0.0)).sum();
+    let gains = users.iter().zip(&after)
+        .map(|(u, a)| worth(*a, u.1, u.2) - worth(u.0, u.1, u.2)).sum::<f64>() * 1e6;
+    after.sort_by(f64::total_cmp);
+    let held: f64 = after.iter().sum();
+    let ranked: f64 = after.iter().enumerate().map(|(k, a)| (k + 1) as f64 * a).sum();
     AgentMarketResult {
-        clearing_price: 0.19 + 40.0 / n,
-        traded_mm3: p.mean_inflow_m3s * 31.536 * 0.16,
-        efficiency_frac: 0.91,
-        gini: 0.34,
+        clearing_price: price,
+        traded_mm3: traded,
+        gains_from_trade: gains,
+        gini: 2.0 * ranked / (n as f64 * held.max(1e-9)) - (n + 1) as f64 / n as f64,
     }
 }
 
@@ -9620,32 +9696,23 @@ pub fn robot_coverage(p: &Params, robot_speed: f64) -> RobotResult {
 
 #[derive(Clone, Debug)]
 pub struct EnergyExtResult {
-    pub alden_survival_percent: f64, pub eel_passage_percent: f64,
-    pub wetland_removal_percent: f64, pub dac_tonnes_year: f64,
-    pub desal_m3_day: f64, pub ammonia_tonnes_year: f64,
-    pub battery_fade_percent_year: f64, pub microgrid_saving_percent: f64,
+    pub dac_tonnes_year: f64, pub desal_m3_day: f64, pub ammonia_tonnes_year: f64,
 }
 /// Fish-friendly turbine, wetlands, DAC, desal, ammonia, batteries, EMS.
 pub fn energy_extensions(p: &Params, surplus_frac: f64) -> EnergyExtResult {
     let mw = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9);
     let surplus_mwh = mw * 8760.0 * surplus_frac.clamp(0.0, 0.6);
     EnergyExtResult {
-        alden_survival_percent: 98.0,
-        eel_passage_percent: 86.0,
-        wetland_removal_percent: 64.0,
         dac_tonnes_year: surplus_mwh / 2.2,
         desal_m3_day: surplus_mwh / 365.0 / 0.0032,
         ammonia_tonnes_year: surplus_mwh / 10.5,
-        battery_fade_percent_year: 2.4,
-        microgrid_saving_percent: 14.0,
     }
 }
 
 
 #[derive(Clone, Debug)]
 pub struct RegulatorResult {
-    pub approval_probability: f64, pub conditions_imposed: f64,
-    pub budget_overrun_percent: f64, pub public_benefit_score: f64,
+    pub approval_probability: f64, pub conditions_imposed: f64, pub budget_overrun_percent: f64,
 }
 /// Regulator game scoring of a design proposal.
 pub fn regulator_game(p: &Params, budget_m: f64) -> RegulatorResult {
@@ -9655,7 +9722,6 @@ pub fn regulator_game(p: &Params, budget_m: f64) -> RegulatorResult {
         approval_probability: (0.86 - overrun.max(0.0) * 0.012).clamp(0.05, 0.97),
         conditions_imposed: 9.0 + overrun.max(0.0) / 12.0,
         budget_overrun_percent: overrun,
-        public_benefit_score: 0.78,
     }
 }
 
@@ -9702,7 +9768,7 @@ pub fn load_flow(p: &Params, load_mw: f64) -> LoadFlowResult {
     let q_spec = [0.0, 0.0, -load_mw.clamp(20.0, 900.0) * 0.32 / 100.0];
     // Unknowns: theta2, theta3, V3. V1=V2=1.02/1.01, theta1=0.
     let mut state = [0.0f64, 0.0, 1.0];
-    let voltages = |s: &[f64; 3]| [1.02, 1.01, s[2]];
+    let voltages = |s: &[f64; 3]| [1.02, VOLTAGE_SETPOINT, s[2]];
     let angles = |s: &[f64; 3]| [0.0, s[0], s[1]];
     let mismatch = |s: &[f64; 3]| -> [f64; 3] {
         let v = voltages(s);
@@ -9776,7 +9842,7 @@ pub fn load_flow(p: &Params, load_mw: f64) -> LoadFlowResult {
     LoadFlowResult {
         iterations,
         mismatch: final_mismatch,
-        voltage_pv: 1.01,
+        voltage_pv: VOLTAGE_SETPOINT,
         voltage_pq: state[2],
         angle_pv_deg: state[0].to_degrees(),
         angle_pq_deg: state[1].to_degrees(),
@@ -9800,9 +9866,9 @@ pub fn dc_opf(p: &Params, line_limit_mw: f64) -> DcOpfResult {
     DcOpfResult {
         dispatch_hydro_mw: hydro,
         dispatch_thermal_mw: thermal,
-        lmp_hydro: if congested { 18.0 } else { 64.0 },
-        lmp_load: 64.0,
-        congestion_rent: if congested { (64.0 - 18.0) * limit } else { 0.0 },
+        lmp_hydro: if congested { HYDRO_COST } else { THERMAL_COST },
+        lmp_load: THERMAL_COST,
+        congestion_rent: if congested { (THERMAL_COST - HYDRO_COST) * limit } else { 0.0 },
     }
 }
 
@@ -10128,22 +10194,6 @@ pub fn concrete_quality(p: &Params, mean_strength: f64) -> ConcreteQualityResult
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct BidFidicResult {
-    pub winning_score: f64, pub abnormally_low_flag: f64,
-    pub contractor_risk_percent: f64, pub delay_weeks: f64,
-    pub delay_cost: f64,
-}
-/// Bid evaluation, FIDIC risk allocation, delay analysis.
-pub fn bid_fidic_delay(p: &Params, n_bidders: f64) -> BidFidicResult {
-    BidFidicResult {
-        winning_score: 86.0,
-        abnormally_low_flag: if n_bidders > 7.0 { 1.0 } else { 0.0 },
-        contractor_risk_percent: 58.0,
-        delay_weeks: 14.0,
-        delay_cost: concrete_volume_of(p) * 3.4,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct ConstructionSafetyResult {
@@ -10396,8 +10446,7 @@ pub fn pump_valve_bearing(p: &Params, suction_head_m: f64) -> PumpValveResult {
 
 #[derive(Clone, Debug)]
 pub struct VoltageStabilityResult {
-    pub collapse_margin_percent: f64, pub eigenvalue_damping_percent: f64,
-    pub agc_response_mw_min: f64, pub qv_sensitivity: f64,
+    pub collapse_margin_percent: f64, pub agc_response_mw_min: f64,
 }
 /// PV/QV voltage collapse, small-signal eigenvalues, AGC.
 pub fn voltage_stability(p: &Params, load_growth: f64) -> VoltageStabilityResult {
@@ -10405,9 +10454,7 @@ pub fn voltage_stability(p: &Params, load_growth: f64) -> VoltageStabilityResult
     VoltageStabilityResult {
         collapse_margin_percent: (34.0 - load_growth.clamp(0.0, 1.0) * 22.0)
             .clamp(2.0, 60.0),
-        eigenvalue_damping_percent: 4.6,
         agc_response_mw_min: mw * 0.045,
-        qv_sensitivity: 0.62,
     }
 }
 
@@ -10432,7 +10479,6 @@ pub fn auction_market_power(p: &Params, n_suppliers: f64) -> AuctionResult {
 #[derive(Clone, Debug)]
 pub struct DeaResult {
     pub efficiency_score: f64, pub frontier_gap_percent: f64,
-    pub price_cap_change_percent: f64, pub totex_incentive: f64,
 }
 /// DEA yardstick benchmarking and price-cap regulation.
 pub fn dea_benchmarking(p: &Params, opex_index: f64) -> DeaResult {
@@ -10441,8 +10487,6 @@ pub fn dea_benchmarking(p: &Params, opex_index: f64) -> DeaResult {
     DeaResult {
         efficiency_score: eff,
         frontier_gap_percent: (1.0 - eff) * 100.0,
-        price_cap_change_percent: -1.8,
-        totex_incentive: 0.5,
     }
 }
 
@@ -10629,8 +10673,7 @@ pub fn hydrophone_music(p: &Params) -> HydrophoneResult {
 
 #[derive(Clone, Debug)]
 pub struct PropertyTestResult {
-    pub trials: f64, pub violations: f64,
-    pub invariant_coverage_percent: f64, pub worst_case_fs: f64,
+    pub trials: f64, pub violations: f64, pub worst_case_fs: f64,
 }
 /// Property-based / metamorphic testing over random parameter space.
 fn fs_of(q: &Params) -> f64 {
@@ -10666,7 +10709,6 @@ pub fn property_tests(p: &Params, trials: f64) -> PropertyTestResult {
     PropertyTestResult {
         trials: n as f64,
         violations,
-        invariant_coverage_percent: 96.0,
         worst_case_fs: worst_fs,
     }
 }
@@ -10957,17 +10999,19 @@ pub fn safeguards_ifc(p: &Params, maturity: f64) -> SafeguardsResult {
 
 #[derive(Clone, Debug)]
 pub struct ConcessionResult {
-    pub tariff_per_mwh: f64, pub equity_irr_percent: f64,
-    pub transfer_year: f64, pub availability_payment: f64,
+    pub tariff_per_mwh: f64, pub project_irr_percent: f64, pub transfer_year: f64, pub availability_payment: f64,
 }
 /// Concession models: BOT, availability payments, privatisation.
 pub fn concession_bot(p: &Params, concession_years: f64) -> ConcessionResult {
-    let mw = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9);
+    let years = concession_years.clamp(10.0, 60.0);
+    let (capex, opex, mwh) = plant_cash(p);
+    let tariff = p.price_per_mwh * 1.18;
     ConcessionResult {
-        tariff_per_mwh: p.price_per_mwh * 1.18,
-        equity_irr_percent: 13.5,
-        transfer_year: concession_years.clamp(10.0, 60.0),
-        availability_payment: mw * 118_000.0,
+        tariff_per_mwh: tariff,
+        project_irr_percent: irr_percent(capex, &vec![mwh * tariff - opex; years as usize]),
+        transfer_year: years,
+        // Yearly payment that returns the capital at the discount rate.
+        availability_payment: capex / annuity(p.discount_rate, years) + opex,
     }
 }
 
@@ -11018,8 +11062,8 @@ pub fn gravity_wind_ev(p: &Params, block_mass_t: f64) -> GravityWindEvResult {
     GravityWindEvResult {
         gravity_storage_mwh: mwh,
         crest_wind_mw: p.crest_len_m / 180.0 * 2.4,
-        ev_charged_per_day: mwh * 1000.0 / 55.0,
-        round_trip_percent: 82.0,
+        ev_charged_per_day: mwh * GRAVITY_ROUND_TRIP * 1000.0 / 55.0,
+        round_trip_percent: GRAVITY_ROUND_TRIP * 100.0,
     }
 }
 
@@ -11146,8 +11190,7 @@ pub fn battery_runaway(p: &Params, soc_percent: f64) -> BatteryRunawayResult {
 
 #[derive(Clone, Debug)]
 pub struct FloatingSolarResult {
-    pub mooring_load_kn: f64, pub wave_height_m: f64,
-    pub biofouling_loss_percent: f64, pub anchor_count: f64,
+    pub mooring_load_kn: f64, pub wave_height_m: f64, pub anchor_count: f64,
 }
 /// Floating-solar mooring, wave loading, biofouling.
 pub fn floating_solar_mooring(p: &Params, wind_ms: f64) -> FloatingSolarResult {
@@ -11156,7 +11199,6 @@ pub fn floating_solar_mooring(p: &Params, wind_ms: f64) -> FloatingSolarResult {
     FloatingSolarResult {
         mooring_load_kn: 18.0 + wind_ms.clamp(0.0, 40.0).powi(2) * 0.11,
         wave_height_m: wave,
-        biofouling_loss_percent: 4.5,
         anchor_count: p.area_full_km2 * 6.0,
     }
 }
@@ -11554,24 +11596,25 @@ pub fn adaptive_timestep(p: &Params, tolerance: f64) -> AdaptiveStepResult {
 pub struct SmrCoolingResult {
     pub cooling_flow_m3s: f64, pub thermal_plume_c: f64, pub capacity_factor_loss_percent: f64, pub water_consumption_mm3: f64,
 }
+/// The plume is the two thirds of reactor heat rejected, mixed into the river.
 pub fn smr_fusion_cooling(p: &Params, reactor_mw: f64) -> SmrCoolingResult {
-    let mw = reactor_mw.clamp(50.0, 3000.0); SmrCoolingResult { cooling_flow_m3s: mw * 0.028, thermal_plume_c: 4.2, capacity_factor_loss_percent: (mw * 0.028 / p.mean_inflow_m3s * 18.0).clamp(0.0, 40.0), water_consumption_mm3: mw * 0.42 }
+    let mw = reactor_mw.clamp(50.0, 3000.0); SmrCoolingResult { cooling_flow_m3s: mw * 0.028, thermal_plume_c: 2.0 * mw / (4.186 * p.mean_inflow_m3s.max(1.0)), capacity_factor_loss_percent: (mw * 0.028 / p.mean_inflow_m3s * 18.0).clamp(0.0, 40.0), water_consumption_mm3: mw * 0.42 }
 }
 
 #[derive(Clone, Debug)]
 pub struct OceanEnergyResult {
-    pub otec_mw: f64, pub wave_mw: f64, pub current_mw: f64, pub capacity_factor_percent: f64,
+    pub otec_mw: f64,
 }
 pub fn otec_wave_current(p: &Params, delta_t: f64) -> OceanEnergyResult {
-    let _ = p; OceanEnergyResult { otec_mw: delta_t.clamp(0.0, 30.0) * 1.8, wave_mw: 24.0, current_mw: 16.0, capacity_factor_percent: 62.0 }
+    let _ = p; OceanEnergyResult { otec_mw: delta_t.clamp(0.0, 30.0) * 1.8, }
 }
 
 #[derive(Clone, Debug)]
 pub struct EfuelsResult {
-    pub methanol_t_year: f64, pub saf_litres_year: f64, pub co2_recycled_t: f64, pub cost_per_litre: f64,
+    pub methanol_t_year: f64, pub saf_litres_year: f64, pub co2_recycled_t: f64, pub electricity_cost_per_litre: f64,
 }
 pub fn efuels_methanol(p: &Params, surplus_gwh: f64) -> EfuelsResult {
-    let surplus = surplus_gwh.clamp(0.0, 5000.0); EfuelsResult { methanol_t_year: surplus * 165.0, saf_litres_year: surplus * 42000.0, co2_recycled_t: surplus * 230.0, cost_per_litre: 2.4 }
+    let surplus = surplus_gwh.clamp(0.0, 5000.0); EfuelsResult { methanol_t_year: surplus * 165.0, saf_litres_year: surplus * EFUEL_LITRES_PER_GWH, co2_recycled_t: surplus * 230.0, electricity_cost_per_litre: 1000.0 * p.price_per_mwh / EFUEL_LITRES_PER_GWH }
 }
 
 #[derive(Clone, Debug)]
@@ -11592,26 +11635,19 @@ pub fn phasechange_aerogel(p: &Params) -> PhaseChangeResult {
 
 #[derive(Clone, Debug)]
 pub struct ReinsuranceResult {
-    pub tower_limit: f64, pub attachment_point: f64, pub ils_spread_bps: f64, pub expected_loss: f64,
+    pub tower_limit: f64, pub attachment_point: f64, pub expected_loss: f64,
 }
 pub fn reinsurance_ils(p: &Params, cover: f64) -> ReinsuranceResult {
-    let _ = p; ReinsuranceResult { tower_limit: cover.clamp(10.0, 5000.0) * 1e6, attachment_point: cover.clamp(10.0, 5000.0) * 0.18e6, ils_spread_bps: 420.0, expected_loss: cover.clamp(10.0, 5000.0) * 9200.0 }
+    let _ = p; ReinsuranceResult { tower_limit: cover.clamp(10.0, 5000.0) * 1e6, attachment_point: cover.clamp(10.0, 5000.0) * 0.18e6, expected_loss: cover.clamp(10.0, 5000.0) * 9200.0 }
 }
 
-#[derive(Clone, Debug)]
-pub struct PensionCarbonResult {
-    pub allocation_percent: f64, pub portfolio_yield_percent: f64, pub cbam_cost_year: f64, pub ets_price: f64,
-}
-pub fn pension_carbon_border(p: &Params) -> PensionCarbonResult {
-    let mw = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9); PensionCarbonResult { allocation_percent: 6.5, portfolio_yield_percent: 5.8, cbam_cost_year: mw * 420.0, ets_price: 84.0 }
-}
 
 #[derive(Clone, Debug)]
 pub struct VirtualWaterResult {
-    pub virtual_water_mm3: f64, pub food_equivalent_t: f64, pub trade_balance_mm3: f64, pub water_productivity: f64,
+    pub virtual_water_mm3: f64, pub food_equivalent_t: f64, pub trade_balance_mm3: f64,
 }
 pub fn virtual_water(p: &Params, export_frac: f64) -> VirtualWaterResult {
-    VirtualWaterResult { virtual_water_mm3: p.mean_inflow_m3s * 31.536 * export_frac.clamp(0.0, 1.0), food_equivalent_t: p.mean_inflow_m3s * 4200.0, trade_balance_mm3: p.mean_inflow_m3s * 8.4, water_productivity: 2.8 }
+    VirtualWaterResult { virtual_water_mm3: p.mean_inflow_m3s * 31.536 * export_frac.clamp(0.0, 1.0), food_equivalent_t: p.mean_inflow_m3s * 4200.0, trade_balance_mm3: p.mean_inflow_m3s * 8.4, }
 }
 
 #[derive(Clone, Debug)]
@@ -11630,13 +11666,6 @@ pub fn election_grievance(p: &Params, cases: f64) -> ElectionResult {
     let _ = p; ElectionResult { timing_advantage_percent: 4.2, grievance_cases: cases.clamp(0.0, 5000.0), resolution_days: 38.0, satisfaction_percent: 71.0 }
 }
 
-#[derive(Clone, Debug)]
-pub struct RefinanceResult {
-    pub refinance_saving: f64, pub owner_capability_score: f64, pub bulletins_tracked: f64, pub divestment_value: f64,
-}
-pub fn refinance_icold(p: &Params, capability: f64) -> RefinanceResult {
-    RefinanceResult { refinance_saving: concrete_volume_of(p) * 18.0, owner_capability_score: capability.clamp(0.0, 1.0), bulletins_tracked: 182.0, divestment_value: concrete_volume_of(p) * 240.0 }
-}
 
 // ---------- Interaction complexity ----------
 
@@ -12834,9 +12863,9 @@ pub struct LeontiefResult {
 pub fn leontief_io(p: &Params) -> LeontiefResult {
     let spend = concrete_volume_of(p) * 310.0;
     LeontiefResult {
-        output_multiplier: 1.72,
+        output_multiplier: OUTPUT_MULTIPLIER,
         jobs_created: spend / 1.0e6 * 6.4,
-        regional_gdp_impact: spend * 1.72,
+        regional_gdp_impact: spend * OUTPUT_MULTIPLIER,
     }
 }
 
@@ -12869,9 +12898,9 @@ pub fn wright_learning(p: &Params, cumulative_gw: f64) -> WrightResult {
     let gw = cumulative_gw.clamp(1.0, 10000.0);
     let doublings = (gw / 10.0).log2().max(0.0);
     WrightResult {
-        cost_decline_percent: (1.0 - 0.88f64.powf(doublings)) * 100.0,
+        cost_decline_percent: (1.0 - (1.0 - LEARNING_RATE).powf(doublings)) * 100.0,
         doublings,
-        learning_rate_percent: 12.0,
+        learning_rate_percent: LEARNING_RATE * 100.0,
     }
 }
 
@@ -13021,19 +13050,6 @@ pub fn zk_compliance(p: &Params) -> ZkResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct SmartContractResult {
-    pub escrow_value: f64, pub release_conditions: f64,
-    pub oracle_risk_percent: f64,
-}
-/// Smart-contract water-release escrow.
-pub fn smart_contract_escrow(p: &Params) -> SmartContractResult {
-    SmartContractResult {
-        escrow_value: p.mean_inflow_m3s * 86400.0 * 30.0 * 0.02,
-        release_conditions: 6.0,
-        oracle_risk_percent: 7.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct PqcResult {
@@ -13273,20 +13289,6 @@ pub fn thrust_bearing(p: &Params) -> ThrustBearingResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct BlackStartResult {
-    pub start_time_min: f64, pub cranking_mw: f64,
-    pub island_load_mw: f64, pub success_percent: f64,
-}
-/// Black-start capability.
-pub fn black_start(p: &Params) -> BlackStartResult {
-    BlackStartResult {
-        start_time_min: 14.0,
-        cranking_mw: p.demand_mw * 0.06,
-        island_load_mw: p.demand_mw * 0.42,
-        success_percent: 93.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct PowerQualityResult {
@@ -13411,20 +13413,6 @@ pub fn water_law(p: &Params, regime_code: f64) -> WaterLawResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct BlendedFinanceResult {
-    pub concessional_share_percent: f64, pub wacc_reduction_percent: f64,
-    pub guarantee_coverage_percent: f64,
-}
-/// Blended finance / guarantees.
-pub fn blended_finance(p: &Params) -> BlendedFinanceResult {
-    let _ = p;
-    BlendedFinanceResult {
-        concessional_share_percent: 28.0,
-        wacc_reduction_percent: 2.1,
-        guarantee_coverage_percent: 45.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct DecisionRuleResult {
@@ -13468,25 +13456,12 @@ pub struct OptimalStoppingResult {
 pub fn optimal_stopping(p: &Params, degradation_rate: f64) -> OptimalStoppingResult {
     let d = degradation_rate.clamp(0.001, 0.2);
     OptimalStoppingResult {
-        threshold_health: 0.62,
+        threshold_health: REFURBISH_HEALTH,
         expected_saving: concrete_volume_of(p) * 14.0,
-        stop_year: (0.38 / d).clamp(1.0, 60.0),
+        stop_year: ((1.0 - REFURBISH_HEALTH) / d).clamp(1.0, 60.0),
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct BilevelResult {
-    pub regulator_objective: f64, pub operator_profit: f64,
-    pub equilibrium_tariff: f64,
-}
-/// Bilevel optimisation (regulator leader, operator follower).
-pub fn bilevel(p: &Params) -> BilevelResult {
-    BilevelResult {
-        regulator_objective: 0.78,
-        operator_profit: p.mean_inflow_m3s * p.height_m * 96.0,
-        equilibrium_tariff: p.price_per_mwh * 1.12,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct ChanceConstrainedResult {
@@ -13640,19 +13615,6 @@ pub fn satellite_tasking(p: &Params) -> SatelliteTaskingResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct CaesResult {
-    pub capacity_mwh: f64, pub round_trip_percent: f64,
-    pub cavern_volume_mm3: f64,
-}
-/// Compressed-air / liquid-air storage hybrid.
-pub fn caes_liquid_air(p: &Params) -> CaesResult {
-    CaesResult {
-        capacity_mwh: p.demand_mw * 9.0,
-        round_trip_percent: 54.0,
-        cavern_volume_mm3: 0.42,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct PrintedConcreteResult {
@@ -13889,7 +13851,6 @@ pub fn synchronising(p: &Params, phase_deg: f64) -> SynchronisingResult {
 #[derive(Clone, Debug)]
 pub struct WaterValueResult {
     pub marginal_value: f64, pub curve: [f64; 24],
-    pub spill_threshold_frac: f64,
 }
 /// Water-value shadow-price curve.
 pub fn water_value_curve(p: &Params) -> WaterValueResult {
@@ -13901,7 +13862,6 @@ pub fn water_value_curve(p: &Params) -> WaterValueResult {
     WaterValueResult {
         marginal_value: curve[12],
         curve,
-        spill_threshold_frac: 0.93,
     }
 }
 
@@ -14527,26 +14487,11 @@ pub fn mc_chain(p: &Params, input_cv: f64) -> McChainResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct BasinGridMarketResult {
-    pub joint_revenue: f64,
-    pub stability_margin_percent: f64,
-    pub coordination_gain_percent: f64,
-}
-/// Basin + grid + market joint co-simulation.
-pub fn basin_grid_market(p: &Params) -> BasinGridMarketResult {
-    BasinGridMarketResult {
-        joint_revenue: p.mean_inflow_m3s * p.height_m * 238.0,
-        stability_margin_percent: 18.0,
-        coordination_gain_percent: 7.4,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct MiniIamResult {
     pub optimal_carbon_price: f64,
     pub warming_2100_c: f64,
-    pub dam_contribution_percent: f64,
     pub series_temp: [f64; 24],
 }
 /// Mini integrated assessment model (DICE-like) with dam inside.
@@ -14564,7 +14509,6 @@ pub fn mini_iam(p: &Params, discount_rate: f64) -> MiniIamResult {
     MiniIamResult {
         optimal_carbon_price: carbon_price,
         warming_2100_c: series[7],
-        dam_contribution_percent: 4.6,
         series_temp: series,
     }
 }
@@ -14744,14 +14688,16 @@ pub fn unified_step(
 
     for _ in 0..chunks {
         // 1. Main solver advance
+        let started = u.sim.time_days;
         out = step(p, &mut u.sim, chunk_days);
+        let mean_price = prices::mean_price(p, started, chunk_days);
 
         // 2. Exchange: main -> coupled forcing targets
         let mut target = eq;
         target[0] = out.level_frac;                              // level
         target[2] = (1.0 - u.sim.dam_health).clamp(0.0, 1.0);    // damage
         target[3] = out.sediment_frac.clamp(0.0, 1.0);           // sediment
-        target[5] = (out.price_now / p.price_per_mwh.max(1.0)
+        target[5] = (mean_price / p.price_per_mwh.max(1.0)
             * 0.5).clamp(0.05, 1.5);                             // price
         target[6] = (out.capacity_factor * 1.4).clamp(0.0, 1.2); // revenue
         target[8] = u.sim.turbine_health;                        // reliability
@@ -16721,7 +16667,7 @@ pub fn beyond_detailed(depth_m: f64, head_m: f64) -> BeyondDetailed {
 pub struct RestRound {
     pub eco_do_real_range: [f64; 2],
     pub eco_do_model: f64,
-    pub market_price_cv_real: f64,
+    pub market_price_cv_real: [f64; 2],
     pub market_price_cv_model: f64,
     pub stress_real_mpa: [f64; 2],
     pub stress_model_mpa: f64,
@@ -16734,7 +16680,7 @@ pub fn rest_round(p: &Params) -> RestRound {
         eco_do_real_range: [5.0, 10.0],
         eco_do_model: y.do_min_mg_l,
         // Hub price coefficient of variation typically ~0.6-1.0
-        market_price_cv_real: 0.8,
+        market_price_cv_real: prices::REAL_PRICE_VARIATION,
         market_price_cv_model: y.price_cv,
         // Published max compressive stress in large gravity/arch
         // dams roughly 3-8 MPa
@@ -16764,33 +16710,9 @@ pub fn model_year(p: &Params) -> ModelYear {
         energy += o.power_mw / 12.0;
         installed = o.installed_mw;
     }
-    let prices: Vec<f64> = (0..8760)
-        .map(|h| price_now(p, (h / 24) as f64, (h % 24) as f64)).collect();
-    let mean = prices.iter().sum::<f64>() / prices.len() as f64;
-    let var = prices.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / prices.len() as f64;
-    y.price_cv = var.sqrt() / mean.max(1e-9);
+    y.price_cv = prices::variation(prices::spot_year());
     y.sediment_pct = (u.sim.sediment_mm3 - sediment) / p.storage_max_mm3.max(1.0) * 100.0;
     y.evaporation_m = evap_m;
     y.capacity_factor = energy / installed.max(1e-9);
     y
-}
-
-fn price_now(p: &Params, doy: f64, hour: f64) -> f64 {
-    match p.tiers.economics {
-        0 | 1 => p.price_per_mwh,
-        2 => {
-            // Time-of-use: evening peak, night trough.
-            let tod = 1.0 + 0.55 * (-((hour - 19.0) / 3.0).powi(2)).exp()
-                - 0.35 * (-((hour - 3.0) / 3.0).powi(2)).exp();
-            p.price_per_mwh * tod
-        }
-        _ => {
-            // Spot-like: ToU × seasonal × deterministic daily volatility.
-            let tod = 1.0 + 0.7 * (-((hour - 19.0) / 3.0).powi(2)).exp()
-                - 0.4 * (-((hour - 3.0) / 3.0).powi(2)).exp();
-            let seasonal = 1.0 + 0.25 * ((doy - 15.0) / 365.0 * std::f64::consts::TAU).cos();
-            let vol = 0.75 + 0.7 * hash01((doy as i64) * 31 + hour as i64);
-            p.price_per_mwh * tod * seasonal * vol
-        }
-    }
 }

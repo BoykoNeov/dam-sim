@@ -1631,7 +1631,6 @@ pub struct PortfolioTwin {
     pub robust_score: f64,
     pub budget_used_musd: f64,
     pub crew_used: f64,
-    pub pathway_years: [f64; 3],
     pub pathway_triggers: [f64; 3],
 }
 
@@ -1727,7 +1726,6 @@ pub fn portfolio_twin(
         robust_score: clamp(worst / expected.max(1e-9), 0.0, 1.0),
         budget_used_musd: spent,
         crew_used: crew,
-        pathway_years: [2.0, 6.0, 12.0],
         pathway_triggers: [
             health_after.iter().copied().fold(1.0, f64::min),
             worst / expected.max(1e-9),
