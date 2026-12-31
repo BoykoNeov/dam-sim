@@ -1,5 +1,11 @@
 # Detailed 3D dam wall (v1.6.0, 30 Dec 2026)
 
+> **Known bias of the wall card (31 Dec 2026):** its rock blocks are only as wide
+> upstream-downstream as the dam is thick. The same solver on the real shape of
+> Monticello Dam gives stresses 0.60 MPa off with such rock and 0.23 MPa with rock
+> one dam height wide, and 46% more crest movement. The labs that use the generic
+> wall still have the narrow rock. See VALIDATION_V2.md.
+
 Parametric double-curvature arch / gravity / arch-gravity wall in a
 V/U valley (profile exponent, abutment thickening, radius shrinking
 toward crest, upstream lean), meshed with 8-node hexahedra:
@@ -53,9 +59,11 @@ Detailed screening model, not design-code dam-safety analysis.
 - Fault plane (dip/offset controls): rock elements within 0.07H of
   the plane keep only fault_factor stiffness; slip estimated from
   fault-band shear stress, growing under dynamic load.
-- Modal dynamics: 8-shape Ritz basis (static shape first),
-  mass orthonormalisation with lumped mass incl. Westergaard added
-  water mass, projected stiffness, Jacobi eigen, modal Newmark
+- Modal dynamics: 16-shape Ritz basis (8 until 31 Dec 2026, which put the
+  higher frequencies up to a third too high), mass orthonormalisation with
+  lumped concrete mass and the mass of an incompressible reservoir (Laplace
+  equation on bricks, `reservoir.rs`; until 31 Dec 2026 Westergaard's
+  formula, which made the water too heavy), projected stiffness, Jacobi eigen, modal Newmark
   integration (dt 0.01 s) under a synthetic spectrum-shaped
   accelerogram scaled to PGA, modal damping control. Outputs modal
   frequencies, crown/base-shear/acceleration time series, peak
@@ -67,6 +75,9 @@ arch share 13%; coarse dynamics at PGA 0.25g: modes
 2.82/5.51/7.20/9.59/9.73/12.24 Hz, peak crown 64.0 mm,
 peak VM 9.5 MPa, fault slip ~3.8 mm. Mesh convergence with rock
 is slower (59.5 -> 54.7 -> 52.9 mm coarse to fine).
+These figures predate the change of water mass and basis. With the inputs of
+`scripts/lab-inputs.json` the lowest frequency went from 1.71 to 2.00 Hz and the
+earthquake peak of the crown from 148 to 133 mm; static results did not change.
 Limits: fault is a weakened band, not frictional contact/slip
 surface; dynamics is reduced-order modal, not nonlinear
 time-history FSI; accelerogram synthetic, not a recorded motion.

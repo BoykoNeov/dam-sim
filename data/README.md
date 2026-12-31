@@ -167,3 +167,27 @@ are not in this repository. Used by `crates/dam-core/src/published.rs`.
 - `dam-safety-steps.csv`: National Inventory of Dams, as above, high-hazard dams without
   associated structures. In time means the last inspection is no older than the dam's own
   interval plus three months on the date its record was updated.
+
+# Arch dams for testing the wall model (31 December 2026)
+
+Dimensions, material values, frequencies and stresses typed from these reports into
+`crates/dam-core/src/sites.rs` and `wall_check.rs`; the reports are not in this repository.
+Reports of U.S. agencies and of universities for the National Science Foundation; they
+state no licence, so only single figures are used. Retrieved 31 Dec 2026.
+
+- Monticello, shape: Bureau of Reclamation, Design of Arch Dams, 1977, figure C-7,
+  https://www.damtoolbox.org/images/3/3b/Design_of_Arch_Dams.pdf
+- Monticello, stresses: Y. Ghanaat, EADAP user's manual,
+  https://nehrpsearch.nist.gov/static/files/NSF/PB91212522.pdf. Read by eye off the
+  contour plots, good to about 0.05 MPa and a few percent of the height.
+- Monticello, frequencies: Dynamic reservoir interaction with Monticello Dam,
+  UCB/EERC-87/21, https://nehrpsearch.nist.gov/static/files/NSF/PB88179023.pdf
+- Morrow Point, shape: Hall and Chopra, UCB/EERC-80/39, table 8.1,
+  https://nehrpsearch.nist.gov/static/files/NSF/PB81152324.pdf
+- Morrow Point, frequencies without water: Fok and Chopra, UCB/EERC-85/07, table 5.1,
+  https://nehrpsearch.nist.gov/static/files/NSF/PB86139672.pdf
+- Morrow Point, measured: Duron and Hall, EERL 87-02, table 1,
+  https://nehrpsearch.nist.gov/static/files/NSF/PB89194435.pdf
+- Xiang Hong Dian: UCB/EERC-84/02, tables 3.4, 4.7 and 4.8,
+  https://nehrpsearch.nist.gov/static/files/NSF/PB84209402.pdf. The thickness is read off
+  a drawing.

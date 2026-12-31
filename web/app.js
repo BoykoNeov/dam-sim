@@ -7428,6 +7428,7 @@ const coreStarted = loadWasm().then(() => {
   card.innerHTML = `<h2>🧭 Validation+, live data & v1.1</h2>
     <div class="btnrow">
       <button id="restRoundBtn">🧭 Benchmark checks</button>
+      <button id="wallCheckBtn">🏔 3D wall on real dams</button>
       <button id="liveDataBtn">📡 Live data (USGS/Open-Meteo)</button>
       <button id="perfBtn">⏱ Frame budget</button>
     </div>
@@ -7449,6 +7450,24 @@ const coreStarted = loadWasm().then(() => {
       `hourly spot-price variation ${fmt(b[125],2)}, ${inside(b[125], b[123], b[124])} the ` +
       `${fmt(b[123],2)}–${fmt(b[124],2)} of German prices in 2019–2026; and the arch stress of Monticello ` +
       `Dam, ${fmt(b[129],1)} MPa here against ${fmt(b[128],1)} MPa in Reclamation's own analysis.`;
+  };
+  card.querySelector("#wallCheckBtn").onclick = async () => {
+    const hint = card.querySelector("#restHint");
+    hint.textContent = "Solving three real arch dams…";
+    const b = await labSolve("dam_wall_check", () => {});
+    const dams = ["Monticello", "Morrow Point", "Xiang Hong Dian"].map((name, d) => {
+      const o = 130 + 10 * d, n = b[o];
+      const list = from => b.slice(from, from + n).map(v => fmt(v,2)).join(", ");
+      return `${name} ${list(o + 1)} Hz here, ${list(o + 5)} Hz measured`;
+    });
+    hint.innerHTML = `Shape, stiffness and water level are the published ones; we adjusted none of them. The reports' authors did fit the stiffness of Monticello and Xiang Hong Dian to the measured frequencies. ` +
+      `<b>Stress, Monticello Dam:</b> ${fmt(b[121],2)} MPa off on average over ${fmt(b[120],0)} points ` +
+      `at the crown, against curves read off a published analysis. ` +
+      `<b>Natural frequencies:</b> ${dams.join("; ")}. Morrow Point's own report gets ` +
+      `${fmt(b[125],2)} and ${fmt(b[126],2)} Hz when it treats water as incompressible, as we do. ` +
+      `<b>Weak spot:</b> the wall card sets its dam on narrower rock blocks. On those Monticello's stresses ` +
+      `are ${fmt(b[122],2)} MPa off and its crest moves ${fmt(b[124],1)} mm instead of ${fmt(b[123],1)} mm, ` +
+      `so the wall card probably shows too much movement.`;
   };
   card.querySelector("#liveDataBtn").onclick = async () => {
     const hint = card.querySelector("#restHint");
@@ -8819,7 +8838,9 @@ const coreStarted = loadWasm().then(() => {
     <p class="hint">Parametric double-curvature wall in a V/U valley,
     hex8 finite elements, hydrostatic + self-weight + seepage pore
     pressure + thermal + seismic/Westergaard + ice + sediment loads,
-    contraction joints, creep and secant tensile damage. Drag to
+    contraction joints, creep and secant tensile damage. The rock blocks
+    are narrow, so it probably moves too much: on Monticello Dam such rock
+    adds almost half to the crest movement (button "3D wall on real dams"). Drag to
     orbit, scroll/pinch to zoom. Uses the main dam type/geometry
     controls above.</p>
     <canvas id="wall3dCanvas" width="920" height="520"

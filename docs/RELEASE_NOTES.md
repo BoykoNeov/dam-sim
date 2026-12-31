@@ -1,3 +1,16 @@
+# The 3D wall model tested on three real dams (31 December 2026)
+Button "3D wall on real dams"; details in docs/VALIDATION_V2.md.
+- **Stress:** 0.23 MPa off on average at the crown of Monticello Dam, where a published
+  analysis runs from -2.8 to +1.4 MPa. The foot is worst: 3.7 against 2.8 MPa.
+- **Natural frequencies:** Monticello within 5% of the measured ones, Xiang Hong Dian
+  within 9%, Morrow Point 2% and 8% (fine mesh). Only Morrow Point's stiffness
+  was not fitted to the measurements by the reports' authors.
+- **Corrected for every wall:** the water weighed too much in earthquakes, and the higher
+  frequencies were too high. Static results of the wall card are the same as before.
+- **Not corrected:** the wall card's rock blocks are too narrow, so it probably shows
+  too much movement; the same rock adds 46% to Monticello's crest movement.
+- The FMU was not rebuilt.
+
 # The last six labs with usable data are back (31 December 2026)
 In the card "Real records", all calculated from downloaded data (data/README.md):
 - **Drone survey:** seven or more ground markers bring the height error to 1.7 cm;

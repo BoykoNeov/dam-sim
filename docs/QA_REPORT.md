@@ -59,3 +59,8 @@ errors. The soil-moisture formula reproduces the station values published with t
 167 Rust reference tests plus 3 others, 941 WASM checks, 516 UI checks, 1,150 DOM
 smoke checks, 555 exports. The 6 new labs were pressed in Chromium without script
 errors. The drone error and the printed-concrete averages agree with the papers.
+
+## 3D wall model on real dams (31 Dec 2026)
+170 Rust reference tests plus 3 others, 952 WASM checks, 516 UI checks, 1,150 DOM
+smoke checks, 556 exports. The new button was pressed in Chromium without script
+errors; it takes about 10 seconds. The FMU was not rebuilt.

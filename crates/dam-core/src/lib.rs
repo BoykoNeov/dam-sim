@@ -31,6 +31,9 @@ pub mod v29;
 pub mod prices;
 pub mod published;
 pub mod records;
+pub mod sites;
+pub mod wall_check;
+mod reservoir;
 pub mod v30;
 pub mod wasm;
 
@@ -50,7 +53,8 @@ pub use transfer::{
     StateSpaceResult, TransferResult, COULEE_MONTHLY,
     COULEE_TAILWATER_FT,
 };
-pub use wall3d::{wall3d, Wall3dParams, Wall3dResult};
+pub use reservoir::flat_wall_water_force;
+pub use wall3d::{crown_face_stress, wall3d, Wall3dParams, Wall3dResult};
 pub use v30::{
     validation_summary, };
 pub use v29::{

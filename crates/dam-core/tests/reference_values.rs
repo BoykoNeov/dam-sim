@@ -2455,6 +2455,59 @@ fn rest_round_benchmarks() {
     assert!(ratio > 1.0 && ratio < 1.33, "ratio {ratio}");
 }
 
+// ---- 3D wall on real arch dams ----
+
+#[test]
+fn wall_stress_matches_monticello() {
+    use dam_core::wall_check::monticello_stress;
+    let (medium, fine, narrow) = std::thread::scope(|s| {
+        let (a, b) = (s.spawn(|| monticello_stress(2, true)), s.spawn(|| monticello_stress(3, true)));
+        let c = monticello_stress(2, false);
+        (a.join().unwrap(), b.join().unwrap(), c)
+    });
+    for (down, up, z, real, model) in &fine.points {
+        println!("{} {} {z:5.1} m {real:6.2} {model:6.2}", if *down { "down" } else { "up  " },
+            if *up { "vertical" } else { "arch    " });
+    }
+    println!("off {:.3} {:.3} narrow {:.3} MPa; crest {:.1} {:.1} narrow {:.1} mm", medium.off_mpa,
+        fine.off_mpa, narrow.off_mpa, medium.crest_mm, fine.crest_mm, narrow.crest_mm);
+    // The published stresses span -2.8 to +1.4 MPa.
+    assert!(medium.off_mpa < 0.30 && fine.off_mpa < 0.30);
+    assert!((medium.crest_mm / fine.crest_mm - 1.0).abs() < 0.05);
+    // The generic wall's narrow rock is known to be too soft.
+    assert!(narrow.off_mpa > 2.0 * medium.off_mpa && narrow.crest_mm > 1.3 * medium.crest_mm);
+}
+
+#[test]
+fn wall_frequencies_match_real_dams() {
+    use dam_core::wall_check::{frequencies, CALCULATED_EMPTY, MEASURED};
+    // Largest error allowed, set from the results: calculated and measured cases.
+    let check = |c: &dam_core::wall_check::Case, limit: f64| {
+        let f = frequencies(c, 3);
+        println!("{} water {:.0} m: model {f:.2?} published {:.2?}", c.dam.name, c.water_m, c.published_hz);
+        for (m, r) in f.iter().zip(c.published_hz) {
+            assert!((m / r - 1.0).abs() < limit, "{} {m} against {r}", c.dam.name);
+        }
+    };
+    std::thread::scope(|s| {
+        for c in &CALCULATED_EMPTY { s.spawn(move || check(c, 0.15)); }
+    });
+    std::thread::scope(|s| {
+        for c in &MEASURED { s.spawn(move || check(c, 0.15)); }
+    });
+}
+
+#[test]
+fn reservoir_mass_on_a_flat_wall() {
+    // A long straight wall: Westergaard's exact force for incompressible water
+    // is 0.543 rho a h^2 per metre.
+    let (na, nz, h, len) = (9, 13, 40.0, 400.0);
+    let force = dam_core::flat_wall_water_force(na, nz, h, len) / len;
+    let exact = 0.5428 * 1000.0 * h * h;
+    println!("water force {force:.0} exact {exact:.0}");
+    assert!((force / exact - 1.0).abs() < 0.03);
+}
+
 // ---- Credibility & co-simulation frontier ----
 
 #[test]

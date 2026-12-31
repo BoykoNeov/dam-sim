@@ -4435,6 +4435,28 @@ pub extern "C" fn dam_rest_round() {
     b[128] = r.monticello_published_mpa; b[129] = r.monticello_model_mpa;
 }
 
+/// Wall model against real arch dams. 120 stress points, 121 typical stress error,
+/// 122 the same on the generic wall's rock, 123 and 124 crest movement on both,
+/// 125-126 Morrow Point report's own model; from 130, per dam: count, model x4,
+/// published x4.
+#[no_mangle]
+pub extern "C" fn dam_wall_check() {
+    use crate::wall_check::*;
+    let (body, narrow) = (monticello_stress(2, true), monticello_stress(2, false));
+    let b = unsafe { &mut *(&raw mut OUTPUT) };
+    b[120] = body.points.len() as f64;
+    b[121] = body.off_mpa; b[122] = narrow.off_mpa;
+    b[123] = body.crest_mm; b[124] = narrow.crest_mm;
+    b[125..127].copy_from_slice(&MORROW_POINT_THEIR_MODEL_HZ);
+    for (d, case) in MEASURED.iter().enumerate() {
+        let n = case.published_hz.len();
+        let o = 130 + 10 * d;
+        b[o] = n as f64;
+        b[o + 1..o + 1 + n].copy_from_slice(&frequencies(case, 2));
+        b[o + 5..o + 5 + n].copy_from_slice(case.published_hz);
+    }
+}
+
 
 // ---- Credibility & co-simulation frontier ----
 // ABI: passport_index 1233 dimensionless input
@@ -5174,7 +5196,7 @@ fn read_wall_params(i: &[f64]) -> Wall3dParams {
         pga_g: if i[1464] > 0.0 { i[1464] } else { dflt.pga_g },
         dyn_duration_s: if i[1465] > 0.0 { i[1465] } else { dflt.dyn_duration_s },
         damping_ratio: if i[1466] > 0.0 { i[1466] } else { dflt.damping_ratio },
-        dyn_seed: dflt.dyn_seed, solver_pc: 3, graded_mesh: false,
+        dyn_seed: dflt.dyn_seed, solver_pc: 3, graded_mesh: false, site: None, rock_body: true,
     }
 }
 

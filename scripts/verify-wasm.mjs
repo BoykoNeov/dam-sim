@@ -455,6 +455,14 @@ for (const name of ["dam_unified_step","dam_unified_run"]) {
   ok(r[129] > r[128] && r[129] < 1.33 * r[128], `Monticello ${r[129]} vs ${r[128]}`);
 }
 {
+  const r = lab("dam_wall_check", {});
+  ok(r[120] === 31 && r[121] < 0.3 && r[122] > 2 * r[121],
+    `real dams: stress off ${r[121]} MPa, on narrow rock ${r[122]}`);
+  for (const o of [130, 140, 150]) for (let k = 0; k < r[o]; k++)
+    ok(Math.abs(r[o + 1 + k] / r[o + 5 + k] - 1) < 0.15,
+      `real dams: ${r[o + 1 + k]} Hz against ${r[o + 5 + k]}`);
+}
+{
   const r = lab("dam_credibility_passport", {1233:20});
   const json = new TextDecoder().decode(Uint8Array.from(
     r.slice(300, 300 + Math.round(r[128])), v => Math.round(v)));

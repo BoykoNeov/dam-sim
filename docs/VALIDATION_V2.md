@@ -35,6 +35,7 @@ Compared with real figures:
   inside. The spot model is fitted to the odd years. The even years, left out of
   the fit, average 0.63; their dearest 42% of hours average 1.52 times the mean,
   the model's 1.50. The merit-order market, not fitted, gives 0.50.
+- 3D wall model on three real arch dams: see "Wall model on real dams" below.
 - Arch stress of Monticello Dam: 4.8 MPa from our ring formula, 3.9 MPa (566 psi)
   in the Bureau of Reclamation's complete trial-load analysis, 23% too high. This
   is a rough comparison. Our formula gives the arch the whole water load; theirs
@@ -68,6 +69,47 @@ Sediment, evaporation and capacity factor (their earlier ranges had no source):
 - Capacity factor: the middle 90% of 595 U.S. hydro plants of 10 MW or more average
   0.15-0.68, median 0.38 (`data/hydro-capacity-factor-us-2005-2025.csv`).
 The last two ranges are wide, so being inside them is weak evidence.
+
+## Wall model on real dams (31 December 2026)
+Page button "3D wall on real dams"; `wall_check.rs`. Shapes, stiffness, density and
+water level are the published ones. Nothing was adjusted to make our model fit, but the
+solver was corrected after the first comparison (next list). Sources: `data/README.md`.
+
+Stress, Monticello Dam, weight and water, 31 points at the crown on both faces, against
+the contour plots of another program (EADAP), which run from -2.8 to +1.4 MPa:
+- Typical difference 0.23 MPa (medium mesh), 0.26 (fine).
+- Worst at the foot: downstream compression 3.7 MPa against 2.8, upstream tension
+  low on the face 0.5 against 1.0.
+
+Natural frequencies, Hz, fine mesh, model against published:
+- With water, measured on the dam. Monticello 3.15 / 3.54 / 4.60 / 5.75 against
+  3.12 / 3.55 / 4.70 / 6.00. Xiang Hong Dian 4.09 / 4.45 / 5.37 / 6.49 against
+  4.1 / 4.3 / 5.1 / 6.0. Morrow Point 3.19 / 3.37 against 2.95 / 3.30.
+- Without water, calculated by others. Monticello 3.81 / 4.14 / 5.26 / 6.46 against
+  3.85 / 4.24 / 5.47 / 6.69 (EACD-3D; ADAP gives 3.77 / 4.09 / 5.23 / 6.31). Xiang Hong
+  Dian 4.48 / 4.75 / 5.64 / 6.73 against 4.40 / 4.62 / 5.38 / 6.14. Morrow Point
+  3.57 / 3.97 against 3.42 / 3.91.
+- The stiffness of Monticello and Xiang Hong Dian was fitted by the reports' authors to
+  the measured frequencies with their own models, so these two test whether our model
+  agrees with theirs. Morrow Point's comes from drilled cores and is the only
+  independent one.
+- Morrow Point's report explains its low 2.95 Hz by the compressibility of water. Its own
+  model without that gives 3.30. Ours has none either, so its higher resonances (3.95,
+  5.40 Hz measured) are not compared; the third frequency here is 5.1 Hz.
+
+What the comparison changed:
+- Rock: the narrow blocks of the generic wall gave stresses 0.60 MPa off and 46% more
+  crest movement. Real dams now stand on rock one dam height wide. **The generic wall
+  of the wall card and the labs built on it still have the narrow blocks**: that
+  wall ends in high side faces for which the wider rock does not fit.
+- Water: Westergaard's formula gave 2.65 Hz for Monticello where 3.12 was measured. All
+  walls now carry the mass of an incompressible reservoir (within 1% of the exact
+  answer for a straight wall).
+- Higher frequencies were up to a third too high for lack of shape vectors (all walls).
+
+Left out: the static crest movement of Xiang Hong Dian, because its report does not
+make clear which stiffness the figure uses; Quan Shui, Techi and Flaming Gorge, for
+lack of a usable shape or results.
 
 ## Passport
 - 158 entries: 12 real-case, 46 benchmarked, 76 plausible,

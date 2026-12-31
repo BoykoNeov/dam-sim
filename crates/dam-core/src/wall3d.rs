@@ -17,6 +17,8 @@
 /// Share of the free thermal strain applied (calibrated vs Hoover seasonal).
 const THERMAL_FACTOR: f64 = 0.35;
 
+use crate::reservoir::AddedMass;
+use crate::sites::DamShape;
 use crate::{principal_stresses, DamType, Params};
 
 #[derive(Clone, Debug)]
@@ -47,6 +49,11 @@ pub struct Wall3dParams {
     pub dyn_seed: u64,
     pub solver_pc: usize,      // 0 Jacobi, 1 block, 2 block+deflation
     pub graded_mesh: bool,     // vertical grading toward base
+    /// A real dam instead of the generic shape; water and own weight only.
+    pub site: Option<&'static DamShape>,
+    /// With `site`: rock as a half disc one dam height deep around the contact
+    /// line, instead of the narrow columns of the generic wall.
+    pub rock_body: bool,
 }
 impl Default for Wall3dParams {
     fn default() -> Self {
@@ -60,6 +67,7 @@ impl Default for Wall3dParams {
             fault_offset: 0.15, fault_factor: 0.12,
             dyn_on: false, pga_g: 0.25, dyn_duration_s: 20.0,
             damping_ratio: 0.05, dyn_seed: 20261230, solver_pc: 3, graded_mesh: false,
+            site: None, rock_body: true,
         }
     }
 }
@@ -102,7 +110,7 @@ pub(crate) struct WallElem {
     pub fault: bool,
 }
 
-fn invert3(m: &[f64; 9]) -> [f64; 9] {
+pub(crate) fn invert3(m: &[f64; 9]) -> [f64; 9] {
     let det = m[0] * (m[4]*m[8] - m[5]*m[7])
         - m[1] * (m[3]*m[8] - m[5]*m[6])
         + m[2] * (m[3]*m[7] - m[4]*m[6]);
@@ -223,7 +231,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         _ => (25, 5, 17),
     };
     let nodes = na * nt * nz;
-    let height = p.height_m.max(5.0);
+    let height = w.site.map_or(p.height_m.max(5.0), |s| s.height());
     let gravity = p.dam_type == DamType::Gravity;
     let radius0 = if gravity { p.arch_radius_m.max(60.0) * 25.0 }
         else { p.arch_radius_m.max(40.0) };
@@ -234,7 +242,24 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
 
     // --- Geometry: valley profile, thickness taper, double curvature.
     let mut coords = vec![[0.0f64; 3]; nodes];
-    for ia in 0..na {
+    if let Some(site) = w.site {
+        let crest = site.at(height);
+        for ia in 0..na {
+            let deg = -crest.left_deg + (crest.left_deg + crest.right_deg)
+                * ia as f64 / (na - 1) as f64;
+            // The last strip keeps some height so its elements are not flat.
+            let z_base = site.rock_z(deg).min(height * 0.94);
+            for iz in 0..nz {
+                let z = z_base + iz as f64 / (nz - 1) as f64 * (height - z_base);
+                let [up, down] = site.faces(deg, z);
+                for it in 0..nt {
+                    let f = it as f64 / (nt - 1) as f64;
+                    coords[node_id(ia, it, iz)] = [up[0] + (down[0] - up[0]) * f,
+                        up[1] + (down[1] - up[1]) * f, z];
+                }
+            }
+        }
+    } else { for ia in 0..na {
         let u = ia as f64 / (na - 1) as f64;          // 0..1 across valley
         let side = (2.0 * u - 1.0).abs();             // 0 crown, 1 abutment
         // Valley floor rises toward abutments.
@@ -271,8 +296,9 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
                 ];
             }
         }
-    }
+    }}
 
+    let fan = w.site.is_some() && w.rock_on && w.rock_body;
     // --- Rock mass nodes: foundation layers below base + abutment
     // blocks beyond both ends (shared interface nodes with wall).
     let wall_nodes = nodes;
@@ -281,16 +307,35 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
     let mut abut_id = vec![vec![vec![vec![0usize; rock_layers]; nz]; nt]; 2];
     if w.rock_on {
         let depths = [0.20, 0.50, 0.95];
-        for ia in 0..na { for it in 0..nt {
+        if fan { for ia in 0..na {
+            // Rock as a half disc of one dam height around the contact line,
+            // square to it, the way the published models have it.
+            let mid = |ia: usize| [0, 1, 2].map(|k| 0.5 * (coords[node_id(ia, 0, 0)][k]
+                + coords[node_id(ia, nt - 1, 0)][k]));
+            let (a, b, c) = (mid(ia.max(1) - 1), mid((ia + 1).min(na - 1)), mid(ia));
+            let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
+            let len = dx.hypot(dz);
+            let out = [dz / len, -dx / len];
+            for it in 0..nt {
+                let base = coords[node_id(ia, it, 0)];
+                let (sin, cos) = (std::f64::consts::PI * it as f64 / (nt - 1) as f64).sin_cos();
+                let edge = [c[0] + height * sin * out[0], c[1] - height * cos,
+                    c[2] + height * sin * out[1]];
+                for (l, f) in [0.12, 0.4, 1.0].into_iter().enumerate() {
+                    fond_id[ia][it][l] = coords.len();
+                    coords.push([0, 1, 2].map(|k| base[k] + (edge[k] - base[k]) * f));
+                }
+            }
+        }} else { for ia in 0..na { for it in 0..nt {
             let base = coords[node_id(ia, it, 0)];
             for l in 0..rock_layers {
                 fond_id[ia][it][l] = coords.len();
                 coords.push([base[0] * (1.0 + 0.12 * (l + 1) as f64),
                              base[1], base[2] - depths[l] * height]);
             }
-        }}
+        }}}
         let offsets = [0.18, 0.45, 0.85];
-        for side in 0..2 {
+        if !fan { for side in 0..2 {
             let ia_end = if side == 0 { 0 } else { na - 1 };
             let sign = if side == 0 { -1.0 } else { 1.0 };
             for it in 0..nt { for iz in 0..nz {
@@ -301,7 +346,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
                                  base[1], base[2]]);
                 }
             }}
-        }
+        }}
     }
     let total_nodes = coords.len();
     let dof_total = total_nodes * 3;
@@ -349,6 +394,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
     for i in nodes..total_nodes {
         pore_kpa.push((water_z - coords[i][2]).max(0.0) * 9.81 * 0.55);
     }
+    if w.site.is_some() { pore_kpa.fill(0.0); }
 
     // --- Temperature field: seasonal through-thickness profile.
     let mut temp_c: Vec<f64> = (0..nodes).map(|i| {
@@ -427,7 +473,7 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
             }}
         }
         // Abutment elements.
-        for side in 0..2 {
+        for side in 0..if fan { 0 } else { 2 } {
             let ia_end = if side == 0 { 0 } else { na - 1 };
             for l in 0..rock_layers {
                 for it in 0..nt - 1 { for iz in 0..nz - 1 {
@@ -541,7 +587,8 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
                 f_body[3*c+1] += (rho_seismic * 9.81 * w.seismic_g.max(0.0)
                     - grad_p[1] * pore_fac) * n;
                 // Rock self-weight is largely in-situ equilibrated.
-                let grav_fac = if spec.rock { 0.30 } else { 1.0 };
+                let grav_fac = if !spec.rock { 1.0 }
+                    else if w.site.is_some() { 0.0 } else { 0.30 };
                 f_body[3*c+2] += (-rho_e * 9.81 * grav_fac
                     - grad_p[2] * pore_fac) * n;
             }
@@ -563,7 +610,6 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         .map(|e| e.nodes).collect();
     let fault_elements = elems.iter().filter(|e| e.fault).count();
 
-    let mut water_mass = vec![0.0f64; total_nodes];
     // --- Face loads: hydrostatic + Westergaard + sediment + ice.
     let mut uplift_mn = 0.0;
     for iz in 0..nz - 1 { for ia in 0..na - 1 {
@@ -593,10 +639,6 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         // Sediment: equivalent fluid 1.3 t/m3 lateral coefficient 0.4.
         let sed_depth = (w.sediment_m.max(0.0) - cen[2]).max(0.0);
         pressure += 0.4 * 1300.0 * 9.81 * sed_depth;
-        // Westergaard added mass, kg, lumped to the wetted face nodes.
-        for &n in &quad {
-            water_mass[n] += 0.875 * 1000.0 * (depth * water_z.max(1.0)).sqrt() * area / 4.0;
-        }
         let f = pressure * area / 4.0;
         for &n in &quad { for k in 0..3 {
             force[3 * n + k] += -normal[k] * f;
@@ -635,13 +677,14 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         let trib = (height / nz as f64) * (p.base_width_m / nt as f64);
         for k in 0..3 { spring[3 * id + k] += k_spring * trib / height * 0.8; }
     }}}
+    if fan { spring.fill(0.0); }
     if w.rock_on {
         // Far-field boundary springs on rock exterior.
         for ia in 0..na { for it in 0..nt {
             let id = fond_id[ia][it][rock_layers - 1];
-            for k in 0..3 { spring[3 * id + k] += k_spring * 2.2; }
+            for k in 0..3 { spring[3 * id + k] += k_spring * if fan { 1e4 } else { 2.2 }; }
         }}
-        for side in 0..2 { for it in 0..nt { for iz in 0..nz {
+        for side in 0..if fan { 0 } else { 2 } { for it in 0..nt { for iz in 0..nz {
             let id = abut_id[side][it][iz][rock_layers - 1];
             for k in 0..3 { spring[3 * id + k] += k_spring * 2.2; }
         }}}
@@ -894,10 +937,14 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         ((applied_y - reacted_y) / applied_y).abs()
     } else { 0.0 };
 
-    // Lumped nodal mass from element volumes (+ Westergaard added
-    // water mass on upstream wall nodes for dynamics).
+    // Lumped nodal mass from element volumes; the water moves with the
+    // upstream face as an incompressible fluid.
     // Rock is massless: it adds compliance without spurious rock modes.
-    let mut node_mass = water_mass;
+    let water = AddedMass::new(na, nz, water_z, |ia, iz| {
+        let n = node_id(ia, 0, iz);
+        (n, coords[n])
+    });
+    let mut node_mass = vec![0.0f64; total_nodes];
     for e in elems.iter().filter(|e| !e.rock) {
         for &n in &e.nodes { node_mass[n] += e.vol * rho_c / 8.0; }
     }
@@ -907,6 +954,9 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
         num += mechanical[i] * disp[i];
         den += node_mass[i / 3] * disp[i] * disp[i];
     }
+    let mut water_force = vec![0.0f64; dof_total];
+    water.add(&disp, &mut water_force);
+    den += disp.iter().zip(&water_force).map(|(d, f)| d * f).sum::<f64>();
     let first_freq_hz = if den > 0.0 && num > 0.0 {
         (num / den).sqrt() / (2.0 * std::f64::consts::PI)
     } else { 0.0 };
@@ -950,9 +1000,47 @@ pub fn wall3d(p: &Params, w: &Wall3dParams) -> Wall3dResult {
     };
     if w.dyn_on {
         run_dynamics(&mut result, &elems, &stiffness, &elem_damage,
-            &node_mass, &disp, &dmat, temp_mean, w, crown, ft);
+            &node_mass, &water, &disp, &dmat, temp_mean, w, crown, ft);
     }
     result
+}
+
+/// Stress on the upstream or downstream face at angle zero, MPa, tension
+/// positive: rows of [height, along the arch, up the face], base to crest.
+/// For undamaged walls without joints or temperature only.
+pub fn crown_face_stress(r: &Wall3dResult, w: &Wall3dParams, downstream: bool) -> Vec<[f64; 3]> {
+    let node = |ia: usize, it: usize, iz: usize| (iz * r.nt + it) * r.na + ia;
+    let it = if downstream { r.nt - 2 } else { 0 };
+    let ia = (0..r.na - 2).find(|&ia| r.coords[node(ia + 1, 0, r.nz - 1)][0] > 0.0)
+        .unwrap_or(r.na / 2);
+    let nu = 0.2;
+    let e = w.youngs_gpa * 1e3 * (1.0 - 0.55 * w.creep_factor);
+    let lambda = e * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
+    let mu = e / (2.0 * (1.0 + nu));
+    let mut dmat = [[0.0f64; 6]; 6];
+    for i in 0..3 {
+        dmat[i][..3].fill(lambda);
+        dmat[i][i] += 2.0 * mu;
+        dmat[i + 3][i + 3] = mu;
+    }
+    let disp: Vec<f64> = r.disp_mm.iter().flatten().map(|v| v / 1000.0).collect();
+    (0..r.nz - 1).map(|iz| {
+        let en = [node(ia, it, iz), node(ia + 1, it, iz), node(ia + 1, it + 1, iz),
+            node(ia, it + 1, iz), node(ia, it, iz + 1), node(ia + 1, it, iz + 1),
+            node(ia + 1, it + 1, iz + 1), node(ia, it + 1, iz + 1)];
+        let f = if downstream { [2, 3, 6, 7] } else { [0, 1, 4, 5] }.map(|k: usize| r.coords[en[k]]);
+        let x = 2.0 * (0.0 - 0.5 * (f[0][0] + f[1][0])) / (f[0][0] - f[1][0]).abs();
+        let s = elem_stress_at(&en, [x.clamp(-1.0, 1.0), if downstream { 1.0 } else { -1.0 }, 0.0],
+            &r.coords, &disp, &dmat);
+        let along = |a: [f64; 3], b: [f64; 3]| {
+            let d = [0, 1, 2].map(|k| b[k] - a[k]);
+            let l2 = d.iter().map(|v| v * v).sum::<f64>();
+            (s[0] * d[0] * d[0] + s[1] * d[1] * d[1] + s[2] * d[2] * d[2]
+                + 2.0 * (s[3] * d[0] * d[1] + s[4] * d[1] * d[2] + s[5] * d[2] * d[0])) / l2
+        };
+        let z = f.iter().map(|c| c[2]).sum::<f64>() / 4.0;
+        [z, along(f[0], f[1]), along(f[0], f[2])]
+    }).collect()
 }
 
 /// Undamaged elastic stress at the element centroid, D·(ε − ε_thermal).
@@ -973,16 +1061,24 @@ fn elem_centroid_stress(
     en: &[usize; 8], coords: &[[f64; 3]], disp: &[f64],
     dmat: &[[f64; 6]; 6],
 ) -> [f64; 6] {
+    elem_stress_at(en, [0.0; 3], coords, disp, dmat)
+}
+
+/// Stress (xx, yy, zz, xy, yz, zx) inside an element at natural coordinates
+/// `at`, each from -1 to 1: along the arch, upstream to downstream, upwards.
+fn elem_stress_at(
+    en: &[usize; 8], at: [f64; 3], coords: &[[f64; 3]], disp: &[f64],
+    dmat: &[[f64; 6]; 6],
+) -> [f64; 6] {
     let corner_signs = [
         (-1.,-1.,-1.),(1.,-1.,-1.),(1.,1.,-1.),(-1.,1.,-1.),
         (-1.,-1.,1.),(1.,-1.,1.),(1.,1.,1.),(-1.,1.,1.),
     ];
-    // Derivatives at centroid (0,0,0).
     let mut dn_dxi = [[0.0f64; 3]; 8];
     for c in 0..8 {
         let (sx, sy, sz) = corner_signs[c];
-        dn_dxi[c] = [0.125 * sx, 0.125 * sy, 0.125 * sz];
-        let _ = (sx, sy, sz);
+        let (x, y, z) = (1.0 + sx * at[0], 1.0 + sy * at[1], 1.0 + sz * at[2]);
+        dn_dxi[c] = [0.125 * sx * y * z, 0.125 * sy * x * z, 0.125 * sz * x * y];
     }
     let mut jac = [[0.0f64; 3]; 3];
     for c in 0..8 { for i in 0..3 { for j in 0..3 {
@@ -1031,7 +1127,7 @@ fn elem_centroid_stress(
 #[allow(clippy::too_many_arguments)]
 fn run_dynamics(
     result: &mut Wall3dResult, elems: &[WallElem], stiffness: &BlockMatrix,
-    elem_damage: &[f64], node_mass: &[f64], static_disp: &[f64],
+    elem_damage: &[f64], node_mass: &[f64], water: &AddedMass, static_disp: &[f64],
     dmat: &[[f64; 6]; 6], temp_mean: f64, w: &Wall3dParams,
     crown: usize, ft: f64,
 ) {
@@ -1044,9 +1140,13 @@ fn run_dynamics(
         x ^= x >> 31;
         (x >> 11) as f64 / (1u64 << 53) as f64
     };
-    let mass_dot = |a: &[f64], b: &[f64]| -> f64 {
-        (0..dof).map(|i| node_mass[i/3] * a[i] * b[i]).sum()
+    // Concrete and water together.
+    let inertia = |a: &[f64]| -> Vec<f64> {
+        let mut f: Vec<f64> = (0..dof).map(|i| node_mass[i / 3] * a[i]).collect();
+        water.add(a, &mut f);
+        f
     };
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
     // Load-dependent Ritz vectors (Wilson): the first two answer uniform
     // downstream and vertical ground motion, the rest come from inverse
     // iteration, so the subspace converges to the lowest excited modes.
@@ -1083,23 +1183,28 @@ fn run_dynamics(
         }
         x
     };
-    let nb = 8usize;
+    // With 8 vectors the fourth frequency came out a quarter too high; 16 give
+    // the same first five as 24.
+    let nb = 16usize;
     let mut phi: Vec<Vec<f64>> = Vec::new();
     for b in 0..nb {
-        let load: Vec<f64> = (0..dof).map(|i| node_mass[i / 3] * match b {
+        let load = inertia(&(0..dof).map(|i| match b {
             0 => if i % 3 == 1 { 1.0 } else { 0.0 },
             1 => if i % 3 == 2 { 1.0 } else { 0.0 },
             // Cross-valley motion seeds the antisymmetric family.
             2 => if i % 3 == 0 { 1.0 } else { 0.0 },
             _ => phi[b - 3][i],
-        }).collect();
+        }).collect::<Vec<f64>>());
         let mut v = solve(&load);
         // Mass-orthonormalise, twice for numerical orthogonality.
-        for _ in 0..2 { for q in &phi {
-            let coef = mass_dot(&v, q);
-            for i in 0..dof { v[i] -= coef * q[i]; }
-        }}
-        let norm = mass_dot(&v, &v).sqrt();
+        for _ in 0..2 {
+            let f = inertia(&v);
+            for q in &phi {
+                let coef = dot(&f, q);
+                for i in 0..dof { v[i] -= coef * q[i]; }
+            }
+        }
+        let norm = dot(&inertia(&v), &v).sqrt();
         if !(norm > 0.0) { break; }
         for x in &mut v { *x /= norm; }
         phi.push(v);
@@ -1138,8 +1243,8 @@ fn run_dynamics(
     }).collect();
     // Participation: downstream (y) + 0.5 vertical ground motion.
     let gamma: Vec<f64> = psi.iter().map(|mode| {
-        (0..total_nodes).map(|n| node_mass[n]
-            * (mode[3*n+1] + 0.5 * mode[3*n+2])).sum()
+        let f = inertia(mode);
+        (0..total_nodes).map(|n| f[3*n+1] + 0.5 * f[3*n+2]).sum()
     }).collect();
 
     // Synthetic accelerogram: filtered sinusoid sum, envelope, PGA scale.
