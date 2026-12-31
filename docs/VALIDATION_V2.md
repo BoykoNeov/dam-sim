@@ -16,7 +16,7 @@ Screening model; not design sign-off.
 - Reservoir geometry recalibrated V~h^2.6.
 - Concrete volume x1.01 of Hoover/Grand Coulee after valley
   factor calibration (broad-valley caveat).
-- Evaporation 1.6 vs Mead ~2.0 m/yr; sediment benchmarks.
+- Evaporation 1.34 vs 1.98 m/yr measured at Lake Mead; sediment benchmarks.
 
 ## 3D wall
 - Mesh convergence: Richardson extrapolated crown 48.2 mm,
@@ -55,8 +55,18 @@ oxygen below seven real dams (`data/oxygen-below-dams-usgs-2015-2024.csv`) falls
 to anywhere from 0 to 10.7 mg/L at its yearly lowest, so it cannot test the
 oxygen model without the details of each dam.
 
-The evidence scores still use ranges for sediment, evaporation and capacity
-factor that have no source recorded in this repository.
+Sediment, evaporation and capacity factor (their earlier ranges had no source):
+- Evaporation at Lake Mead: 1.34 m a year from our formula at the lake's mean air
+  temperature (21.8 C), 1.98 m measured from March 2010 to February 2012: 32% too
+  low. The formula knows only temperature and season, not how dry the air is. An
+  earlier check gave 1.6 m because it assumed 28 C.
+  U.S. Geological Survey, SIR 2013-5229, https://pubs.usgs.gov/sir/2013/5229/
+- Storage lost to sediment: the middle 90% of 211 U.S. reservoirs of 10,000
+  acre-feet or more lose 0-0.83% a year, median 0.14%
+  (`data/reservoir-storage-loss-ressed.csv`). Most surveys predate 1990.
+- Capacity factor: the middle 90% of 595 U.S. hydro plants of 10 MW or more average
+  0.15-0.68, median 0.38 (`data/hydro-capacity-factor-us-2005-2025.csv`).
+The last two ranges are wide, so being inside them is weak evidence.
 
 ## Passport
 - 158 entries: 12 real-case, 46 benchmarked, 76 plausible,

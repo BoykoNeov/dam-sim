@@ -283,9 +283,9 @@ Four event labs under the readouts, all computed in the Rust core:
   lift; dam-as-bridge + blue energy; disease ecology; mercury/invasives/
   HAB; wildfire + compound floods; ice/debris jams; resettlement;
   drone/ROV inspection; InSAR/fibre/acoustic monitoring;
-  ICOLD/Eurocode standards checker; storage LCOS; synthetic inertia/FCR;
+  storage LCOS; synthetic inertia/FCR;
   water-rights market + drought insurance + cat bond; circular economy/
-  printed segments; CRDT versioning/EIA pack/benchmarks, imperial toggle.
+  printed segments; CRDT versioning/benchmarks, imperial toggle.
 
 - **Ultimate frontier (all items, 29 Dec 2026)** — embankment/rockfill
   dam (Bishop slices, Terzaghi filter, riprap, liquefaction); buttress/
@@ -294,9 +294,8 @@ Four event labs under the readouts, all computed in the Rust core:
   incision; stilling-basin/flip-bucket/morning-glory/fuse-plug; gate
   downpull/vibration/intake vortex; anchor/buttress rehab; project
   finance (cash flow, equity return); asset
-  management; interbasin/district heat; SWOT/GRACE; fractal/EnKF; GP+
-  SHAP; deep-RL/QAOA/diffusion; metamaterials/lattice; deep time;
-  low-tech archive; strategic resilience. Exports: OpenFOAM, HEC-RAS,
+  management; interbasin/district heat; GRACE storage
+  error; fractal drought memory; deep time; strategic resilience. Exports: OpenFOAM, HEC-RAS,
   DXF, IFC, GeoJSON, Gmsh, FMI, Jupyter, papercraft, poster PNG, video
   WebM; worker/SIMD check, daily challenge + leaderboard, plugin
   gallery, voice control, colourblind palette, EN/ES/BG i18n.
@@ -304,11 +303,12 @@ Four event labs under the readouts, all computed in the Rust core:
 - **Post-ultimate (all items, 29 Dec 2026)** — tailings facility,
   levee/polder/storm-surge barrier, burrows/vegetation, public safety,
   lightning/hardening, drain clogging/AMD; DEM watershed D8 delineation
-  (real flow-accumulation algorithm, heatmap), viewshed/inundation,
-  model-trust V&V, generic Monte Carlo/tornado wrapper; value of
+  (real flow-accumulation algorithm, heatmap), inundation,
+  model-trust V&V, generic Monte Carlo
+  wrapper; value of
   information, human error probability, LCA/disclosure, 24/7 CFE/PPA,
-  adaptive licensing; THM/XFEM/MPM/LBM, neural-operator/GNN/transformer,
-  UHPC/TBM, crop/treatment/aquaculture; telemetry sizing, nearest-dam
+  adaptive licensing; THM/XFEM/MPM/LBM, TBM
+  advance, crop/treatment/aquaculture; telemetry sizing, nearest-dam
   GPS, curriculum/campaign, architecture studio. Product: Ctrl-K
   command palette over all labs, favourites, dashboard pins, equation
   explorer, Socratic tutor, lab JSON/CSV export, deep links, OSM and
@@ -323,7 +323,7 @@ Four event labs under the readouts, all computed in the Rust core:
   spectrum, transformer DGA/Duval, crack-detection CV (Sobel pipeline),
   NDWI/bathymetry, LiDAR ICP, inspection robots; energy extensions
   (DAC/desal/ammonia),
-  LOPA, regulator game, Hoover/Mars campaigns. Product: undo/redo,
+  LOPA, regulator game, Hoover campaign. Product: undo/redo,
   branches+diff, ECDSA-signed and AES-GCM-encrypted snapshots, lab
   profiler, accessibility audit, theme/focus/presentation/exam modes,
   achievements, Anki flashcards, glossary, dam atlas world map, SCADA
@@ -338,7 +338,7 @@ Four event labs under the readouts, all computed in the Rust core:
   first filling, concrete acceptance/NDT,
   construction safety, fitness/obsolescence; WFD
   status, species connectivity, distributional CBA, risk-perception
-  A/B, particle filter/data quality, IEC 62443/model cards. Product:
+  A/B, particle filter/data quality, model cards. Product:
   provenance graph, methods compendium + API reference exports, worked
   examples, exam generator, templates, currency/units, presence/
   comments/sign-off, performance budget, changelog, help search.
@@ -349,12 +349,11 @@ Four event labs under the readouts, all computed in the Rust core:
   DecompressionStream loader, section navigation, collapsible cards,
   chart data tables, offline queue, maintenance calendar export, and a
   DOM smoke test (`scripts/smoke-dom.mjs`). Labs: MCSA/EL CID, furan/DP,
-  modal analysis, GPR/half-cell, ADCP/unit hydrograph, pump/valve/
+  modal analysis, half-cell corrosion, unit hydrograph, pump/valve/
   bearing; voltage collapse/AGC, auction/market power, DEA benchmarking,
   geomagnetic GIC, balancing/totex; jellyfish/avalanche/iceberg,
-  thermokarst/fog, ice stupas/glaciers, bathing/Legionella/slalom,
-  salinisation/canals; ancient dams, prestige/protest, press/data
-  story, hydrophone music. Terminology EN/ES/BG, press-release
+  thermokarst, ice stupas, bathing/Legionella/slalom,
+  salinisation; prestige/protest, water organ pipe. Terminology EN/ES/BG, press-release
   generator, WebAudio soundscape.
 
 - **Trans-meta-ultimate (all items, 29 Dec 2026)** — property/
@@ -362,11 +361,10 @@ Four event labs under the readouts, all computed in the Rust core:
   convergence-order study (observed order ~1.98, Richardson),
   interval/fuzzy/Dempster-Shafer, symbolic regression rediscovering
   F ∝ H², LQR/H∞ governor, EKF/UKF/FDI, wavelet
-  denoising, fuzzy/sliding gate control; gabion/timber/asphalt-core/
-  geomembrane dams, sulfate/DEF, internal-erosion modes, PSHA/
+  denoising, fuzzy/sliding gate control; gabion check dams, sulfate/DEF, internal-erosion modes, PSHA/
   aftershocks, tsunami/dust/heatwave; powerhouse fire/hydrogen,
   operator fatigue, IFC safeguards, BOT concessions, boomtown;
-  pollinator/bat/swift habitat, gravity storage/crest wind/EV,
+  gravity storage/crest wind/EV,
   wastewater reuse, tunnel/cable-car. Haiku generator, night-sky
   canvas, photo viewpoints, embed code + share tile.
 
@@ -374,10 +372,9 @@ Four event labs under the readouts, all computed in the Rust core:
   cooling/seal oil, XLPE cable, GIS partial discharge, battery thermal
   runaway, floating-solar mooring; CPT/Vs30/Hoek-Brown, inclinometer/
   slope radar, concrete cores/petrography, steel UT/bolts, bedload/
-  turbidity, PIT/hydroacoustic, microplastics/PFAS/geosmin; radar QPE/
-  GPM, quantile mapping, baseflow/recession, bank storage/bubblers,
-  drought contingency; debate/peer review, oral history/place names,
-  blue space/heat refuge, crest sport, Europa/asteroid/ethics.
+  turbidity, microplastics/PFAS/geosmin; quantile mapping, baseflow, bank storage/bubblers,
+  drought contingency; debate/peer review,
+  blue space/heat refuge, crest sport, Europa hydropower.
   Product: real QR encoder (byte mode, ECC M, v1-10, Reed-Solomon
   self-check), ES/BG title i18n, reduced motion/font scaling,
   keyboard overlay, CSV import wizard, snapshot schema migration,
@@ -386,10 +383,10 @@ Four event labs under the readouts, all computed in the Rust core:
 - **Hyper-meta (all items, 29 Dec 2026)** — cofferdam/river closure,
   problem soils, fault rupture, meander/
   floodplain, rockfall/smoke; GUM uncertainty, cosmic-ray
-  SEU, photogrammetry/thermal, inspection robots, BIM 5D/COBie,
-  CMA-ES/DE, adaptive timestepping; SMR/fusion cooling, OTEC/wave/
-  current, e-fuels, bacterial/graphene concrete; reinsurance, virtual water,
-  climate migration, election/grievance.
+  SEU, BIM quantity
+  takeoff, adaptive timestepping; SMR/fusion cooling, OTEC/wave/
+  current, e-fuels, stronger concrete; reinsurance, virtual water,
+  climate migration.
   Product: projection-mapping show, citation/preregistration,
   replication pack, synthetic data/dictionary, SSO/API/billing
   mocks, A/B framework, in-browser JS unit tests, quickstart/video
@@ -403,7 +400,7 @@ Four event labs under the readouts, all computed in the Rust core:
   gate, ice->cascade; feedback-loop gains, hysteresis, tipping
   early-warning, delay dynamics, regime map; infrastructure/
   financial/ecological cascades, compound events with carryover;
-  Sobol interactions, causal-loop diagram, system dynamics,
+  Sobol interactions, system dynamics,
   institutional agents, multi-timescale ensemble. Input buffer
   widened to 2048 slots.
 
@@ -413,12 +410,11 @@ Four event labs under the readouts, all computed in the Rust core:
   write-back, repair, scenario timeline, counterfactual twin;
   NPZ biogeochemistry, food web, schistosomiasis, sediment-vegetation
   feedback, reservoir-atmosphere, river-aquifer-floodplain;
-  bifurcation/Lyapunov, transfer entropy/Granger, DMD/Koopman,
-  SINDy/neural-ODE, self-organised criticality, river-network
-  topology; levee effect, rebound/Jevons, panarchy,
+  bifurcation/Lyapunov, transfer entropy/Granger,
+  SINDy equation finding, self-organised criticality, river order; levee effect, rebound/Jevons, panarchy,
   behavioural biases, evolutionary cooperation, mean-field game,
-  principal-agent; viability, control-barrier filter, reachability,
-  temporal-logic verification, conformal prediction, DRO,
+  principal-agent; control-barrier filter, reachability,
+  conformal prediction, DRO,
   adversarial forecasts, muon tomography, DAS sensing.
 
 - **All-of-it round (29 Dec 2026)** — four more living-simulation
@@ -426,9 +422,7 @@ Four event labs under the readouts, all computed in the Rust core:
   and state-of-project exports; rainflow/Miner fatigue, exergy,
   Leontief IO, hedonic pricing, Wright learning, bullwhip, maintenance
   queueing, Bass diffusion, material flow, gravity model, citizens'
-  assembly, federated learning, ZK compliance,
-  post-quantum migration, active-learning sensors, POD ROM,
-  echo-state forecast, quantum gravimetry.
+  assembly, federated learning, active-learning sensors, POD ROM.
 
 - **Beyond-all-of-it round (29 Dec 2026)** — time-travel branching
   from snapshot ring, history replay, operator shift simulator,
@@ -439,31 +433,25 @@ Four event labs under the readouts, all computed in the Rust core:
   thrust bearing, power quality; ORDC scarcity, CfD,
   negative prices, VPP, lifeline tariffs, water-law regimes,
   decision rules; bandits, optimal stopping,
-  chance-constrained, Mann-Kendall, peridynamics, cellular automata;
-  SBOM, satellite tasking, printed concrete,
-  misconception diagnostics, eye-gaze access.
+  chance-constrained, Mann-Kendall, peridynamics, cellular automata.
 
 - **Post-beyond round (30 Dec 2026)** — Saint-Venant routing,
   Glen glacier flow, snow drought/blocking, cyclic liquefaction,
   bank erosion; Paris-law crack, vibration zones, governor deadband,
   STATCOM, HVDC, synchronising, water-value curve, energy+reserve
-  co-optimisation; gravel/wood/trap-and-haul, removal recovery,
-  solastalgia, EJ mapping, non-use values, Ostrom checker;
-  polynomial chaos, QMC, Bayesian optimisation, cross-entropy,
+  co-optimisation; gravel augmentation, removal recovery, non-use values, Ostrom checker;
+  polynomial chaos, QMC, cross-entropy,
   Smith predictor, Natech/dragon-king; branching
   narrative, audio tour, design voting, generative data art,
-  virtual field trip, lab notebook, theme builder; cosmic-ray
-  neutrons, eddy covariance, ASV bathymetry, LC3/biochar.
+  virtual field trip, lab notebook, theme builder; eddy covariance.
 
 - **Integration round (30 Dec 2026)** — shared coupled state in the
   live simulation (damage/ecology/pressure/reliability evolving and
   propagating), coupled traffic-light dashboard, node-graph coupling
   editor; 12-variable coupled ODE mega-model (RK4, monthly, 10 yr)
   with phase portrait, Jacobian eigenvalue stability, impulse
-  responses, event propagation, loop activation; causal learning,
-  mediation, Monte Carlo through chains; basin+grid+market joint
-  co-simulation, mini-IAM, closed-loop agent-physics, coupled RL,
-  MPC with eco constraints, tipping cascade.
+  responses, event propagation, loop activation; Monte Carlo through chains; basin+grid+market joint
+  co-simulation, mini-IAM, closed-loop agent-physics, MPC with eco constraints, tipping cascade.
 
 - **Single integrated solver (30 Dec 2026)** — master state merging
   main-loop State with the 12-variable coupled system, advanced by
@@ -546,7 +534,8 @@ Four event labs under the readouts, all computed in the Rust core:
   and Grand Coulee x1.8, so valley-shape factors were calibrated
   (arch-gravity 0.62->0.28, gravity 0.78->0.43, arch 0.72->0.40),
   bringing both within ~2% of real volumes; capex/carbon follow;
-  desert evaporation model 1.6 m/yr vs Lake Mead measured ~2.0;
+  Lake Mead evaporation model 1.34 m/yr vs 1.98 measured (the 1.6
+  given here before assumed 28 C; the lake averages 21.8 C);
   sediment storage-loss benchmarks Mead 0.13%/yr, Three Gorges
   0.22%/yr, global median 0.53%/yr.
 
@@ -657,11 +646,11 @@ Four event labs under the readouts, all computed in the Rust core:
   thin dam correctly failing its sliding check, tier-direction checks
   (frictionless ≥ Darcy power; hill chart penalises part load), economics and
   wear behaviour, and year-long single-step stability.
-- `scripts/verify-wasm.mjs`: 976 headless checks
-- `scripts/audit-labs.mjs --check`: every typed-in lab output is marked "†" on the page
+- `scripts/verify-wasm.mjs`: 910 headless checks
+- `scripts/audit-labs.mjs --check`: no lab output is a typed-in number (any new one is marked "†" on the page)
 - `scripts/verify-ui.mjs`: 516 checks (state codec round-trip, hostile-payload cleaning, experience wiring) driving the real WASM ABI
   exactly as the UI does, plus DOM-id wiring and JS parse checks.
-- `scripts/smoke-dom.mjs`: 1,163 static checks, including repeated ids,
+- `scripts/smoke-dom.mjs`: 1,143 static checks, including repeated ids,
   functions and default inputs, and that the page writes every lab input
   slot the core reads.
 - The page was also opened in headless Chromium and every button pressed;

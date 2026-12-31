@@ -30,3 +30,10 @@ page. The changed labs were also run in Chromium without script errors.
 smoke checks, 568 exports. 294 typed-in lab outputs remain marked on the
 page. The changed labs were also run in Chromium without script errors.
 The FMU was not rebuilt.
+
+## Lab clean-up, last batch: ecology, society, AI and the rest (31 Dec 2026)
+155 Rust reference tests, 910 WASM checks, 516 UI checks, 1,143 DOM smoke
+checks, 528 exports. No typed-in lab outputs remain; 33 assumptions are named in
+the code. The audit finds typed-in numbers, not hand-chosen factors inside
+formulas. The changed labs were also run in Chromium without script errors.
+The FMU was not rebuilt.

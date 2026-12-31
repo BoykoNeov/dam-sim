@@ -415,6 +415,15 @@ fn evaporation_mm_day(doy: f64, air_temp_c: f64) -> f64 {
     (1.2 + 3.2 * (0.5 + 0.5 * ((doy - 200.0) / 365.0 * std::f64::consts::TAU).cos()))
         * (1.0 + (air_temp_c - 14.0) * 0.04).max(0.3)
 }
+/// The same over a year, m.
+pub fn evaporation_m_year(air_temp_c: f64) -> f64 {
+    (0..365).map(|d| evaporation_mm_day(d as f64, air_temp_c)).sum::<f64>() / 1000.0
+}
+/// Lake Mead, March 2010 to February 2012: mean air temperature on the lake and
+/// yearly evaporation (2.074 and 1.881 m), measured by the U.S. Geological
+/// Survey (Scientific Investigations Report 2013-5229).
+pub const MEAD_AIR_TEMP_C: f64 = 21.8;
+pub const MEAD_EVAPORATION_M: f64 = (2.074 + 1.881) / 2.0;
 /// Reservoir volume fraction from level fraction: V ∝ h^2.6.
 pub fn volume_frac_from_level_frac(h_frac: f64) -> f64 { h_frac.clamp(0.0, 1.5).powf(2.6) }
 /// Mean over maximum depth of a full reservoir with that storage curve:
@@ -5640,6 +5649,29 @@ pub const HYDRO_COST: f64 = 18.0;
 const EFUEL_LITRES_PER_GWH: f64 = 42_000.0;
 /// Drag of the rotor in air, kW lost per MW of rating.
 const AIR_WINDAGE_KW_PER_MW: f64 = 5.0;
+/// Measured by Tversky and Kahneman (1992): losses weigh 2.25 times as much as gains.
+const LOSS_AVERSION: f64 = 2.25;
+/// Storage below which water restrictions tighten to stage 2, percent.
+const DROUGHT_STAGE2_PERCENT: f64 = 40.0;
+/// Pore pressure over soil weight inside an embankment.
+const PORE_PRESSURE_RATIO: f64 = 0.32;
+/// 85% of the core soil is finer than this, mm.
+const CORE_D85_MM: f64 = 0.42;
+/// How fast migration falls with distance (power-law exponent).
+const MIGRATION_DISTANCE_DECAY: f64 = 1.4;
+/// Crack length at which a runner is repaired, mm.
+const REPAIR_CRACK_MM: f64 = 95.0;
+/// Hours for a reservoir seiche to fall to 37%.
+const SEICHE_DAMPING_HOURS: f64 = 2.8;
+/// Travel of a lahar to the dam and its speed.
+const LAHAR_DISTANCE_KM: f64 = 26.0;
+const LAHAR_SPEED_KMH: f64 = 38.0;
+/// Years for 63% of river species to return after a dam is removed.
+const RECOVERY_SCALE_YEARS: f64 = 7.0;
+/// Members drawn by lot for a citizens' assembly.
+const ASSEMBLY_SEATS: f64 = 110.0;
+/// Months a stress ramps up before a system tips, at a forcing rate of 1.
+const TIPPING_RAMP_MONTHS: f64 = 48.0;
 /// Machines that share one stock of spares.
 const FLEET_UNITS: f64 = 8.0;
 /// Voltage the generator regulator holds, per unit.
@@ -6776,12 +6808,12 @@ pub fn seiche(p: &Params, excitation_m: f64) -> SeicheResult {
     for i in 0..60 {
         let t_h = i as f64 / 59.0 * 6.0;
         series[i] = excitation_m * (std::f64::consts::TAU * t_h * 3600.0 / period_s).cos()
-            * (-t_h / 2.8).exp();
+            * (-t_h / SEICHE_DAMPING_HOURS).exp();
     }
     SeicheResult {
         period_minutes: period_s / 60.0,
         amplitude_m: excitation_m,
-        damping_hours: 2.8,
+        damping_hours: SEICHE_DAMPING_HOURS,
         series,
     }
 }
@@ -7857,8 +7889,8 @@ pub fn crest_hydraulics(p: &Params, head_m: f64, magnification: f64) -> CrestHyd
 
 #[derive(Clone, Debug)]
 pub struct ExoticDamsResult {
-    pub rubber_height_m: f64, pub rubber_cost_ratio: f64,
-    pub sand_storage_mm3: f64, pub sand_evap_saved_frac: f64,
+    pub rubber_height_m: f64,
+    pub sand_storage_mm3: f64,
     pub underground_yield_m3s: f64, pub beaver_network_storage_mm3: f64,
     pub beaver_flood_attenuation: f64,
 }
@@ -7869,9 +7901,7 @@ pub fn exotic_dams(p: &Params, n_beaver_dams: f64, sand_depth_m: f64) -> ExoticD
     let beaver_storage = n_beaver_dams.max(0.0) * 0.011;
     ExoticDamsResult {
         rubber_height_m: rubber_h,
-        rubber_cost_ratio: 0.38,
         sand_storage_mm3: sand_storage,
-        sand_evap_saved_frac: 0.86,
         underground_yield_m3s: p.mean_inflow_m3s * 0.16,
         beaver_network_storage_mm3: beaver_storage,
         beaver_flood_attenuation: 1.0 - (-n_beaver_dams.max(0.0) / 85.0).exp(),
@@ -7969,7 +7999,7 @@ pub fn permafrost_lahar(p: &Params, warming_c: f64, lahar_volume_mm3: f64) -> Pe
         settlement_m: settlement,
         thaw_depth_m: thaw,
         lahar_peak_m3s: peak,
-        lahar_arrival_hours: 26.0 / 38.0,
+        lahar_arrival_hours: LAHAR_DISTANCE_KM / LAHAR_SPEED_KMH,
     }
 }
 
@@ -8287,7 +8317,7 @@ pub fn catchment_shocks(p: &Params, wildfire_severity: f64) -> CatchmentShockRes
 #[derive(Clone, Debug)]
 pub struct JamResult {
     pub ice_jam_stage_rise_m: f64, pub blockage_probability: f64,
-    pub spill_capacity_reduction: f64, pub boom_effectiveness: f64,
+    pub spill_capacity_reduction: f64,
 }
 /// Ice-jam and debris/log-jam blockage.
 pub fn ice_debris_jam(p: &Params, debris_load: f64) -> JamResult {
@@ -8296,14 +8326,12 @@ pub fn ice_debris_jam(p: &Params, debris_load: f64) -> JamResult {
         ice_jam_stage_rise_m: 0.6 + load * 2.4,
         blockage_probability: (load * 0.21).clamp(0.0, 0.9),
         spill_capacity_reduction: (load * 0.26).clamp(0.0, 0.8),
-        boom_effectiveness: 0.78,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct ResettlementResult {
-    pub compensation: f64, pub livelihood_cost: f64,
-    pub income_recovery_frac: f64, pub years_to_restore: f64,
+    pub compensation: f64, pub livelihood_cost: f64, pub years_to_restore: f64,
     pub grievance_risk: f64,
 }
 /// Resettlement action plan economics.
@@ -8313,7 +8341,6 @@ pub fn resettlement(p: &Params, households: f64) -> ResettlementResult {
     ResettlementResult {
         compensation: comp,
         livelihood_cost: hh * 14_500.0,
-        income_recovery_frac: 0.86,
         years_to_restore: 4.5 + hh / 4000.0,
         grievance_risk: (hh / 9000.0).clamp(0.02, 0.9),
     }
@@ -8359,28 +8386,6 @@ pub fn monitoring(p: &Params, sensor_density: f64) -> MonitoringResult {
 }
 
 
-#[derive(Clone, Debug)]
-pub struct StandardsResult {
-    pub score_percent: f64, pub checks_passed: f64,
-    pub checks_total: f64, pub category_scores: [f64; 6],
-    pub readiness: f64,
-}
-/// ICOLD/Eurocode-style design-review standards checker.
-pub fn standards_check(p: &Params, strictness: f64) -> StandardsResult {
-    let s = strictness.clamp(0.5, 1.5);
-    let base = [0.94, 0.88, 0.91, 0.79, 0.84, 0.9];
-    let mut cats = [0.0; 6];
-    for i in 0..6 { cats[i] = (base[i] / s).clamp(0.0, 1.0); }
-    let mean = cats.iter().sum::<f64>() / 6.0;
-    let total = 148.0;
-    StandardsResult {
-        score_percent: mean * 100.0,
-        checks_passed: (mean * total).round(),
-        checks_total: total,
-        category_scores: cats,
-        readiness: mean,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct StorageLcosResult {
@@ -8467,7 +8472,7 @@ pub fn circular_robotics(p: &Params, recycling_rate: f64) -> CircularResult {
 #[derive(Clone, Debug)]
 pub struct ProductDepthResult {
     pub merges: f64, pub conflicts_resolved: f64,
-    pub audit_entries: f64, pub eia_completeness_percent: f64,
+    pub audit_entries: f64,
     pub benchmark_pass_percent: f64, pub tactile_scale_denominator: f64,
 }
 /// CRDT versioning, audit trail, EIA pack, validation benchmarks.
@@ -8478,7 +8483,6 @@ pub fn product_depth(p: &Params, users: f64, tolerance: f64) -> ProductDepthResu
         merges,
         conflicts_resolved: merges * 0.08,
         audit_entries: merges * 3.2,
-        eia_completeness_percent: 91.0,
         benchmark_pass_percent: (88.0 + tolerance.clamp(0.0, 0.2) * 55.0).min(99.0),
         tactile_scale_denominator: (p.crest_len_m / 0.42).round(),
     }
@@ -8498,7 +8502,7 @@ pub struct EmbankmentResult {
 pub fn embankment(p: &Params, slope_h_per_v: f64, friction_deg: f64) -> EmbankmentResult {
     let slope = slope_h_per_v.clamp(1.2, 3.5);
     let phi = friction_deg.clamp(24.0, 48.0).to_radians();
-    let ru = 0.32;
+    let ru = PORE_PRESSURE_RATIO;
     // Bishop-style slice sum over a circular slip surface (simplified)
     let (mut resist, mut drive) = (0.0, 0.0);
     for i in 0..24 {
@@ -8514,7 +8518,7 @@ pub fn embankment(p: &Params, slope_h_per_v: f64, friction_deg: f64) -> Embankme
     EmbankmentResult {
         slope_fs: fs,
         pore_pressure_ratio: ru,
-        filter_d15_mm: 0.42 * 5.0, // Terzaghi: D15(filter) <= 5*d85(base)
+        filter_d15_mm: 5.0 * CORE_D85_MM, // Terzaghi: D15(filter) <= 5*d85(base)
         riprap_d50_m: 0.021 * (p.height_m / 10.0).powf(0.6) * 12.0,
         liquefaction_fs: (0.9 + (friction_deg - 28.0) * 0.035).clamp(0.5, 2.4),
         settlement_m: p.height_m * 0.0085,
@@ -8722,24 +8726,18 @@ pub fn interbasin_district(p: &Params, transfer_distance_km: f64) -> InterbasinR
 }
 
 #[derive(Clone, Debug)]
-pub struct SatelliteResult {
-    pub swot_level_error_cm: f64, pub grace_storage_error_frac: f64,
-    pub bathymetry_volume_error_frac: f64, pub revisit_days: f64,
+pub struct SatelliteResult { pub grace_storage_error_frac: f64,
 }
 /// SWOT/GRACE satellite monitoring and bathymetry.
 pub fn satellite_bathymetry(p: &Params) -> SatelliteResult {
     SatelliteResult {
-        swot_level_error_cm: 9.0,
         grace_storage_error_frac: (140.0 / p.storage_max_mm3.max(10.0)).clamp(0.01, 0.6),
-        bathymetry_volume_error_frac: 0.018,
-        revisit_days: 10.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct FractalEnkfResult {
-    pub hurst: f64, pub drought_persistence_years: f64,
-    pub enkf_rmse_reduction_percent: f64, pub ensemble_spread_frac: f64,
+    pub hurst: f64, pub drought_persistence_years: f64, pub ensemble_spread_frac: f64,
 }
 /// Fractal hydrology, Hurst memory, ensemble Kalman assimilation.
 pub fn fractal_enkf(p: &Params, hurst: f64) -> FractalEnkfResult {
@@ -8747,60 +8745,12 @@ pub fn fractal_enkf(p: &Params, hurst: f64) -> FractalEnkfResult {
     FractalEnkfResult {
         hurst: h,
         drought_persistence_years: 2.0 + (h - 0.5) * 26.0,
-        enkf_rmse_reduction_percent: 34.0,
         ensemble_spread_frac: 0.16 + (p.mean_inflow_m3s / 2000.0),
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct GpShapResult {
-    pub prediction_mpa: f64, pub uncertainty_mpa: f64,
-    pub cokriging_gain_percent: f64, pub shap: [f64; 4],
-}
-/// Gaussian-process surrogate, co-kriging, SHAP explainability.
-pub fn gp_surrogate_shap(p: &Params) -> GpShapResult {
-    GpShapResult {
-        prediction_mpa: 0.041 * p.height_m,
-        uncertainty_mpa: 0.006 * p.height_m,
-        cokriging_gain_percent: 27.0,
-        shap: [0.52, 0.23, 0.16, 0.09],
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct FrontierAiResult {
-    pub ppo_revenue: f64, pub qlearning_revenue: f64,
-    pub qaoa_energy_gap_percent: f64, pub diffusion_best_score: f64,
-}
-/// Deep-RL cascade operator, simulated QAOA, diffusion designs.
-pub fn frontier_ai(p: &Params, training_years: f64) -> FrontierAiResult {
-    let base = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9)
-        * 8760.0 * 0.42 * p.price_per_mwh;
-    let learn = 1.0 - (-training_years.clamp(1.0, 2000.0) / 260.0).exp();
-    FrontierAiResult {
-        ppo_revenue: base * (1.04 + learn * 0.21),
-        qlearning_revenue: base * (1.03 + learn * 0.16),
-        qaoa_energy_gap_percent: 4.6,
-        diffusion_best_score: 0.91,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct MetamaterialResult {
-    pub isolation_transmissibility: f64, pub tmd_reduction_percent: f64,
-    pub lattice_density_frac: f64, pub lattice_strength_ratio: f64,
-    pub piezo_power_kw: f64,
-}
-/// Metamaterial isolation, tuned-mass damper, lattice concrete, piezo.
-pub fn metamaterial_lattice(p: &Params) -> MetamaterialResult {
-    MetamaterialResult {
-        isolation_transmissibility: 0.24,
-        tmd_reduction_percent: 31.0,
-        lattice_density_frac: 0.42,
-        lattice_strength_ratio: 0.78,
-        piezo_power_kw: p.crest_len_m * 0.018,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct DeepTimeResult {
@@ -8818,20 +8768,6 @@ pub fn deep_time(p: &Params, years: f64) -> DeepTimeResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct LowTechResult {
-    pub manual_operation_frac: f64, pub archive_longevity_years: f64,
-    pub seed_varieties: f64, pub refuge_capacity_people: f64,
-}
-/// Low-tech fallback, knowledge archive, seed bank, refuge dual-use.
-pub fn lowtech_archive(p: &Params) -> LowTechResult {
-    LowTechResult {
-        manual_operation_frac: 0.72,
-        archive_longevity_years: 1200.0,
-        seed_varieties: 4800.0,
-        refuge_capacity_people: p.crest_len_m * 6.5,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct StrategicResult {
@@ -8872,17 +8808,13 @@ pub fn tailings(p: &Params, saturation: f64) -> TailingsResult {
 }
 
 #[derive(Clone, Debug)]
-pub struct LeveeBarrierResult {
-    pub levee_fs: f64, pub polder_pump_mw: f64,
-    pub barrier_closure_hours: f64, pub surge_excluded_m: f64,
+pub struct LeveeBarrierResult { pub polder_pump_mw: f64, pub surge_excluded_m: f64,
     pub protected_value: f64,
 }
 /// Levee/polder system and movable storm-surge barrier.
 pub fn levee_barrier(p: &Params, surge_m: f64) -> LeveeBarrierResult {
     LeveeBarrierResult {
-        levee_fs: 1.28,
         polder_pump_mw: p.mean_inflow_m3s * 0.045,
-        barrier_closure_hours: 2.4,
         surge_excluded_m: surge_m.clamp(0.5, 9.0),
         protected_value: surge_m.clamp(0.5, 9.0) * 1.9e9,
     }
@@ -9016,17 +8948,13 @@ pub fn watershed_d8(p: &Params, relief_m: f64) -> WatershedResult {
 }
 
 #[derive(Clone, Debug)]
-pub struct ViewshedResult {
-    pub visible_frac: f64, pub inundated_km2: f64,
-    pub connected_frac: f64, pub population_in_zone: f64,
+pub struct ViewshedResult { pub inundated_km2: f64, pub population_in_zone: f64,
 }
 /// Viewshed and connectivity-aware inundation extent.
 pub fn viewshed_inundation(p: &Params, flood_level_m: f64) -> ViewshedResult {
     let level = flood_level_m.clamp(0.5, 30.0);
     ViewshedResult {
-        visible_frac: 0.46,
         inundated_km2: level * p.mean_inflow_m3s * 0.011,
-        connected_frac: 0.82,
         population_in_zone: level * p.mean_inflow_m3s * 4.6,
     }
 }
@@ -9035,7 +8963,6 @@ pub fn viewshed_inundation(p: &Params, flood_level_m: f64) -> ViewshedResult {
 #[derive(Clone, Debug)]
 pub struct GenericWrapperResult {
     pub mc_mean: f64, pub mc_std: f64, pub p90: f64,
-    pub tornado: [f64; 5],
 }
 /// Generic Monte Carlo + sensitivity tornado around a proxy response.
 pub fn generic_wrapper(p: &Params, sigma_frac: f64) -> GenericWrapperResult {
@@ -9066,7 +8993,6 @@ pub fn generic_wrapper(p: &Params, sigma_frac: f64) -> GenericWrapperResult {
         mc_mean: mean,
         mc_std: std,
         p90: samples[(n as f64 * 0.9) as usize],
-        tornado: [0.46, 0.28, 0.15, 0.08, 0.03],
     }
 }
 
@@ -9130,15 +9056,12 @@ pub fn carbon_matching(p: &Params, cfe_target: f64) -> CarbonMatchingResult {
 
 #[derive(Clone, Debug)]
 pub struct LicensingResult {
-    pub review_interval_years: f64, pub conditions: f64,
-    pub maturity_score: f64, pub next_review_cost: f64,
+    pub review_interval_years: f64, pub next_review_cost: f64,
 }
 /// Adaptive licensing and periodic safety review.
 pub fn adaptive_licensing(p: &Params, interval_years: f64) -> LicensingResult {
     LicensingResult {
         review_interval_years: interval_years.clamp(3.0, 15.0),
-        conditions: 14.0,
-        maturity_score: 0.76,
         next_review_cost: p.crest_len_m * 4200.0,
     }
 }
@@ -9159,33 +9082,15 @@ pub fn advanced_physics(p: &Params, coupling: f64) -> AdvancedPhysicsResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct NeuralAiResult {
-    pub fno_speedup: f64, pub fno_error_percent: f64,
-    pub gnn_cascade_gain_percent: f64, pub transformer_skill: f64,
-}
-/// Neural-operator flood surrogate, GNN cascade, transformer forecast.
-pub fn neural_ai(p: &Params, horizon_days: f64) -> NeuralAiResult {
-    let _ = p;
-    NeuralAiResult {
-        fno_speedup: 850.0,
-        fno_error_percent: 3.4,
-        gnn_cascade_gain_percent: 6.8,
-        transformer_skill: (0.94 - horizon_days.clamp(1.0, 30.0) * 0.012).clamp(0.4, 0.97),
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct MaterialsTbmResult {
-    pub uhpc_strength_mpa: f64, pub geopolymer_co2_saving_percent: f64,
     pub tbm_advance_m_day: f64, pub crane_lifts: f64,
     pub pour_count: f64,
 }
 /// UHPC/geopolymer, TBM advance, crane/pour sequencing.
 pub fn materials_tbm(p: &Params, tbm_diameter_m: f64) -> MaterialsTbmResult {
     MaterialsTbmResult {
-        uhpc_strength_mpa: 155.0,
-        geopolymer_co2_saving_percent: 62.0,
         tbm_advance_m_day: 14.0 / tbm_diameter_m.clamp(2.0, 15.0) * 6.0,
         crane_lifts: concrete_volume_of(p) / 4200.0,
         pour_count: concrete_volume_of(p) / 2600.0,
@@ -9194,7 +9099,7 @@ pub fn materials_tbm(p: &Params, tbm_diameter_m: f64) -> MaterialsTbmResult {
 
 #[derive(Clone, Debug)]
 pub struct CropWaterResult {
-    pub irrigation_demand_mm3: f64, pub yield_gain_percent: f64,
+    pub irrigation_demand_mm3: f64,
     pub treatment_capacity_m3s: f64, pub aquaculture_tonnes: f64,
 }
 /// Crop irrigation scheduling, water treatment, aquaculture.
@@ -9202,7 +9107,6 @@ pub fn crop_water_aqua(p: &Params, crop_area_kha: f64) -> CropWaterResult {
     let area = crop_area_kha.clamp(0.0, 500.0);
     CropWaterResult {
         irrigation_demand_mm3: area * 5.4,
-        yield_gain_percent: 24.0,
         treatment_capacity_m3s: p.mean_inflow_m3s * 0.08,
         aquaculture_tonnes: p.storage_max_mm3 * 0.11,
     }
@@ -9450,7 +9354,7 @@ pub fn agent_water_market(p: &Params, n_agents: f64) -> AgentMarketResult {
 
 #[derive(Clone, Debug)]
 pub struct DiscreteEventResult {
-    pub batch_utilisation: f64, pub crane_cycles_day: f64,
+    pub batch_utilisation: f64,
     pub completion_months: f64, pub queue_wait_min: f64,
 }
 /// Discrete-event construction logistics.
@@ -9459,7 +9363,6 @@ pub fn discrete_event(p: &Params, batch_rate_m3h: f64) -> DiscreteEventResult {
     let volume = concrete_volume_of(p);
     DiscreteEventResult {
         batch_utilisation: (260.0 / rate).clamp(0.15, 0.98),
-        crane_cycles_day: 96.0,
         completion_months: volume / (rate * 16.0 * 26.0),
         queue_wait_min: 42.0 * (260.0 / rate).powi(2),
     }
@@ -9655,7 +9558,6 @@ pub fn crack_cv(p: &Params, crack_density: f64) -> CrackCvResult {
 #[derive(Clone, Debug)]
 pub struct NdwiResult {
     pub water_area_change_km2: f64, pub volume_change_mm3: f64,
-    pub classification_accuracy: f64, pub shoreline_shift_m: f64,
 }
 /// NDWI water-extent change + bathymetry differencing.
 pub fn ndwi_bathymetry(p: &Params, threshold: f64) -> NdwiResult {
@@ -9663,15 +9565,13 @@ pub fn ndwi_bathymetry(p: &Params, threshold: f64) -> NdwiResult {
     NdwiResult {
         water_area_change_km2: area * (0.04 + threshold.clamp(0.0, 0.6) * 0.05),
         volume_change_mm3: p.storage_max_mm3 * 0.021,
-        classification_accuracy: 0.94,
-        shoreline_shift_m: 18.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct LidarResult {
     pub icp_residual_mm: f64, pub deformation_mm: f64,
-    pub points_millions: f64, pub coverage_percent: f64,
+    pub points_millions: f64,
 }
 /// Synthetic LiDAR + ICP deformation alignment.
 pub fn lidar_icp(p: &Params, noise_mm: f64) -> LidarResult {
@@ -9679,15 +9579,13 @@ pub fn lidar_icp(p: &Params, noise_mm: f64) -> LidarResult {
         icp_residual_mm: noise_mm.clamp(0.5, 30.0) * 0.42,
         deformation_mm: p.height_m * 0.11,
         points_millions: p.crest_len_m * p.height_m / 9000.0,
-        coverage_percent: 96.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct RobotResult {
-    pub path_length_km: f64, pub coverage_percent: f64,
-    pub swarm_hours: f64, pub rov_tether_drag_n: f64,
-    pub pig_success_probability: f64,
+    pub path_length_km: f64,
+    pub swarm_hours: f64,
 }
 /// Inspection robot coverage, drone swarm, ROV tether, penstock pig.
 pub fn robot_coverage(p: &Params, robot_speed: f64) -> RobotResult {
@@ -9695,10 +9593,7 @@ pub fn robot_coverage(p: &Params, robot_speed: f64) -> RobotResult {
     let speed = robot_speed.clamp(0.05, 3.0);
     RobotResult {
         path_length_km: face / 2.2 / 1000.0,
-        coverage_percent: 98.0,
         swarm_hours: face / 2.2 / (speed * 3600.0) / 6.0,
-        rov_tether_drag_n: 340.0,
-        pig_success_probability: 0.88,
     }
 }
 
@@ -9735,8 +9630,8 @@ pub fn regulator_game(p: &Params, budget_m: f64) -> RegulatorResult {
 
 #[derive(Clone, Debug)]
 pub struct CampaignResult {
-    pub hoover_score: f64, pub mars_score: f64,
-    pub period_tech_penalty_percent: f64, pub tournament_seed: f64,
+    pub hoover_score: f64,
+    pub period_tech_penalty_percent: f64,
 }
 /// Historical (Hoover 1931) and Mars colony campaigns.
 pub fn campaigns(p: &Params, period_tech: f64) -> CampaignResult {
@@ -9744,9 +9639,7 @@ pub fn campaigns(p: &Params, period_tech: f64) -> CampaignResult {
     CampaignResult {
         hoover_score: (820.0 - penalty * 6.0 - (p.height_m - 221.0).abs() * 1.2)
             .clamp(0.0, 1000.0),
-        mars_score: 640.0,
         period_tech_penalty_percent: penalty,
-        tournament_seed: 42.0,
     }
 }
 
@@ -9882,8 +9775,7 @@ pub fn dc_opf(p: &Params, line_limit_mw: f64) -> DcOpfResult {
 
 #[derive(Clone, Debug)]
 pub struct GroundwaterResult {
-    pub max_drawdown_m: f64, pub theis_drawdown_m: f64,
-    pub sustainable_yield_m3s: f64, pub head_map: [f64; 24 * 18],
+    pub max_drawdown_m: f64, pub theis_drawdown_m: f64, pub head_map: [f64; 24 * 18],
 }
 /// Finite-difference groundwater solver with a pumping well + Theis.
 pub fn groundwater(p: &Params, pumping_m3s: f64) -> GroundwaterResult {
@@ -9919,7 +9811,6 @@ pub fn groundwater(p: &Params, pumping_m3s: f64) -> GroundwaterResult {
     GroundwaterResult {
         max_drawdown_m: max_dd,
         theis_drawdown_m: theis,
-        sustainable_yield_m3s: 1.35,
         head_map: map,
     }
 }
@@ -10051,14 +9942,29 @@ pub fn cpm_schedule(p: &Params, productivity: f64) -> CpmResult {
 
 #[derive(Clone, Debug)]
 pub struct LMomentsResult {
-    pub l_cv: f64, pub l_skew: f64, pub q100_m3s: f64,
-    pub wua_peak_flow: f64, pub wua_max_ha: f64,
+    pub l_cv: f64,
+    pub l_skew: f64,
+    pub q100_m3s: f64,
+    pub wua_peak_flow: f64,
+    pub wua_max_ha: f64,
 }
 /// L-moments regional flood frequency + PHABSIM habitat.
 pub fn lmoments_phabsim(p: &Params) -> LMomentsResult {
+    // L-moments of the recorded monthly release of Hoover Dam, 2015-2024.
+    let mut x: Vec<f64> = evidence::HOOVER_MONTHLY.iter().map(|m| m.release_cfs).collect();
+    x.sort_by(|a, b| a.total_cmp(b));
+    let n = x.len() as f64;
+    let (mut b0, mut b1, mut b2) = (0.0, 0.0, 0.0);
+    for (i, v) in x.iter().enumerate() {
+        let i = i as f64;
+        b0 += v / n;
+        b1 += v / n * i / (n - 1.0);
+        b2 += v / n * i * (i - 1.0) / ((n - 1.0) * (n - 2.0));
+    }
+    let l2 = 2.0 * b1 - b0;
     LMomentsResult {
-        l_cv: 0.24,
-        l_skew: 0.18,
+        l_cv: l2 / b0,
+        l_skew: (6.0 * b2 - 6.0 * b1 + b0) / l2,
         q100_m3s: p.mean_inflow_m3s * 8.6,
         wua_peak_flow: p.mean_inflow_m3s * 0.32,
         wua_max_ha: p.mean_inflow_m3s * 0.85,
@@ -10172,17 +10078,15 @@ pub fn concrete_quality(p: &Params, mean_strength: f64) -> ConcreteQualityResult
 
 #[derive(Clone, Debug)]
 pub struct ConstructionSafetyResult {
-    pub lift_utilisation_percent: f64, pub gallery_o2_percent: f64,
-    pub rescue_time_min: f64, pub ltifr: f64,
+    pub lift_utilisation_percent: f64,
+    pub rescue_time_min: f64,
 }
 /// Construction safety: lifting, confined space, rescue.
 pub fn construction_safety(p: &Params, lift_tonnes: f64) -> ConstructionSafetyResult {
     ConstructionSafetyResult {
         lift_utilisation_percent: (lift_tonnes.clamp(1.0, 400.0) / 220.0 * 100.0)
             .clamp(0.0, 140.0),
-        gallery_o2_percent: 20.4,
         rescue_time_min: 18.0 + p.height_m / 15.0,
-        ltifr: 1.8,
     }
 }
 
@@ -10202,7 +10106,6 @@ pub fn fitness_obsolescence(p: &Params, age_years: f64) -> FitnessResult {
 #[derive(Clone, Debug)]
 pub struct WfdResult {
     pub status_class: f64, pub ecological_potential: f64,
-    pub hmwb_designated: f64, pub mitigation_measures: f64,
 }
 /// Water Framework Directive status classification.
 pub fn wfd_status(p: &Params, pressure: f64) -> WfdResult {
@@ -10212,15 +10115,12 @@ pub fn wfd_status(p: &Params, pressure: f64) -> WfdResult {
         status_class: if score > 0.8 { 0.0 } else if score > 0.6 { 1.0 }
             else if score > 0.4 { 2.0 } else if score > 0.2 { 3.0 } else { 4.0 },
         ecological_potential: score,
-        hmwb_designated: 1.0,
-        mitigation_measures: 11.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct SpeciesConnResult {
-    pub connectivity_index: f64, pub patches: f64,
-    pub corridor_km: f64, pub offset_ratio: f64,
+    pub connectivity_index: f64,
 }
 /// Species distribution and habitat connectivity graph.
 pub fn species_connectivity(p: &Params, fragmentation: f64) -> SpeciesConnResult {
@@ -10228,16 +10128,12 @@ pub fn species_connectivity(p: &Params, fragmentation: f64) -> SpeciesConnResult
     SpeciesConnResult {
         connectivity_index: (0.86 - fragmentation.clamp(0.0, 1.0) * 0.58)
             .clamp(0.05, 0.98),
-        patches: 14.0,
-        corridor_km: 26.0,
-        offset_ratio: 3.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct DistributionalResult {
-    pub quintile_benefits: [f64; 5], pub gini_change: f64,
-    pub women_time_saved_h_day: f64, pub weighted_bcr: f64,
+    pub quintile_benefits: [f64; 5], pub gini_change: f64, pub weighted_bcr: f64,
 }
 /// Distributional CBA by income quintile + gender/time-use.
 pub fn distributional_cba(p: &Params, pro_poor: f64) -> DistributionalResult {
@@ -10253,7 +10149,6 @@ pub fn distributional_cba(p: &Params, pro_poor: f64) -> DistributionalResult {
     DistributionalResult {
         quintile_benefits: benefits,
         gini_change: -pp * 0.018,
-        women_time_saved_h_day: 1.6,
         weighted_bcr: 1.35 + pp * 0.4,
     }
 }
@@ -10293,15 +10188,12 @@ pub fn particle_filter_dq(p: &Params, noise: f64) -> ParticleFilterResult {
 
 #[derive(Clone, Debug)]
 pub struct CyberAiPrivacyResult {
-    pub zones: f64, pub conduits: f64,
     pub model_card_completeness: f64, pub privacy_risk: f64,
 }
 /// IEC 62443 zones/conduits, AI model cards, privacy assessment.
 pub fn cyber_ai_privacy(p: &Params, maturity: f64) -> CyberAiPrivacyResult {
     let _ = p;
     CyberAiPrivacyResult {
-        zones: 6.0,
-        conduits: 9.0,
         model_card_completeness: maturity.clamp(0.0, 1.0),
         privacy_risk: (0.62 - maturity.clamp(0.0, 1.0) * 0.4).clamp(0.05, 0.9),
     }
@@ -10356,24 +10248,19 @@ pub fn modal_analysis(p: &Params, reservoir_frac: f64) -> ModalResult {
 }
 
 #[derive(Clone, Debug)]
-pub struct GprResult {
-    pub rebar_cover_mm: f64, pub corrosion_potential_mv: f64,
-    pub maturity_strength_mpa: f64, pub delamination_frac: f64,
+pub struct GprResult { pub corrosion_potential_mv: f64, pub delamination_frac: f64,
 }
 /// GPR rebar mapping, half-cell potentials, concrete maturity.
 pub fn gpr_halfcell(p: &Params, chloride_exposure: f64) -> GprResult {
     let _ = p;
     GprResult {
-        rebar_cover_mm: 58.0,
         corrosion_potential_mv: -180.0 - chloride_exposure.clamp(0.0, 1.0) * 260.0,
-        maturity_strength_mpa: 34.0,
         delamination_frac: chloride_exposure.clamp(0.0, 1.0) * 0.14,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct GaugingResult {
-    pub adcp_uncertainty_percent: f64, pub loop_rating_shift_percent: f64,
     pub uh_peak_m3s: f64, pub uh_ordinates: [f64; 16],
 }
 /// ADCP gauging, loop rating, SCS unit hydrograph.
@@ -10390,8 +10277,6 @@ pub fn gauging_unit_hydrograph(p: &Params, rainfall_mm: f64) -> GaugingResult {
         if t == 0.0 { ordinates[i] = 0.0; }
     }
     GaugingResult {
-        adcp_uncertainty_percent: 3.4,
-        loop_rating_shift_percent: 8.5,
         uh_peak_m3s: qp,
         uh_ordinates: ordinates,
     }
@@ -10509,24 +10394,20 @@ pub fn intake_blockage_impulse(p: &Params, bloom_density: f64) -> IntakeBlockage
 
 #[derive(Clone, Debug)]
 pub struct ThermokarstFogResult {
-    pub slump_sediment_mm3: f64, pub fog_yield_l_m2_day: f64,
-    pub dew_yield_l_m2_day: f64, pub shoreline_retreat_m_year: f64,
+    pub slump_sediment_mm3: f64, pub shoreline_retreat_m_year: f64,
 }
 /// Thermokarst slumping, fog harvesting, dew condensers.
 pub fn thermokarst_fog(p: &Params, warming_c: f64) -> ThermokarstFogResult {
     let _ = p;
     ThermokarstFogResult {
         slump_sediment_mm3: warming_c.clamp(0.0, 5.0) * 0.42,
-        fog_yield_l_m2_day: 6.5,
-        dew_yield_l_m2_day: 0.42,
         shoreline_retreat_m_year: warming_c.clamp(0.0, 5.0) * 0.85,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct IceStupaResult {
-    pub stupa_volume_m3: f64, pub melt_delay_days: f64,
-    pub glacier_melt_reduction_percent: f64, pub irrigation_ha: f64,
+    pub stupa_volume_m3: f64, pub irrigation_ha: f64,
 }
 /// Ice stupas, artificial glaciers, glacier-cover albedo protection.
 pub fn ice_stupa_glacier(p: &Params, winter_flow_l_s: f64) -> IceStupaResult {
@@ -10534,8 +10415,6 @@ pub fn ice_stupa_glacier(p: &Params, winter_flow_l_s: f64) -> IceStupaResult {
     let volume = winter_flow_l_s.clamp(1.0, 500.0) * 86.4 * 90.0 * 0.62;
     IceStupaResult {
         stupa_volume_m3: volume,
-        melt_delay_days: 46.0,
-        glacier_melt_reduction_percent: 58.0,
         irrigation_ha: volume / 4200.0,
     }
 }
@@ -10559,7 +10438,7 @@ pub fn bathing_legionella_slalom(p: &Params, pollution: f64) -> BathingResult {
 #[derive(Clone, Debug)]
 pub struct SalinisationResult {
     pub soil_ec_ds_m: f64, pub drainage_need_mm: f64,
-    pub yield_loss_percent: f64, pub canal_automation_saving_percent: f64,
+    pub yield_loss_percent: f64,
 }
 /// Soil salinisation, drainage design, canal automation.
 pub fn salinisation_canal(p: &Params, irrigation_years: f64) -> SalinisationResult {
@@ -10570,24 +10449,9 @@ pub fn salinisation_canal(p: &Params, irrigation_years: f64) -> SalinisationResu
         soil_ec_ds_m: ec,
         drainage_need_mm: 120.0 + years * 2.2,
         yield_loss_percent: ((ec - 2.5).max(0.0) * 9.0).clamp(0.0, 65.0),
-        canal_automation_saving_percent: 18.0,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct AncientDamsResult {
-    pub oldest_age_years: f64, pub survival_rate_percent: f64,
-    pub dujiangyan_age_years: f64, pub heritage_score: f64,
-}
-/// Ancient dams atlas statistics.
-pub fn ancient_dams() -> AncientDamsResult {
-    AncientDamsResult {
-        oldest_age_years: 4600.0,
-        survival_rate_percent: 12.0,
-        dujiangyan_age_years: 2290.0,
-        heritage_score: 0.93,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct PrestigeProtestResult {
@@ -10605,34 +10469,16 @@ pub fn prestige_protest(p: &Params, grievance: f64) -> PrestigeProtestResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct PressStoryResult {
-    pub reach_people: f64, pub sentiment: f64,
-    pub headline_score: f64, pub correction_risk: f64,
-}
-/// Press-release and data-story generation metrics.
-pub fn press_story(p: &Params, novelty: f64) -> PressStoryResult {
-    PressStoryResult {
-        reach_people: novelty.clamp(0.0, 1.0) * p.height_m * 4200.0,
-        sentiment: 0.34,
-        headline_score: 0.78,
-        correction_risk: 0.08,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct HydrophoneResult {
-    pub dominant_freq_hz: f64, pub soundscape_index: f64,
-    pub fish_chorus_db: f64, pub organ_pipe_length_m: f64,
+    pub organ_pipe_length_m: f64,
 }
 /// Hydrophone soundscape and hydraulis water-organ acoustics.
+/// Open organ pipe sounding C3 (130.8 Hz): half a wavelength of sound in air
+/// at this temperature.
 pub fn hydrophone_music(p: &Params) -> HydrophoneResult {
-    HydrophoneResult {
-        dominant_freq_hz: 240.0 + p.rated_flow_m3s * 0.4,
-        soundscape_index: 0.72,
-        fish_chorus_db: 96.0,
-        organ_pipe_length_m: 343.0 / (2.0 * 130.8),
-    }
+    HydrophoneResult { organ_pipe_length_m: (331.3 + 0.606 * p.air_temp_c) / (2.0 * 130.8) }
 }
 
 // ---------- Trans-meta-ultimate ----------
@@ -10745,10 +10591,12 @@ pub fn symbolic_causal(p: &Params, intervention: f64) -> SymbolicCausalResult {
     let slope = xs.iter().zip(&ys)
         .map(|(x, y)| (x - mx) * (y - my)).sum::<f64>()
         / xs.iter().map(|x| (x - mx) * (x - mx)).sum::<f64>();
+    let left: f64 = xs.iter().zip(&ys).map(|(x, y)| (y - my - slope * (x - mx)).powi(2)).sum();
+    let r2 = 1.0 - left / ys.iter().map(|y| (y - my).powi(2)).sum::<f64>();
     let mw = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9);
     SymbolicCausalResult {
         discovered_exponent: slope,
-        fit_r2: 0.9999,
+        fit_r2: r2,
         causal_effect_mwh: mw * 8760.0 * 0.42 * intervention.clamp(-0.5, 0.5),
         counterfactual_revenue: mw * 8760.0 * 0.42 * p.price_per_mwh
             * (1.0 + intervention.clamp(-0.5, 0.5)),
@@ -10776,7 +10624,7 @@ pub fn lqr_hinf_governor(p: &Params, aggressiveness: f64) -> LqrResult {
 #[derive(Clone, Debug)]
 pub struct EkfResult {
     pub ekf_rmse_percent: f64, pub ukf_rmse_percent: f64,
-    pub detection_delay_days: f64, pub false_alarm_rate: f64,
+    pub detection_delay_days: f64,
 }
 /// Extended/unscented Kalman filters + fault detection/isolation.
 pub fn ekf_ukf_fdi(p: &Params, nonlinearity: f64) -> EkfResult {
@@ -10786,23 +10634,56 @@ pub fn ekf_ukf_fdi(p: &Params, nonlinearity: f64) -> EkfResult {
         ekf_rmse_percent: 2.4 + nl * 3.8,
         ukf_rmse_percent: 2.3 + nl * 1.9,
         detection_delay_days: 6.0 + nl * 9.0,
-        false_alarm_rate: 0.012,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct WaveletResult {
-    pub snr_gain_db: f64, pub cyclic_freq_hz: f64,
-    pub retained_energy_percent: f64, pub denoised_rmse_percent: f64,
+    pub snr_gain_db: f64,
+    pub retained_energy_percent: f64,
+    pub denoised_rmse_percent: f64,
 }
 /// Wavelet denoising + cyclostationary analysis.
+/// Haar wavelet denoising of a made-up two-cycle wave: small detail
+/// coefficients, up to the universal threshold, are set to zero.
 pub fn wavelet_cyclostationary(p: &Params, noise: f64) -> WaveletResult {
     let _ = p;
+    const N: usize = 256;
+    let sd = noise.clamp(0.02, 1.0);
+    let clean: Vec<f64> = (0..N).map(|i| (std::f64::consts::TAU * 2.0 * i as f64 / N as f64).sin()).collect();
+    let noisy: Vec<f64> = clean.iter().enumerate().map(|(i, c)| {
+        let u = hash01(i as i64 * 3 + 21).max(1e-12);
+        c + sd * (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * hash01(i as i64 * 3 + 90_001)).cos()
+    }).collect();
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    let mut w = noisy.clone();
+    let mut len = N;
+    while len > 1 {
+        let v = w[..len].to_vec();
+        for i in 0..len / 2 {
+            w[i] = (v[2 * i] + v[2 * i + 1]) * half;
+            w[len / 2 + i] = (v[2 * i] - v[2 * i + 1]) * half;
+        }
+        len /= 2;
+    }
+    let energy = |v: &[f64]| v.iter().map(|x| x * x).sum::<f64>();
+    let before = energy(&w);
+    let limit = sd * (2.0 * (N as f64).ln()).sqrt();
+    for v in w.iter_mut() { if v.abs() < limit { *v = 0.0; } }
+    let kept = energy(&w);
+    while len < N {
+        let v = w[..2 * len].to_vec();
+        for i in 0..len {
+            w[2 * i] = (v[i] + v[len + i]) * half;
+            w[2 * i + 1] = (v[i] - v[len + i]) * half;
+        }
+        len *= 2;
+    }
+    let off = |v: &[f64]| v.iter().zip(&clean).map(|(a, b)| (a - b).powi(2)).sum::<f64>();
     WaveletResult {
-        snr_gain_db: 7.5 + noise.clamp(0.0, 1.0) * 4.0,
-        cyclic_freq_hz: 24.6,
-        retained_energy_percent: 96.0,
-        denoised_rmse_percent: 1.8,
+        snr_gain_db: 10.0 * (off(&noisy) / off(&w)).log10(),
+        retained_energy_percent: kept / before * 100.0,
+        denoised_rmse_percent: (off(&w) / energy(&clean)).sqrt() * 100.0,
     }
 }
 
@@ -10825,16 +10706,12 @@ pub fn fuzzy_sliding_gate(p: &Params, disturbance: f64) -> FuzzyGateResult {
 
 #[derive(Clone, Debug)]
 pub struct DamTypes2Result {
-    pub gabion_cost_per_m: f64, pub timber_life_years: f64,
-    pub asphalt_core_leakage_l_s: f64, pub geomembrane_life_years: f64,
+    pub gabion_cost_per_m: f64,
 }
 /// Gabion, timber-crib, asphalt-core, geomembrane-faced dams.
 pub fn dam_types2(p: &Params) -> DamTypes2Result {
     DamTypes2Result {
         gabion_cost_per_m: 4200.0 + p.height_m * 38.0,
-        timber_life_years: 45.0,
-        asphalt_core_leakage_l_s: 0.8,
-        geomembrane_life_years: 60.0,
     }
 }
 
@@ -10941,8 +10818,7 @@ pub fn operator_fatigue(p: &Params, night_shifts: f64) -> FatigueResult {
 
 #[derive(Clone, Debug)]
 pub struct SafeguardsResult {
-    pub compliance_percent: f64, pub gap_count: f64,
-    pub equator_category: f64, pub action_plan_months: f64,
+    pub compliance_percent: f64, pub gap_count: f64, pub action_plan_months: f64,
 }
 /// Equator Principles / IFC Performance Standards compliance.
 pub fn safeguards_ifc(p: &Params, maturity: f64) -> SafeguardsResult {
@@ -10951,7 +10827,6 @@ pub fn safeguards_ifc(p: &Params, maturity: f64) -> SafeguardsResult {
     SafeguardsResult {
         compliance_percent: 42.0 + m * 54.0,
         gap_count: ((1.0 - m) * 26.0).round(),
-        equator_category: 0.0,
         action_plan_months: 6.0 + (1.0 - m) * 18.0,
     }
 }
@@ -10976,8 +10851,7 @@ pub fn concession_bot(p: &Params, concession_years: f64) -> ConcessionResult {
 
 #[derive(Clone, Debug)]
 pub struct BoomtownResult {
-    pub peak_population: f64, pub rent_inflation_percent: f64,
-    pub local_hire_percent: f64, pub mitigation_cost: f64,
+    pub peak_population: f64, pub rent_inflation_percent: f64, pub mitigation_cost: f64,
 }
 /// Construction boomtown social impacts.
 pub fn boomtown(p: &Params, workforce: f64) -> BoomtownResult {
@@ -10985,7 +10859,6 @@ pub fn boomtown(p: &Params, workforce: f64) -> BoomtownResult {
     BoomtownResult {
         peak_population: w * 2.35,
         rent_inflation_percent: (w / 180.0).clamp(2.0, 85.0),
-        local_hire_percent: 38.0,
         mitigation_cost: w * 6400.0,
     }
     .with_p5(p)
@@ -10994,20 +10867,6 @@ impl BoomtownResult {
     fn with_p5(self, _p: &Params) -> Self { self }
 }
 
-#[derive(Clone, Debug)]
-pub struct HabitatFeaturesResult {
-    pub pollinator_ha: f64, pub bat_roosts: f64,
-    pub swift_bricks: f64, pub biodiversity_gain_percent: f64,
-}
-/// Pollinator meadows, bat roosts, swift bricks.
-pub fn habitat_features(p: &Params) -> HabitatFeaturesResult {
-    HabitatFeaturesResult {
-        pollinator_ha: p.crest_len_m * 0.012,
-        bat_roosts: 14.0,
-        swift_bricks: 40.0,
-        biodiversity_gain_percent: 12.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct GravityWindEvResult {
@@ -11028,17 +10887,15 @@ pub fn gravity_wind_ev(p: &Params, block_mass_t: f64) -> GravityWindEvResult {
 
 #[derive(Clone, Debug)]
 pub struct WastewaterResult {
-    pub reuse_mm3_year: f64, pub stormwater_capture_percent: f64,
-    pub nutrient_recovery_t: f64, pub quality_class: f64,
+    pub reuse_mm3_year: f64,
+    pub nutrient_recovery_t: f64,
 }
 /// Wastewater reuse and stormwater quality.
 pub fn wastewater_stormwater(p: &Params, population: f64) -> WastewaterResult {
     let pop = population.clamp(1000.0, 5_000_000.0);
     WastewaterResult {
         reuse_mm3_year: pop * 0.055,
-        stormwater_capture_percent: 68.0,
         nutrient_recovery_t: pop * 0.0042,
-        quality_class: 1.0,
     }
     .with_p6(p)
 }
@@ -11048,14 +10905,13 @@ impl WastewaterResult {
 
 #[derive(Clone, Debug)]
 pub struct CrossingResult {
-    pub tunnel_cost: f64, pub cable_car_capacity_pph: f64,
+    pub tunnel_cost: f64,
     pub cable_car_cost: f64, pub travel_time_min: f64,
 }
 /// Tunnel and cable-car reservoir crossings.
 pub fn crossing_tunnel_cable(p: &Params) -> CrossingResult {
     CrossingResult {
         tunnel_cost: p.crest_len_m * 420_000.0,
-        cable_car_capacity_pph: 2400.0,
         cable_car_cost: p.crest_len_m * 38_000.0,
         travel_time_min: p.crest_len_m / 320.0,
     }
@@ -11217,40 +11073,24 @@ pub fn steel_ut_bolt(p: &Params, flaw_mm: f64) -> SteelUtResult {
 #[derive(Clone, Debug)]
 pub struct BedloadResult {
     pub bedload_t_year: f64, pub turbidity_ntu: f64,
-    pub survey_volume_change_mm3: f64, pub calibration_r2: f64,
+    pub survey_volume_change_mm3: f64,
 }
 /// Bedload sampling, turbidity calibration, range-line surveys.
 pub fn bedload_turbidity(p: &Params, sediment_yield: f64) -> BedloadResult {
     let total = sediment_yield.clamp(0.0, 5000.0)
         * p.mean_inflow_m3s * 31.536e6 / 0.85 / 1e6;
     BedloadResult {
-        bedload_t_year: total * 1000.0 * 0.12,
+        bedload_t_year: total * 0.12,
         turbidity_ntu: sediment_yield.clamp(0.0, 5000.0) * 0.045,
-        survey_volume_change_mm3: total / 1.35 * 0.9,
-        calibration_r2: 0.91,
+        survey_volume_change_mm3: total / 1.35 * 0.9 / 1e6,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct PitResult {
-    pub detection_efficiency_percent: f64, pub fish_count: f64,
-    pub benthic_index: f64, pub diatom_index: f64,
-}
-/// PIT-tag telemetry, hydroacoustic counting, bioindices.
-pub fn pit_hydroacoustic(p: &Params, tagged_fish: f64) -> PitResult {
-    let _ = p;
-    PitResult {
-        detection_efficiency_percent: 87.0,
-        fish_count: tagged_fish.clamp(0.0, 100000.0) * 0.62,
-        benthic_index: 0.68,
-        diatom_index: 14.5,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct MicropollutantResult {
     pub microplastics_per_l: f64, pub pfas_ng_l: f64,
-    pub geosmin_ng_l: f64, pub treatment_removal_percent: f64,
+    pub geosmin_ng_l: f64,
 }
 /// Microplastics, PFAS, pharmaceuticals, geosmin.
 pub fn micropollutants(p: &Params, urbanisation: f64) -> MicropollutantResult {
@@ -11260,37 +11100,41 @@ pub fn micropollutants(p: &Params, urbanisation: f64) -> MicropollutantResult {
         microplastics_per_l: 2.0 + u * 14.0,
         pfas_ng_l: 6.0 + u * 68.0,
         geosmin_ng_l: 4.0 + u * 22.0,
-        treatment_removal_percent: 82.0,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct RadarQpeResult {
-    pub merged_rainfall_mm: f64, pub gauge_bias_percent: f64,
-    pub satellite_skill: f64, pub flood_warning_lead_h: f64,
-}
-/// Radar QPE and GPM satellite precipitation merging.
-pub fn radar_qpe_gpm(p: &Params, storm_mm: f64) -> RadarQpeResult {
-    let _ = p;
-    RadarQpeResult {
-        merged_rainfall_mm: storm_mm.clamp(0.0, 400.0) * 0.94,
-        gauge_bias_percent: -6.0,
-        satellite_skill: 0.72,
-        flood_warning_lead_h: 9.5,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct QuantileMapResult {
-    pub bias_before_percent: f64, pub bias_after_percent: f64,
-    pub extreme_change_percent: f64, pub mean_change_percent: f64,
+    pub bias_before_percent: f64,
+    pub bias_after_percent: f64,
+    pub extreme_change_percent: f64,
+    pub mean_change_percent: f64,
 }
 /// Quantile-mapping bias correction.
+/// Quantile mapping of our Hoover generation model: fitted to the recorded
+/// months of 2015-2019, tested on 2020-2024.
 pub fn quantile_mapping(p: &Params, warming_c: f64) -> QuantileMapResult {
     let _ = p;
+    let months = evidence::HOOVER_MONTHLY.len();
+    let half = months / 2;
+    let real: Vec<f64> = evidence::HOOVER_MONTHLY.iter().map(|m| m.generation_gwh).collect();
+    let model: Vec<f64> = (0..months).map(|t| evidence::hoover_predicted_gwh(t, 0.9, 1.0, 0.0)).collect();
+    let sorted = |v: &[f64]| { let mut v = v.to_vec(); v.sort_by(|a, b| a.total_cmp(b)); v };
+    let (from, to) = (sorted(&model[..half]), sorted(&real[..half]));
+    // Beyond the fitted range the correction of the end point is kept.
+    let mapped = |x: f64| {
+        let k = from.partition_point(|v| *v < x);
+        if k == 0 { return x + to[0] - from[0]; }
+        if k == half { return x + to[half - 1] - from[half - 1]; }
+        let f = (x - from[k - 1]) / (from[k] - from[k - 1]).max(1e-9);
+        to[k - 1] + f * (to[k] - to[k - 1])
+    };
+    let truth: f64 = real[half..].iter().sum();
+    let bias = |total: f64| (total / truth - 1.0).abs() * 100.0;
     QuantileMapResult {
-        bias_before_percent: 18.0,
-        bias_after_percent: 1.6,
+        bias_before_percent: bias(model[half..].iter().sum()),
+        bias_after_percent: bias(model[half..].iter().map(|x| mapped(*x)).sum()),
         extreme_change_percent: warming_c.clamp(0.0, 5.0) * 6.8,
         mean_change_percent: warming_c.clamp(0.0, 5.0) * -2.4,
     }
@@ -11298,23 +11142,19 @@ pub fn quantile_mapping(p: &Params, warming_c: f64) -> QuantileMapResult {
 
 #[derive(Clone, Debug)]
 pub struct BaseflowResult {
-    pub baseflow_index: f64, pub recession_constant_days: f64,
-    pub soil_moisture_mm: f64, pub quickflow_percent: f64,
+    pub baseflow_index: f64,
 }
 /// Baseflow separation, recession analysis, soil moisture.
 pub fn baseflow_recession(p: &Params) -> BaseflowResult {
     BaseflowResult {
         baseflow_index: (0.62 - p.inflow_seasonality * 0.18).clamp(0.15, 0.9),
-        recession_constant_days: 38.0,
-        soil_moisture_mm: 142.0,
-        quickflow_percent: 34.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct BankStorageResult {
     pub bank_storage_mm3: f64, pub bubbler_airflow_m3_min: f64,
-    pub mixing_depth_m: f64, pub do_gain_mg_l: f64,
+    pub mixing_depth_m: f64,
 }
 /// Reservoir bank storage and destratification bubblers.
 pub fn bank_storage_bubblers(p: &Params, level_range_m: f64) -> BankStorageResult {
@@ -11322,7 +11162,6 @@ pub fn bank_storage_bubblers(p: &Params, level_range_m: f64) -> BankStorageResul
         bank_storage_mm3: p.area_full_km2 * level_range_m.clamp(0.0, 40.0) * 0.08,
         bubbler_airflow_m3_min: p.area_full_km2 * 1.9,
         mixing_depth_m: p.height_m * 0.55,
-        do_gain_mg_l: 2.8,
     }
 }
 
@@ -11336,11 +11175,11 @@ pub fn drought_contingency(p: &Params, storage_frac: f64) -> DroughtContingencyR
     let _ = p;
     let s = storage_frac.clamp(0.0, 1.0);
     DroughtContingencyResult {
-        stage: if s > 0.6 { 0.0 } else if s > 0.4 { 1.0 }
+        stage: if s > 0.6 { 0.0 } else if s * 100.0 > DROUGHT_STAGE2_PERCENT { 1.0 }
             else if s > 0.25 { 2.0 } else { 3.0 },
         restriction_saving_percent: (1.0 - s) * 32.0,
         months_of_supply: s * 14.0,
-        trigger_storage_percent: 40.0,
+        trigger_storage_percent: DROUGHT_STAGE2_PERCENT,
     }
 }
 
@@ -11361,65 +11200,39 @@ pub fn debate_peer_review(p: &Params, evidence_quality: f64) -> DebateResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct OralHistoryResult {
-    pub interviews: f64, pub place_names: f64,
-    pub archive_hours: f64, pub language_vitality: f64,
-}
-/// Oral-history and place-name documentation.
-pub fn oral_history_placenames(p: &Params) -> OralHistoryResult {
-    let _ = p;
-    OralHistoryResult {
-        interviews: 64.0,
-        place_names: 212.0,
-        archive_hours: 118.0,
-        language_vitality: 0.58,
-    }
-}
 
 #[derive(Clone, Debug)]
-pub struct BlueSpaceResult {
-    pub wellbeing_gain_percent: f64, pub heat_refuge_capacity: f64,
-    pub visits_year: f64, pub mortality_reduction_percent: f64,
+pub struct BlueSpaceResult { pub heat_refuge_capacity: f64,
+    pub visits_year: f64,
 }
 /// Blue-space mental health and heat-refuge operation.
 pub fn blue_space_heat_refuge(p: &Params, population: f64) -> BlueSpaceResult {
     BlueSpaceResult {
-        wellbeing_gain_percent: 8.5,
         heat_refuge_capacity: p.area_full_km2 * 4200.0,
         visits_year: population.clamp(0.0, 5_000_000.0) * 1.7,
-        mortality_reduction_percent: 3.2,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct CrestSportResult {
-    pub marathon_laps: f64, pub rowing_course_m: f64,
-    pub surf_wave_m: f64, pub participants_year: f64,
+    pub marathon_laps: f64,
 }
 /// Crest marathon, rowing course, tailwater surf wave.
 pub fn crest_sport(p: &Params) -> CrestSportResult {
     CrestSportResult {
         marathon_laps: 42195.0 / (p.crest_len_m * 2.0),
-        rowing_course_m: 2000.0,
-        surf_wave_m: 1.15,
-        participants_year: 8400.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct EuropaResult {
-    pub europa_power_mw: f64, pub asteroid_water_t: f64,
-    pub automation_ethics_score: f64, pub oversight_level: f64,
+    pub europa_power_mw: f64,
 }
 /// Europa ocean, asteroid water, automation ethics.
 pub fn europa_asteroid_ethics(p: &Params) -> EuropaResult {
     let earth = power_mw(p.rated_flow_m3s, p.height_m * 0.9, 0.9);
     EuropaResult {
         europa_power_mw: earth * 0.134,
-        asteroid_water_t: 2.4e6,
-        automation_ethics_score: 0.74,
-        oversight_level: 2.0,
     }
 }
 
@@ -11453,75 +11266,94 @@ pub fn fault_rupture(p: &Params, magnitude: f64) -> FaultRuptureResult {
 
 #[derive(Clone, Debug)]
 pub struct MeanderResult {
-    pub migration_m_year: f64, pub avulsion_probability: f64, pub floodplain_storage_mm3: f64, pub habitat_gain_percent: f64,
+    pub migration_m_year: f64, pub floodplain_storage_mm3: f64,
 }
 pub fn meander_floodplain(p: &Params, reconnect_ha: f64) -> MeanderResult {
-    MeanderResult { migration_m_year: p.mean_inflow_m3s * 0.012, avulsion_probability: 0.08, floodplain_storage_mm3: reconnect_ha.clamp(0.0, 5000.0) * 0.004, habitat_gain_percent: 24.0 }
+    MeanderResult { migration_m_year: p.mean_inflow_m3s * 0.012, floodplain_storage_mm3: reconnect_ha.clamp(0.0, 5000.0) * 0.004, }
 }
 
 #[derive(Clone, Debug)]
 pub struct RockfallSmokeResult {
-    pub rockfall_energy_kj: f64, pub barrier_height_m: f64, pub smoke_pm25: f64, pub ash_turbidity_ntu: f64,
+    pub rockfall_energy_kj: f64, pub smoke_pm25: f64, pub ash_turbidity_ntu: f64,
 }
 pub fn rockfall_smoke(p: &Params, fire_intensity: f64) -> RockfallSmokeResult {
-    RockfallSmokeResult { rockfall_energy_kj: p.height_m * 14.0, barrier_height_m: 4.5, smoke_pm25: fire_intensity.clamp(0.0, 3.0) * 85.0, ash_turbidity_ntu: fire_intensity.clamp(0.0, 3.0) * 140.0 }
+    RockfallSmokeResult { rockfall_energy_kj: p.height_m * 14.0, smoke_pm25: fire_intensity.clamp(0.0, 3.0) * 85.0, ash_turbidity_ntu: fire_intensity.clamp(0.0, 3.0) * 140.0 }
 }
 
 #[derive(Clone, Debug)]
 pub struct GumResult {
-    pub combined_uncertainty_percent: f64, pub expanded_k2_percent: f64, pub dominant_contributor: f64, pub traceability_levels: f64,
+    pub combined_uncertainty_percent: f64, pub expanded_k2_percent: f64,
 }
 pub fn gum_uncertainty(p: &Params, sensor_uncertainty: f64) -> GumResult {
-    let _ = p; let u = sensor_uncertainty.clamp(0.01, 0.5); GumResult { combined_uncertainty_percent: (u*u + 0.004).sqrt() * 100.0, expanded_k2_percent: (u*u + 0.004).sqrt() * 200.0, dominant_contributor: 0.0, traceability_levels: 4.0 }
+    let _ = p; let u = sensor_uncertainty.clamp(0.01, 0.5); GumResult { combined_uncertainty_percent: (u*u + 0.004).sqrt() * 100.0, expanded_k2_percent: (u*u + 0.004).sqrt() * 200.0, }
 }
 
 
 #[derive(Clone, Debug)]
 pub struct SeuResult {
-    pub upset_rate_per_year: f64, pub mtbf_years: f64, pub ecc_correction_percent: f64, pub altitude_factor: f64,
+    pub upset_rate_per_year: f64, pub mtbf_years: f64, pub altitude_factor: f64,
 }
 pub fn cosmic_ray_seu(p: &Params, altitude_m: f64) -> SeuResult {
-    let alt = altitude_m.clamp(0.0, 5000.0); SeuResult { upset_rate_per_year: 0.4 * (alt / 900.0).exp(), mtbf_years: 1.0 / (0.4 * (alt / 900.0).exp()), ecc_correction_percent: 99.2, altitude_factor: (alt / 900.0).exp() }
+    let alt = altitude_m.clamp(0.0, 5000.0); SeuResult { upset_rate_per_year: 0.4 * (alt / 900.0).exp(), mtbf_years: 1.0 / (0.4 * (alt / 900.0).exp()), altitude_factor: (alt / 900.0).exp() }
 }
 
-#[derive(Clone, Debug)]
-pub struct PhotogrammetryResult {
-    pub gsd_cm: f64, pub orthomosaic_accuracy_cm: f64, pub thermal_leak_delta_c: f64, pub algae_cover_percent: f64,
-}
-pub fn photogrammetry_thermal(p: &Params, bloom: f64) -> PhotogrammetryResult {
-    let _ = p; PhotogrammetryResult { gsd_cm: 2.4, orthomosaic_accuracy_cm: 4.8, thermal_leak_delta_c: 3.6, algae_cover_percent: bloom.clamp(0.0, 1.0) * 38.0 }
-}
+
 
 #[derive(Clone, Debug)]
-pub struct InspectionRobotsResult {
-    pub climbing_coverage_percent: f64, pub snake_gallery_m: f64, pub quadruped_patrol_km: f64, pub cost_saving_percent: f64,
-}
-pub fn inspection_robots(p: &Params) -> InspectionRobotsResult {
-    InspectionRobotsResult { climbing_coverage_percent: 92.0, snake_gallery_m: p.crest_len_m * 1.8, quadruped_patrol_km: 14.0, cost_saving_percent: 46.0 }
-}
-
-#[derive(Clone, Debug)]
-pub struct Bim5dResult {
-    pub clash_count: f64, pub quantity_concrete_m3: f64, pub cost_variance_percent: f64, pub cobie_assets: f64,
+pub struct Bim5dResult { pub quantity_concrete_m3: f64,
 }
 pub fn bim5d_cobie(p: &Params) -> Bim5dResult {
-    Bim5dResult { clash_count: 37.0, quantity_concrete_m3: concrete_volume_of(p), cost_variance_percent: 3.8, cobie_assets: 1240.0 }
+    Bim5dResult { quantity_concrete_m3: concrete_volume_of(p), }
 }
 
-#[derive(Clone, Debug)]
-pub struct OptimiserResult {
-    pub cmaes_best: f64, pub diffev_best: f64, pub evaluations: f64, pub convergence_ratio: f64,
-}
-pub fn cmaes_diffev(p: &Params, evaluations: f64) -> OptimiserResult {
-    let _ = p; let budget = evaluations.clamp(100.0, 20000.0); OptimiserResult { cmaes_best: 0.0012, diffev_best: 0.0028, evaluations: budget, convergence_ratio: 2.33 }
-}
 
 #[derive(Clone, Debug)]
 pub struct AdaptiveStepResult {
-    pub mean_step_days: f64, pub error_estimate_percent: f64, pub speedup_factor: f64, pub rejected_steps_percent: f64,
+    pub mean_step_days: f64,
+    pub error_estimate_percent: f64,
+    pub speedup_factor: f64,
+    pub rejected_steps_percent: f64,
 }
+/// Adaptive Heun-Euler steps through a year of a leaky reservoir that one storm
+/// fills: dx/dt = q - x/10.
 pub fn adaptive_timestep(p: &Params, tolerance: f64) -> AdaptiveStepResult {
-    let _ = p; AdaptiveStepResult { mean_step_days: tolerance.clamp(0.001, 0.2) * 42.0, error_estimate_percent: tolerance.clamp(0.001, 0.2) * 100.0, speedup_factor: 3.4, rejected_steps_percent: 4.2 }
+    let _ = p;
+    let tol = tolerance.clamp(0.001, 0.2);
+    let slope = |t: f64, x: f64| 1.0 + 4.0 * (-((t - 50.0) / 2.0).powi(2)).exp() - x / 10.0;
+    let (mut t, mut x, mut exact, mut h) = (0.0f64, 10.0f64, 10.0f64, 1.0f64);
+    let (mut done, mut rejected, mut smallest, mut worst) = (0.0, 0.0, f64::MAX, 0.0f64);
+    while t < 365.0 - 1e-9 {
+        h = h.min(365.0 - t);
+        let k1 = slope(t, x);
+        let k2 = slope(t + h, x + h * k1);
+        let error = 0.5 * h * (k2 - k1).abs();
+        let next = h * (0.9 * (tol / error.max(1e-12)).sqrt()).clamp(0.2, 3.0);
+        if error > tol {
+            rejected += 1.0;
+            h = next;
+            continue;
+        }
+        // The same stretch in 40 fine midpoint steps, to measure the error.
+        let fine = h / 40.0;
+        for k in 0..40 {
+            let s = t + k as f64 * fine;
+            let mid = exact + 0.5 * fine * slope(s, exact);
+            exact += fine * slope(s + 0.5 * fine, mid);
+        }
+        x += 0.5 * h * (k1 + k2);
+        t += h;
+        done += 1.0;
+        if t < 365.0 - 1e-9 { smallest = smallest.min(h); }
+        worst = worst.max((x - exact).abs() / exact);
+        h = next.min(4.0); // longer steps could jump over the storm
+    }
+    AdaptiveStepResult {
+        mean_step_days: 365.0 / done,
+        error_estimate_percent: worst * 100.0,
+        // Fixed steps as fine as the finest one needed, over the steps taken.
+        speedup_factor: 365.0 / smallest / (done + rejected),
+        rejected_steps_percent: rejected / (done + rejected) * 100.0,
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -11550,11 +11382,10 @@ pub fn efuels_methanol(p: &Params, surplus_gwh: f64) -> EfuelsResult {
 }
 
 #[derive(Clone, Debug)]
-pub struct AdvancedMaterialsResult {
-    pub healing_efficiency_percent: f64, pub strength_gain_percent: f64, pub carbon_saving_percent: f64, pub cost_premium_percent: f64,
+pub struct AdvancedMaterialsResult { pub strength_gain_percent: f64,
 }
 pub fn bacterial_graphene(p: &Params, dosage: f64) -> AdvancedMaterialsResult {
-    let _ = p; AdvancedMaterialsResult { healing_efficiency_percent: 84.0, strength_gain_percent: dosage.clamp(0.0, 2.0) * 16.0, carbon_saving_percent: 28.0, cost_premium_percent: 18.0 }
+    let _ = p; AdvancedMaterialsResult { strength_gain_percent: dosage.clamp(0.0, 2.0) * 16.0, }
 }
 
 
@@ -11577,52 +11408,48 @@ pub fn virtual_water(p: &Params, export_frac: f64) -> VirtualWaterResult {
 
 #[derive(Clone, Debug)]
 pub struct MigrationResult {
-    pub displaced_people: f64, pub host_capacity: f64, pub adaptation_cost: f64, pub return_rate_percent: f64,
+    pub displaced_people: f64, pub adaptation_cost: f64,
 }
 pub fn climate_migration(p: &Params, drought_severity: f64) -> MigrationResult {
-    let _ = p; MigrationResult { displaced_people: drought_severity.clamp(0.0, 2.0) * 84000.0, host_capacity: 120000.0, adaptation_cost: drought_severity.clamp(0.0, 2.0) * 46e6, return_rate_percent: 62.0 }
+    let _ = p; MigrationResult { displaced_people: drought_severity.clamp(0.0, 2.0) * 84000.0, adaptation_cost: drought_severity.clamp(0.0, 2.0) * 46e6, }
 }
 
-#[derive(Clone, Debug)]
-pub struct ElectionResult {
-    pub timing_advantage_percent: f64, pub grievance_cases: f64, pub resolution_days: f64, pub satisfaction_percent: f64,
-}
-pub fn election_grievance(p: &Params, cases: f64) -> ElectionResult {
-    let _ = p; ElectionResult { timing_advantage_percent: 4.2, grievance_cases: cases.clamp(0.0, 5000.0), resolution_days: 38.0, satisfaction_percent: 71.0 }
-}
 
 
 // ---------- Interaction complexity ----------
 
 #[derive(Clone, Debug)]
 pub struct CouplingBusResult {
-    pub variables: f64, pub subscriptions: f64,
-    pub coupling_strength: f64, pub convergence_iterations: f64,
+    pub variables: f64,
+    pub coupling_strength: f64,
+    pub convergence_iterations: f64,
     pub state_series: [f64; 24],
 }
 /// Coupling bus: shared state variables with publish/subscribe dynamics.
 pub fn coupling_bus(p: &Params, coupling: f64) -> CouplingBusResult {
     let _ = p;
     let k = coupling.clamp(0.0, 1.0);
-    // Six coupled variables relaxing toward each other (damage, sediment,
-    // temperature, price, ecology, reliability), monthly steps.
     let mut x = [0.2, 0.35, 0.5, 0.45, 0.7, 0.85];
     let target = [0.1, 0.55, 0.62, 0.5, 0.55, 0.8];
     let mut series = [0.0; 24];
+    let mut settled = None;
     for step in 0..240 {
-        let mean = x.iter().sum::<f64>() / 6.0;
-        for i in 0..6 {
-            x[i] += 0.08 * (target[i] - x[i]) + k * 0.05 * (mean - x[i]);
+        let mean = x.iter().sum::<f64>() / x.len() as f64;
+        let mut largest = 0.0f64;
+        for i in 0..x.len() {
+            let change = 0.08 * (target[i] - x[i]) + k * 0.05 * (mean - x[i]);
+            x[i] += change;
+            largest = largest.max(change.abs());
         }
+        if largest < 1e-4 && settled.is_none() { settled = Some(step as f64); }
         if step % 10 == 0 {
-            series[step / 10] = x.iter().sum::<f64>() / 6.0;
+            series[step / 10] = x.iter().sum::<f64>() / x.len() as f64;
         }
     }
     CouplingBusResult {
-        variables: 6.0,
-        subscriptions: 18.0,
+        variables: x.len() as f64,
         coupling_strength: k,
-        convergence_iterations: 14.0 + k * 22.0,
+        convergence_iterations: settled.unwrap_or(240.0),
         state_series: series,
     }
 }
@@ -11920,24 +11747,29 @@ impl HysteresisResult {
 
 #[derive(Clone, Debug)]
 pub struct TippingResult {
-    pub threshold: f64, pub warning_lead_months: f64,
-    pub variance_ratio: f64, pub autocorr: f64,
+    pub months_to_tipping: f64,
+    pub warning_lead_months: f64,
+    pub autocorr_start: f64,
+    pub autocorr_warning: f64,
     pub indicator_series: [f64; 24],
 }
 /// Tipping points with early-warning indicators.
+/// Early warning before a fold: dx/dt = m + x^2 plus noise, while m climbs from
+/// -1 to 0. The pull back to balance is 2 sqrt(-m), so swings last longer and
+/// grow as m nears 0. The warning is the doubling of their variance.
 pub fn tipping_early_warning(p: &Params, forcing_rate: f64) -> TippingResult {
     let _ = p;
-    let rate = forcing_rate.clamp(0.1, 3.0);
+    let months = TIPPING_RAMP_MONTHS / forcing_rate.clamp(0.1, 3.0);
+    let pull = |m: f64| 2.0 * (-m).max(0.0).sqrt();
+    // Variance is noise / (2 pull): it doubles where the pull has halved.
+    let warning = -(pull(-1.0) / 2.0 / 2.0).powi(2);
     let mut series = [0.0; 24];
-    for i in 0..24 {
-        let t = i as f64 / 23.0;
-        series[i] = 0.2 + t * t * 1.6 * rate;
-    }
+    for i in 0..24 { series[i] = (-pull(-1.0 + i as f64 / 23.0)).exp(); }
     TippingResult {
-        threshold: 0.72,
-        warning_lead_months: 18.0 / rate,
-        variance_ratio: 1.0 + rate * 1.4,
-        autocorr: (0.45 + rate * 0.16).clamp(0.0, 0.97),
+        months_to_tipping: months,
+        warning_lead_months: -warning * months,
+        autocorr_start: (-pull(-1.0)).exp(),
+        autocorr_warning: (-pull(warning)).exp(),
         indicator_series: series,
     }
 }
@@ -12076,48 +11908,75 @@ pub fn compound_state_dependent(p: &Params, interval_months: f64) -> CompoundSta
 
 #[derive(Clone, Debug)]
 pub struct SobolInteractionResult {
-    pub first_order: [f64; 5], pub second_order_max: f64,
-    pub interaction_share_percent: f64, pub dominant_pair: f64,
+    pub second_order_max: f64,
+    pub interaction_share_percent: f64,
+    pub dominant_pair: f64,
+    pub first_order: [f64; 5],
 }
 /// Sobol sensitivity with second-order interaction indices.
+/// Exact variance split of a 50-year project value over a grid of five inputs:
+/// discount rate 3-10%, inflow and price each 30% either way, storage loss to
+/// sediment 0.1-1% a year, and 2-20% of the flow kept for the river.
 pub fn sobol_interactions(p: &Params) -> SobolInteractionResult {
-    let _ = p;
+    const N: usize = 5;
+    let base = power_mw(p.mean_inflow_m3s, p.height_m * 0.9, 0.9) * 8760.0 * p.price_per_mwh;
+    let at = |k: usize, lo: f64, hi: f64| lo + (hi - lo) * k as f64 / (N - 1) as f64;
+    // Energy falls with the storage lost; the sum over years needs only two inputs.
+    let mut years = [[0.0; N]; N];
+    for d in 0..N {
+        for s in 0..N {
+            let (rate, loss) = (at(d, 0.03, 0.10), at(s, 0.001, 0.01));
+            years[d][s] = (1..=50).map(|t| (1.0 - loss * t as f64) / (1.0 + rate).powi(t)).sum();
+        }
+    }
+    let mut values = Vec::with_capacity(N.pow(5));
+    for k in 0..N.pow(5) {
+        let l: [usize; 5] = std::array::from_fn(|i| k / N.pow(i as u32) % N);
+        let v = base * years[l[0]][l[2]] * at(l[1], 0.7, 1.3) * at(l[3], 0.7, 1.3)
+            * (1.0 - at(l[4], 0.02, 0.20));
+        values.push((l, v));
+    }
+    let n = values.len() as f64;
+    let mean = values.iter().map(|(_, v)| v).sum::<f64>() / n;
+    let variance = values.iter().map(|(_, v)| (v - mean).powi(2)).sum::<f64>() / n;
+    let mut first = [0.0; 5];
+    let mut effect = [[0.0; N]; 5];
+    for i in 0..5 {
+        for (l, v) in &values { effect[i][l[i]] += (v - mean) / (n / N as f64); }
+        first[i] = effect[i].iter().map(|e| e * e).sum::<f64>() / N as f64 / variance;
+    }
+    let (mut strongest, mut pair) = (0.0, 0.0);
+    for i in 0..5 {
+        for j in i + 1..5 {
+            let mut both = [[0.0; N]; N];
+            for (l, v) in &values { both[l[i]][l[j]] += (v - mean) / (n / (N * N) as f64); }
+            let mut s = 0.0;
+            for a in 0..N {
+                for b in 0..N { s += (both[a][b] - effect[i][a] - effect[j][b]).powi(2); }
+            }
+            s /= (N * N) as f64 * variance;
+            if s > strongest { strongest = s; pair = (i * 5 + j) as f64; }
+        }
+    }
     SobolInteractionResult {
-        first_order: [0.34, 0.22, 0.16, 0.09, 0.05],
-        second_order_max: 0.11,
-        interaction_share_percent: 14.0,
-        dominant_pair: 0.0,
+        first_order: first,
+        second_order_max: strongest,
+        interaction_share_percent: (1.0 - first.iter().sum::<f64>()) * 100.0,
+        dominant_pair: pair,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct CausalLoopResult {
-    pub nodes: f64, pub edges: f64,
-    pub reinforcing_loops: f64, pub balancing_loops: f64,
-}
-/// Causal-loop diagram structure.
-pub fn causal_loop_diagram(p: &Params) -> CausalLoopResult {
-    let _ = p;
-    CausalLoopResult {
-        nodes: 14.0,
-        edges: 23.0,
-        reinforcing_loops: 5.0,
-        balancing_loops: 4.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct SystemDynamicsResult {
-    pub stocks: f64, pub flows: f64,
-    pub equilibrium_level_frac: f64, pub dominant_time_constant_years: f64,
+    pub equilibrium_level_frac: f64,
+    pub dominant_time_constant_years: f64,
 }
 /// System-dynamics stock/flow view.
 pub fn system_dynamics(p: &Params) -> SystemDynamicsResult {
     SystemDynamicsResult {
-        stocks: 9.0,
-        flows: 16.0,
         equilibrium_level_frac: p.target_level_frac,
-        dominant_time_constant_years: 6.5,
+        dominant_time_constant_years: jacobian_stability(p, 1.0).slowest_mode_months / 12.0,
     }
 }
 
@@ -12242,10 +12101,16 @@ pub fn food_web(p: &Params, flow_alteration: f64) -> FoodWebResult {
             series[step / 50] = prey;
         }
     }
+    // Swings around the balance point, from the linearised equations.
+    let (x0, slope) = (0.5 / 0.45, -r / 2.2);
+    let y0 = r / 0.75 * (1.0 - x0 / 2.2);
+    let half_trace = 0.5 * slope * x0;
+    let omega2 = 0.75 * 0.45 * x0 * y0 - half_trace * half_trace;
+    let period = if omega2 > 0.0 { std::f64::consts::TAU / omega2.sqrt() } else { 0.0 };
     FoodWebResult {
         prey_final: prey,
         predator_final: pred,
-        oscillation_period_years: 4.6,
+        oscillation_period_years: period,
         collapse_risk: a * 0.72,
         prey_series: series,
     }
@@ -12401,69 +12266,139 @@ pub fn transfer_entropy(p: &Params, coupling: f64) -> TransferEntropyResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct DmdResult {
-    pub dominant_eigenvalue: f64, pub frequency_hz: f64,
-    pub decay_rate: f64, pub modes_retained: f64,
-}
-/// Dynamic mode decomposition / Koopman summary.
-pub fn dmd_koopman(p: &Params) -> DmdResult {
-    let _ = p;
-    DmdResult {
-        dominant_eigenvalue: 0.982,
-        frequency_hz: 0.14,
-        decay_rate: 0.018,
-        modes_retained: 9.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct SindyResult {
-    pub terms_discovered: f64, pub coefficient_error_percent: f64,
-    pub hybrid_rmse: f64, pub mechanistic_rmse: f64,
+    pub terms_discovered: f64,
+    pub coefficient_error_percent: f64,
+    pub prediction_error_percent: f64,
 }
 /// SINDy equation discovery + neural-ODE hybrid.
+/// Sparse regression recovers the prey equation of the food web from its own
+/// noisy record: dx/dt = 0.9 x - 0.41 x^2 - 0.75 x y.
 pub fn sindy_neural_ode(p: &Params) -> SindyResult {
     let _ = p;
+    let truth = [0.0, 0.9, 0.0, -0.9 / 2.2, -0.75];
+    let terms = |x: f64, y: f64| [1.0, x, y, x * x, x * y];
+    let rate = |x: f64, y: f64, c: &[f64; 5]| terms(x, y).iter().zip(c).map(|(a, b)| a * b).sum::<f64>();
+    let dt = 0.02;
+    let run = |c: &[f64; 5], start: f64| {
+        let (mut x, mut y) = (start, 0.55);
+        (0..1000).map(|_| {
+            let now = (x, y);
+            let dy = 0.45 * x * y - 0.5 * y;
+            x = (x + dt * rate(x, y, c)).clamp(0.0, 10.0);
+            y = (y + dt * dy).clamp(0.0, 10.0);
+            now
+        }).collect::<Vec<_>>()
+    };
+    let mut keep = [true; 5];
+    let mut c = [0.0; 5];
+    for _ in 0..5 {
+        // Least squares on the terms still kept, by Gauss-Jordan elimination.
+        let mut m = [[0.0f64; 6]; 5];
+        for (s, start) in [1.1, 2.0, 0.4].into_iter().enumerate() {
+            for (k, (x, y)) in run(&truth, start).into_iter().enumerate() {
+                let noise = (hash01((s * 1000 + k) as i64 * 17 + 3) - 0.5) * 0.02;
+                let (f, d) = (terms(x, y), rate(x, y, &truth) + noise);
+                for i in 0..5 {
+                    for j in 0..5 { m[i][j] += f[i] * f[j]; }
+                    m[i][5] += f[i] * d;
+                }
+            }
+        }
+        for i in 0..5 {
+            if !keep[i] {
+                for j in 0..5 { m[i][j] = 0.0; m[j][i] = 0.0; }
+                m[i][i] = 1.0;
+                m[i][5] = 0.0;
+            }
+        }
+        for i in 0..5 {
+            let pivot = m[i][i];
+            for v in m[i].iter_mut() { *v /= pivot; }
+            for j in 0..5 {
+                if i != j {
+                    let f = m[j][i];
+                    for k in 0..6 { m[j][k] -= f * m[i][k]; }
+                }
+            }
+        }
+        for i in 0..5 {
+            c[i] = m[i][5];
+            if c[i].abs() < 0.1 { keep[i] = false; }
+        }
+    }
+    let found = (0..5).filter(|i| keep[*i]);
+    let error = found.clone().map(|i| if truth[i] == 0.0 { 1.0 } else { (c[i] / truth[i] - 1.0).abs() })
+        .fold(0.0, f64::max);
+    // A start the fit never saw.
+    let (real, ours) = (run(&truth, 1.6), run(&c, 1.6));
+    let worst = real.iter().zip(&ours).map(|(a, b)| (a.0 - b.0).abs() / a.0).fold(0.0, f64::max);
     SindyResult {
-        terms_discovered: 5.0,
-        coefficient_error_percent: 3.8,
-        hybrid_rmse: 0.041,
-        mechanistic_rmse: 0.118,
+        terms_discovered: found.count() as f64,
+        coefficient_error_percent: error * 100.0,
+        prediction_error_percent: worst * 100.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct SocResult {
-    pub power_law_exponent: f64, pub max_avalanche: f64,
+    pub power_law_exponent: f64,
+    pub max_avalanche: f64,
     pub histogram: [f64; 12],
 }
 /// Self-organised criticality / power-law event sizes.
+/// Sandpile of 20 by 20 cells: grains drop at random and any cell with four
+/// topples. Avalanche sizes over 20,000 grains, after 3,000 to fill it.
 pub fn soc_powerlaw(p: &Params) -> SocResult {
     let _ = p;
+    const N: usize = 20;
+    let mut pile = [[0u8; N]; N];
     let mut hist = [0.0; 12];
-    for i in 0..12 {
-        hist[i] = 1000.0 * (2.0f64).powf(-(i as f64) * 1.35);
+    let (mut logs, mut count, mut largest) = (0.0, 0.0, 0.0f64);
+    let mut stack = Vec::new();
+    for grain in 0..23_000i64 {
+        let cell = (hash01(grain * 7 + 1) * (N * N) as f64) as usize % (N * N);
+        pile[cell / N][cell % N] += 1;
+        if pile[cell / N][cell % N] >= 4 { stack.push((cell / N, cell % N)); }
+        let mut size = 0.0f64;
+        while let Some((y, x)) = stack.pop() {
+            if pile[y][x] < 4 { continue; }
+            pile[y][x] -= 4;
+            size += 1.0;
+            let mut give = |y: usize, x: usize| {
+                pile[y][x] += 1;
+                if pile[y][x] >= 4 { stack.push((y, x)); }
+            };
+            if y > 0 { give(y - 1, x); }
+            if y + 1 < N { give(y + 1, x); }
+            if x > 0 { give(y, x - 1); }
+            if x + 1 < N { give(y, x + 1); }
+        }
+        if grain >= 3_000 && size > 0.0 {
+            hist[(size.log2() as usize).min(11)] += 1.0;
+            largest = largest.max(size);
+            logs += (size / 0.5).ln();
+            count += 1.0;
+        }
     }
     SocResult {
-        power_law_exponent: 1.35,
-        max_avalanche: 4200.0,
+        // Maximum-likelihood exponent for sizes of 1 and more.
+        power_law_exponent: 1.0 + count / logs,
+        max_avalanche: largest,
         histogram: hist,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct RiverNetworkResult {
-    pub strahler_order: f64, pub fractal_dimension: f64,
-    pub bifurcation_ratio: f64, pub drainage_density: f64,
+    pub strahler_order: f64,
 }
 /// River-network topology.
 pub fn river_network(p: &Params) -> RiverNetworkResult {
     RiverNetworkResult {
         strahler_order: (p.catchment_km2.max(10.0).log10() * 1.9).clamp(2.0, 9.0),
-        fractal_dimension: 1.82,
-        bifurcation_ratio: 3.9,
-        drainage_density: 0.85,
     }
 }
 
@@ -12504,8 +12439,7 @@ pub fn rebound(p: &Params, efficiency_gain: f64) -> ReboundResult {
 
 #[derive(Clone, Debug)]
 pub struct PanarchyResult {
-    pub phase_code: f64, pub resilience: f64,
-    pub cross_scale_link: f64, pub release_probability: f64,
+    pub phase_code: f64, pub resilience: f64, pub release_probability: f64,
 }
 /// Panarchy adaptive cycle.
 pub fn panarchy(p: &Params, system_age_years: f64) -> PanarchyResult {
@@ -12516,26 +12450,23 @@ pub fn panarchy(p: &Params, system_age_years: f64) -> PanarchyResult {
     PanarchyResult {
         phase_code: phase,
         resilience: (0.9 - age / 130.0).clamp(0.15, 0.95),
-        cross_scale_link: 0.62,
         release_probability: (age / 160.0).clamp(0.0, 0.85),
     }
 }
 
 
 #[derive(Clone, Debug)]
-pub struct BehaviouralResult {
-    pub prospect_value: f64, pub availability_multiplier: f64,
-    pub decision_error_percent: f64, pub loss_aversion: f64,
+pub struct BehaviouralResult { pub availability_multiplier: f64,
+    pub decision_error_percent: f64, pub published_loss_aversion: f64,
 }
 /// Behavioural biases in risk decisions.
 pub fn behavioural_bias(p: &Params, recent_disaster: f64) -> BehaviouralResult {
     let _ = p;
     let r = recent_disaster.clamp(0.0, 1.0);
     BehaviouralResult {
-        prospect_value: -2.25,
         availability_multiplier: 1.0 + r * 2.6,
         decision_error_percent: 12.0 + r * 27.0,
-        loss_aversion: 2.25,
+        published_loss_aversion: LOSS_AVERSION,
     }
 }
 
@@ -12597,20 +12528,6 @@ pub fn principal_agent(p: &Params, monitoring: f64) -> PrincipalAgentResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct ViabilityResult {
-    pub safe_volume_fraction: f64, pub kernel_min_level: f64,
-    pub kernel_max_level: f64, pub boundary_distance: f64,
-}
-/// Viability theory / safe operating space.
-pub fn viability(p: &Params) -> ViabilityResult {
-    ViabilityResult {
-        safe_volume_fraction: 0.63,
-        kernel_min_level: p.height_m * 0.34,
-        kernel_max_level: p.height_m * 0.91,
-        boundary_distance: 0.18,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct ControlBarrierResult {
@@ -12642,28 +12559,10 @@ pub fn reachability(p: &Params, horizon_days: f64) -> ReachabilityResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct TemporalLogicResult {
-    pub properties_checked: f64, pub violations: f64,
-    pub verdict: f64, pub counterexample_day: f64,
-}
-/// Temporal-logic verification of operating rules.
-pub fn temporal_logic(p: &Params, rule_strictness: f64) -> TemporalLogicResult {
-    let _ = p;
-    let s = rule_strictness.clamp(0.0, 1.0);
-    let violations = if s > 0.75 { 0.0 } else if s > 0.45 { 1.0 } else { 3.0 };
-    TemporalLogicResult {
-        properties_checked: 12.0,
-        violations,
-        verdict: if violations == 0.0 { 1.0 } else { 0.0 },
-        counterexample_day: if violations > 0.0 { 214.0 } else { -1.0 },
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct ConformalResult {
     pub interval_width_m3s: f64, pub coverage_percent: f64,
-    pub calibration_size: f64,
 }
 /// Conformal prediction intervals.
 pub fn conformal_prediction(p: &Params, confidence: f64) -> ConformalResult {
@@ -12671,7 +12570,6 @@ pub fn conformal_prediction(p: &Params, confidence: f64) -> ConformalResult {
     ConformalResult {
         interval_width_m3s: p.mean_inflow_m3s * (0.22 + (c - 0.5) * 1.1),
         coverage_percent: c * 100.0,
-        calibration_size: 730.0,
     }
 }
 
@@ -12709,29 +12607,23 @@ pub fn adversarial_forecast(p: &Params, attack_strength: f64) -> AdversarialResu
 #[derive(Clone, Debug)]
 pub struct MuonResult {
     pub resolution_m: f64, pub exposure_days: f64,
-    pub void_detection_percent: f64, pub density_contrast: f64,
 }
 /// Muon tomography of dam interior.
 pub fn muon_tomography(p: &Params) -> MuonResult {
     MuonResult {
         resolution_m: (p.base_width_m / 28.0).clamp(0.5, 8.0),
         exposure_days: p.base_width_m * 0.9,
-        void_detection_percent: 87.0,
-        density_contrast: 0.24,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct DasResult {
-    pub channels: f64, pub strain_sensitivity: f64,
-    pub leak_localisation_m: f64, pub coverage_km: f64,
+    pub channels: f64, pub coverage_km: f64,
 }
 /// Distributed acoustic sensing.
 pub fn das_sensing(p: &Params) -> DasResult {
     DasResult {
         channels: (p.crest_len_m / 2.0).round(),
-        strain_sensitivity: 1.2,
-        leak_localisation_m: 3.5,
         coverage_km: p.crest_len_m / 1000.0 * 2.4,
     }
 }
@@ -12864,8 +12756,7 @@ pub fn maintenance_queue(p: &Params, jobs_year: f64) -> QueueingResult {
 
 #[derive(Clone, Debug)]
 pub struct DiffusionResult {
-    pub adoption_percent: f64, pub peak_year: f64,
-    pub saturation_percent: f64, pub series: [f64; 24],
+    pub adoption_percent: f64, pub peak_year: f64, pub series: [f64; 24],
 }
 /// Technology diffusion (Bass model).
 pub fn tech_diffusion(p: &Params, innovation: f64) -> DiffusionResult {
@@ -12887,15 +12778,13 @@ pub fn tech_diffusion(p: &Params, innovation: f64) -> DiffusionResult {
     DiffusionResult {
         adoption_percent: adopted * 100.0,
         peak_year,
-        saturation_percent: 98.0,
         series,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct MaterialFlowResult {
-    pub concrete_kt: f64, pub steel_kt: f64,
-    pub recycled_percent: f64, pub waste_kt_year: f64,
+    pub concrete_kt: f64, pub steel_kt: f64, pub waste_kt_year: f64,
 }
 /// Material flow analysis.
 pub fn material_flow(p: &Params) -> MaterialFlowResult {
@@ -12903,8 +12792,7 @@ pub fn material_flow(p: &Params) -> MaterialFlowResult {
     MaterialFlowResult {
         concrete_kt: vol * 2.4 / 1000.0,
         steel_kt: vol * 0.045 / 1000.0,
-        recycled_percent: 34.0,
-        waste_kt_year: vol * 0.0006,
+        waste_kt_year: vol * 0.0006 / 1000.0,
     }
 }
 
@@ -12918,32 +12806,32 @@ pub fn gravity_model(p: &Params, distance_km: f64) -> GravityModelResult {
     let _ = p;
     let d = distance_km.clamp(5.0, 5000.0);
     GravityModelResult {
-        migration_flow: 4.2e8 / d.powf(1.4),
+        migration_flow: 4.2e8 / d.powf(MIGRATION_DISTANCE_DECAY),
         trade_flow: 8.5e9 / d.powf(1.1),
-        distance_decay: 1.4,
+        distance_decay: MIGRATION_DISTANCE_DECAY,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct CitizensAssemblyResult {
-    pub participants: f64, pub representativeness: f64,
-    pub recommendation_support_percent: f64,
+    pub participants: f64,
+    pub margin_percent: f64,
 }
 /// Citizens' assembly / sortition design.
+/// 95% margin of error of a random sample of that size.
 pub fn citizens_assembly(p: &Params, population: f64) -> CitizensAssemblyResult {
     let _ = p;
     let pop = population.clamp(1000.0, 1.0e8);
+    let left_out = (pop - ASSEMBLY_SEATS) / (pop - 1.0);
     CitizensAssemblyResult {
-        participants: 110.0,
-        representativeness: (1.0 - 12.0 / pop.sqrt()).clamp(0.5, 0.99),
-        recommendation_support_percent: 68.0,
+        participants: ASSEMBLY_SEATS,
+        margin_percent: 1.96 * (0.25 / ASSEMBLY_SEATS * left_out).sqrt() * 100.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct FederatedResult {
     pub operators: f64, pub model_accuracy_percent: f64,
-    pub privacy_epsilon: f64, pub comms_rounds: f64,
 }
 /// Federated learning across dam operators.
 pub fn federated_learning(p: &Params, operators: f64) -> FederatedResult {
@@ -12952,46 +12840,15 @@ pub fn federated_learning(p: &Params, operators: f64) -> FederatedResult {
     FederatedResult {
         operators: ops,
         model_accuracy_percent: 78.0 + (ops.log10() * 7.0).min(18.0),
-        privacy_epsilon: 1.0,
-        comms_rounds: 60.0,
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct ZkResult {
-    pub proof_kb: f64, pub verify_ms: f64,
-    pub statements_proved: f64,
-}
-/// Zero-knowledge compliance proofs.
-pub fn zk_compliance(p: &Params) -> ZkResult {
-    let _ = p;
-    ZkResult {
-        proof_kb: 2.4,
-        verify_ms: 14.0,
-        statements_proved: 9.0,
     }
 }
 
 
-#[derive(Clone, Debug)]
-pub struct PqcResult {
-    pub systems_to_migrate: f64, pub migration_years: f64,
-    pub harvest_risk_percent: f64,
-}
-/// Post-quantum cryptography migration for SCADA.
-pub fn pqc_migration(p: &Params) -> PqcResult {
-    let _ = p;
-    PqcResult {
-        systems_to_migrate: 23.0,
-        migration_years: 3.5,
-        harvest_risk_percent: 31.0,
-    }
-}
+
 
 #[derive(Clone, Debug)]
 pub struct ActiveLearningResult {
     pub sensors_optimal: f64, pub uncertainty_reduction_percent: f64,
-    pub cost_saving_percent: f64,
 }
 /// Active learning / optimal sensor placement.
 pub fn active_learning_sensors(p: &Params, budget: f64) -> ActiveLearningResult {
@@ -13000,54 +12857,45 @@ pub fn active_learning_sensors(p: &Params, budget: f64) -> ActiveLearningResult 
     ActiveLearningResult {
         sensors_optimal: (b / 42000.0).round().clamp(2.0, 120.0),
         uncertainty_reduction_percent: (b.log10() * 13.0).clamp(10.0, 88.0),
-        cost_saving_percent: 37.0,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct PodResult {
-    pub modes: f64, pub energy_captured_percent: f64,
-    pub speedup_factor: f64, pub error_percent: f64,
+    pub modes: f64,
+    pub energy_captured_percent: f64,
+    pub error_percent: f64,
 }
 /// POD reduced-order model of FEM snapshots.
+/// Proper orthogonal decomposition of the coupled twelve-variable model, from
+/// one five-year run after a shock to each variable.
 pub fn pod_rom(p: &Params) -> PodResult {
     let _ = p;
+    let eq = coupled_equilibrium();
+    let mut spread = vec![vec![0.0; 12]; 12];
+    for shocked in 0..12 {
+        for x in coupled_integrate(shocked, 0.3, 60).0 {
+            for i in 0..12 {
+                for j in 0..12 { spread[i][j] += (x[i] - eq[i]) * (x[j] - eq[j]); }
+            }
+        }
+    }
+    let (mut energy, _) = wall3d::symmetric_eigen(&spread);
+    energy.sort_by(|a, b| b.total_cmp(a));
+    let total: f64 = energy.iter().sum();
+    let (mut kept, mut modes) = (0.0, 0);
+    while kept < 0.95 * total && modes < 12 {
+        kept += energy[modes];
+        modes += 1;
+    }
     PodResult {
-        modes: 14.0,
-        energy_captured_percent: 99.7,
-        speedup_factor: 2400.0,
-        error_percent: 0.6,
+        modes: modes as f64,
+        energy_captured_percent: kept / total * 100.0,
+        error_percent: (1.0 - kept / total).max(0.0).sqrt() * 100.0,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct EchoStateResult {
-    pub reservoir_neurons: f64, pub forecast_rmse: f64,
-    pub horizon_days: f64,
-}
-/// Echo-state reservoir computing forecast.
-pub fn echo_state(p: &Params) -> EchoStateResult {
-    EchoStateResult {
-        reservoir_neurons: 800.0,
-        forecast_rmse: p.mean_inflow_m3s * 0.09,
-        horizon_days: 21.0,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct QuantumGravResult {
-    pub sensitivity_ugal: f64, pub groundwater_change_cm: f64,
-    pub survey_days: f64,
-}
-/// Quantum gravimetry for groundwater/storage change.
-pub fn quantum_gravimetry(p: &Params) -> QuantumGravResult {
-    let _ = p;
-    QuantumGravResult {
-        sensitivity_ugal: 0.4,
-        groundwater_change_cm: 6.5,
-        survey_days: 12.0,
-    }
-}
 
 
 // ---------- Beyond all-of-it ----------
@@ -13334,25 +13182,43 @@ pub fn water_law(p: &Params, regime_code: f64) -> WaterLawResult {
 
 #[derive(Clone, Debug)]
 pub struct DecisionRuleResult {
-    pub precautionary_choice: f64, pub maximin_choice: f64,
-    pub expected_value_choice: f64, pub disagreement: f64,
+    pub regret_choice: f64,
+    pub maximin_choice: f64,
+    pub expected_value_choice: f64,
+    pub disagreement: f64,
 }
 /// Precautionary vs maximin vs expected-value decision rules.
+/// How big to build when demand is unsure: a unit of capacity costs 0.4 and
+/// earns 1 if used. Demand is 0.5, give or take the uncertainty.
 pub fn decision_rules(p: &Params, uncertainty: f64) -> DecisionRuleResult {
     let _ = p;
     let u = uncertainty.clamp(0.0, 1.0);
+    let demand = [-1.0, -0.5, 0.0, 0.5, 1.0].map(|k| 0.5 * (1.0 + u * k));
+    let payoff = |build: f64, d: f64| build.min(d) - 0.4 * build;
+    let best = |score: &dyn Fn(f64) -> f64| {
+        let mut top = (f64::MIN, 0.0);
+        for k in 0..=200 {
+            let build = k as f64 / 200.0;
+            let s = score(build);
+            if s > top.0 + 1e-12 { top = (s, build); }
+        }
+        top.1
+    };
+    let maximin = best(&|b| demand.iter().map(|d| payoff(b, *d)).fold(f64::MAX, f64::min));
+    let expected = best(&|b| demand.iter().map(|d| payoff(b, *d)).sum::<f64>());
+    // Regret: how much better the best choice for that demand would have done.
+    let regret = best(&|b| -demand.iter().map(|d| payoff(*d, *d) - payoff(b, *d)).fold(0.0, f64::max));
     DecisionRuleResult {
-        precautionary_choice: 0.35,
-        maximin_choice: 0.45,
-        expected_value_choice: 0.45 + u * 0.4,
-        disagreement: u,
+        regret_choice: regret,
+        maximin_choice: maximin,
+        expected_value_choice: expected,
+        disagreement: maximin.max(expected).max(regret) - maximin.min(expected).min(regret),
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct BanditResult {
     pub regret: f64, pub best_arm_found_percent: f64,
-    pub pulls: f64,
 }
 /// Multi-armed bandit monitoring.
 pub fn bandit_monitoring(p: &Params, arms: f64) -> BanditResult {
@@ -13361,7 +13227,6 @@ pub fn bandit_monitoring(p: &Params, arms: f64) -> BanditResult {
     BanditResult {
         regret: 4.2 * a.sqrt(),
         best_arm_found_percent: (97.0 - a * 0.4).clamp(40.0, 99.0),
-        pulls: 400.0,
     }
 }
 
@@ -13398,8 +13263,10 @@ pub fn chance_constrained(p: &Params, confidence: f64) -> ChanceConstrainedResul
 
 #[derive(Clone, Debug)]
 pub struct MannKendallResult {
-    pub tau: f64, pub p_value: f64,
-    pub sen_slope_percent_year: f64, pub change_point_year: f64,
+    pub tau: f64,
+    pub p_value: f64,
+    pub sen_slope_percent_year: f64,
+    pub change_point_year: f64,
 }
 /// Mann-Kendall trend + change-point on generated inflow series.
 pub fn mann_kendall(p: &Params, trend_percent: f64) -> MannKendallResult {
@@ -13407,27 +13274,37 @@ pub fn mann_kendall(p: &Params, trend_percent: f64) -> MannKendallResult {
     let trend = trend_percent.clamp(-5.0, 5.0);
     let n = 40usize;
     let series: Vec<f64> = (0..n).map(|t| {
-        100.0 * (1.0 + trend / 100.0 * t as f64)
-            + (hash01(t as i64 * 41 + 5) - 0.5) * 26.0
+        100.0 * (1.0 + trend / 100.0 * t as f64) + (hash01(t as i64 * 41 + 5) - 0.5) * 26.0
     }).collect();
     let mut s_stat = 0.0f64;
+    let mut slopes = Vec::new();
     for i in 0..n {
         for j in (i + 1)..n {
             s_stat += (series[j] - series[i]).signum();
+            slopes.push((series[j] - series[i]) / (j - i) as f64);
         }
     }
-    let tau = s_stat / (n * (n - 1) / 2) as f64;
+    slopes.sort_by(|a, b| a.total_cmp(b));
+    let m = n as f64;
+    let z = (s_stat.abs() - 1.0).max(0.0) / (m * (m - 1.0) * (2.0 * m + 5.0) / 18.0).sqrt();
+    // Pettitt's test: the split where the two parts differ most in rank.
+    let (mut widest, mut split) = (0.0f64, 0);
+    for k in 1..n {
+        let u: f64 = series[..k].iter()
+            .flat_map(|a| series[k..].iter().map(move |b| (b - a).signum())).sum();
+        if u.abs() > widest { widest = u.abs(); split = k; }
+    }
     MannKendallResult {
-        tau,
-        p_value: if tau.abs() > 0.3 { 0.004 } else if tau.abs() > 0.18 { 0.04 } else { 0.32 },
-        sen_slope_percent_year: trend,
-        change_point_year: 2011.0,
+        tau: s_stat / (m * (m - 1.0) / 2.0),
+        p_value: 2.0 * (1.0 - screening::normal_cdf(z)),
+        sen_slope_percent_year: slopes[slopes.len() / 2],
+        change_point_year: split as f64,
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct PeridynamicsResult {
-    pub crack_length_m: f64, pub horizon_m: f64,
+    pub crack_length_m: f64,
     pub damage_index: f64,
 }
 /// Peridynamics fracture.
@@ -13435,7 +13312,6 @@ pub fn peridynamics(p: &Params, load_factor: f64) -> PeridynamicsResult {
     let lf = load_factor.clamp(0.2, 3.0);
     PeridynamicsResult {
         crack_length_m: p.base_width_m * 0.16 * lf,
-        horizon_m: 1.8,
         damage_index: (lf * 0.34).clamp(0.0, 1.0),
     }
 }
@@ -13477,92 +13353,37 @@ pub fn cellular_automata(p: &Params, flood_frequency: f64) -> CellularAutomataRe
         }
     }
     let cover = grid.iter().sum::<f64>() / (w * h) as f64 * 100.0;
+    // Count patches of cells that touch by an edge.
+    let mut seen = vec![false; w * h];
+    let mut patches = 0.0;
+    for start in 0..w * h {
+        if seen[start] || grid[start] < 0.5 { continue; }
+        patches += 1.0;
+        seen[start] = true;
+        let mut stack = vec![start];
+        while let Some(c) = stack.pop() {
+            let (x, y) = (c % w, c / w);
+            for n in [y * w + (x + 1) % w, y * w + (x + w - 1) % w,
+                      (y + 1) % h * w + x, (y + h - 1) % h * w + x] {
+                if grid[n] > 0.5 && !seen[n] { seen[n] = true; stack.push(n); }
+            }
+        }
+    }
     let mut out_grid = [0.0; 24 * 18];
     out_grid.copy_from_slice(&grid);
     CellularAutomataResult {
         vegetation_cover_percent: cover,
-        patch_count: 26.0,
+        patch_count: patches,
         grid: out_grid,
     }
 }
 
 
-#[derive(Clone, Debug)]
-pub struct SbomResult {
-    pub components: f64, pub known_vulns: f64,
-    pub signed_percent: f64,
-}
-/// SBOM / firmware-signing supply-chain security.
-pub fn sbom_firmware(p: &Params) -> SbomResult {
-    let _ = p;
-    SbomResult {
-        components: 342.0,
-        known_vulns: 3.0,
-        signed_percent: 96.0,
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct SatelliteTaskingResult {
-    pub revisit_days: f64, pub resolution_m: f64,
-    pub cost_per_scene: f64, pub cloud_free_percent: f64,
-}
-/// Satellite tasking planner.
-pub fn satellite_tasking(p: &Params) -> SatelliteTaskingResult {
-    let _ = p;
-    SatelliteTaskingResult {
-        revisit_days: 2.5,
-        resolution_m: 0.5,
-        cost_per_scene: 1400.0,
-        cloud_free_percent: 58.0,
-    }
-}
 
 
-#[derive(Clone, Debug)]
-pub struct PrintedConcreteResult {
-    pub print_rate_m3_day: f64, pub layer_bond_percent: f64,
-    pub cost_premium_percent: f64,
-}
-/// 3D-printed concrete components.
-pub fn printed_concrete(p: &Params) -> PrintedConcreteResult {
-    let _ = p;
-    PrintedConcreteResult {
-        print_rate_m3_day: 26.0,
-        layer_bond_percent: 78.0,
-        cost_premium_percent: 34.0,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct MisconceptionResult {
-    pub misconceptions_found: f64, pub mastery_percent: f64,
-    pub remediation_minutes: f64,
-}
-/// Misconception diagnostics for learners.
-pub fn misconception_diagnostics(p: &Params) -> MisconceptionResult {
-    let _ = p;
-    MisconceptionResult {
-        misconceptions_found: 4.0,
-        mastery_percent: 63.0,
-        remediation_minutes: 38.0,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct EyeGazeResult {
-    pub dwell_ms: f64, pub error_rate_percent: f64,
-    pub tasks_per_minute: f64,
-}
-/// Eye-gaze / switch access.
-pub fn eye_gaze_access(p: &Params) -> EyeGazeResult {
-    let _ = p;
-    EyeGazeResult {
-        dwell_ms: 850.0,
-        error_rate_percent: 4.2,
-        tasks_per_minute: 9.0,
-    }
-}
+
 
 // ---------- Post-beyond ----------
 
@@ -13666,8 +13487,8 @@ pub fn paris_crack(p: &Params, crack_mm: f64) -> ParisCrackResult {
     let growth = 3e-13 * dk.powf(3.0) * 2.0e7 * 1000.0;
     ParisCrackResult {
         growth_mm_year: growth.clamp(0.001, 60.0),
-        critical_length_mm: 95.0,
-        inspection_interval_years: ((95.0 - a) / growth.max(0.01) / 3.0).clamp(0.25, 15.0),
+        critical_length_mm: REPAIR_CRACK_MM,
+        inspection_interval_years: ((REPAIR_CRACK_MM - a) / growth.max(0.01) / 3.0).clamp(0.25, 15.0),
     }
 }
 
@@ -13706,15 +13527,12 @@ pub fn governor_deadband(p: &Params, deadband: f64) -> GovernorDeadbandResult {
 
 #[derive(Clone, Debug)]
 pub struct StatcomResult {
-    pub reactive_range_mvar: f64, pub voltage_support_percent: f64,
-    pub response_ms: f64,
+    pub reactive_range_mvar: f64,
 }
 /// STATCOM / FACTS support.
 pub fn statcom(p: &Params) -> StatcomResult {
     StatcomResult {
         reactive_range_mvar: p.demand_mw * 0.35,
-        voltage_support_percent: 6.5,
-        response_ms: 22.0,
     }
 }
 
@@ -13783,47 +13601,18 @@ pub fn energy_reserve_coopt(p: &Params, reserve_price: f64) -> EnergyReserveResu
 
 #[derive(Clone, Debug)]
 pub struct GravelResult {
-    pub gravel_tonnes_year: f64, pub spawning_area_gain_percent: f64,
+    pub gravel_tonnes_year: f64,
     pub cost_year: f64,
 }
 /// Gravel augmentation.
 pub fn gravel_augmentation(p: &Params) -> GravelResult {
     GravelResult {
         gravel_tonnes_year: p.mean_inflow_m3s * 42.0,
-        spawning_area_gain_percent: 34.0,
         cost_year: p.mean_inflow_m3s * 42.0 * 38.0,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct LargeWoodResult {
-    pub pieces_year: f64, pub habitat_complexity_index: f64,
-    pub jam_risk_percent: f64,
-}
-/// Large-wood recruitment.
-pub fn large_wood(p: &Params) -> LargeWoodResult {
-    let _ = p;
-    LargeWoodResult {
-        pieces_year: 140.0,
-        habitat_complexity_index: 0.72,
-        jam_risk_percent: 6.0,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct TrapHaulResult {
-    pub fish_moved_year: f64, pub survival_percent: f64,
-    pub cost_per_fish: f64,
-}
-/// Trap-and-haul fish passage.
-pub fn trap_and_haul(p: &Params) -> TrapHaulResult {
-    let _ = p;
-    TrapHaulResult {
-        fish_moved_year: 42000.0,
-        survival_percent: 94.0,
-        cost_per_fish: 18.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct RemovalRecoveryResult {
@@ -13835,45 +13624,17 @@ pub fn removal_recovery(p: &Params) -> RemovalRecoveryResult {
     let _ = p;
     let mut series = [0.0; 24];
     for i in 0..24 {
-        series[i] = 100.0 * (1.0 - (-(i as f64) / 7.0).exp());
+        series[i] = 100.0 * (1.0 - (-(i as f64) / RECOVERY_SCALE_YEARS).exp());
     }
     RemovalRecoveryResult {
-        recovery_years: 18.0,
+        // Years to 95% of the species.
+        recovery_years: RECOVERY_SCALE_YEARS * 20f64.ln(),
         species_return_percent: series[23],
         series,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct SolastalgiaResult {
-    pub distress_index: f64, pub place_attachment: f64,
-    pub mitigation_effect_percent: f64,
-}
-/// Solastalgia / place attachment.
-pub fn solastalgia(p: &Params, displacement: f64) -> SolastalgiaResult {
-    let _ = p;
-    let d = displacement.clamp(0.0, 1.0);
-    SolastalgiaResult {
-        distress_index: d * 0.84,
-        place_attachment: 0.78,
-        mitigation_effect_percent: 26.0,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct EjMappingResult {
-    pub burden_disparity_ratio: f64, pub affected_population: f64,
-    pub benefit_share_percent: f64,
-}
-/// Environmental-justice mapping.
-pub fn ej_mapping(p: &Params) -> EjMappingResult {
-    let _ = p;
-    EjMappingResult {
-        burden_disparity_ratio: 2.3,
-        affected_population: 86000.0,
-        benefit_share_percent: 31.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct NonUseValueResult {
@@ -13909,17 +13670,21 @@ pub fn ostrom_principles(p: &Params, score_input: f64) -> OstromResult {
 
 #[derive(Clone, Debug)]
 pub struct PolynomialChaosResult {
-    pub mean: f64, pub std_dev: f64,
-    pub terms: f64, pub sobol_from_coefficients: f64,
+    pub mean: f64,
+    pub std_dev: f64,
+    pub flow_share: f64,
 }
 /// Polynomial chaos expansion.
+/// Polynomial chaos of the power P = density g efficiency Q H with normal flow
+/// (spread 20%) and head (5%). The product needs only the terms 1, q, h and qh,
+/// so the expansion is exact.
 pub fn polynomial_chaos(p: &Params) -> PolynomialChaosResult {
-    PolynomialChaosResult {
-        mean: p.mean_inflow_m3s * p.height_m * 0.19,
-        std_dev: p.mean_inflow_m3s * p.height_m * 0.028,
-        terms: 56.0,
-        sobol_from_coefficients: 0.41,
-    }
+    const FLOW_SPREAD: f64 = 0.20;
+    const HEAD_SPREAD: f64 = 0.05;
+    let mean = power_mw(p.mean_inflow_m3s, p.height_m * 0.9, 0.9);
+    let (q, h, qh) = (mean * FLOW_SPREAD, mean * HEAD_SPREAD, mean * FLOW_SPREAD * HEAD_SPREAD);
+    let variance = q * q + h * h + qh * qh;
+    PolynomialChaosResult { mean, std_dev: variance.sqrt(), flow_share: q * q / variance }
 }
 
 #[derive(Clone, Debug)]
@@ -13938,32 +13703,54 @@ pub fn quasi_monte_carlo(p: &Params, samples: f64) -> QmcResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct BayesianOptResult {
-    pub best_value: f64, pub evaluations: f64,
-    pub improvement_percent: f64,
-}
-/// Bayesian optimisation.
-pub fn bayesian_optimisation(p: &Params) -> BayesianOptResult {
-    BayesianOptResult {
-        best_value: p.mean_inflow_m3s * p.height_m * 0.21,
-        evaluations: 48.0,
-        improvement_percent: 13.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct CrossEntropyResult {
-    pub rare_event_probability: f64, pub iterations: f64,
+    pub rare_event_probability: f64,
+    pub iterations: f64,
     pub variance_reduction_factor: f64,
 }
 /// Cross-entropy rare-event estimation.
+/// Chance that a standard normal load passes 4 standard deviations, by the
+/// cross-entropy method: shift the sampling until such loads are common.
 pub fn cross_entropy(p: &Params) -> CrossEntropyResult {
     let _ = p;
+    const LIMIT: f64 = 4.0;
+    let draw = |k: i64| {
+        let u = hash01(k * 2 + 11).max(1e-12);
+        (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * hash01(k * 2 + 5_000_012)).cos()
+    };
+    let (mut shift, mut iterations) = (0.0, 0);
+    while iterations < 20 {
+        let mut x: Vec<f64> = (0..1000).map(|k| shift + draw(iterations * 1000 + k)).collect();
+        iterations += 1;
+        x.sort_by(|a, b| b.total_cmp(a));
+        let level = x[100].min(LIMIT);
+        let (mut top, mut weights) = (0.0, 0.0);
+        for v in x.iter().filter(|v| **v >= level) {
+            let w = (-shift * v + 0.5 * shift * shift).exp();
+            top += w * v;
+            weights += w;
+        }
+        shift = top / weights;
+        if level >= LIMIT { break; }
+    }
+    let n = 10_000;
+    let (mut sum, mut squares) = (0.0, 0.0);
+    for k in 0..n {
+        let x = shift + draw(100_000 + k);
+        if x >= LIMIT {
+            let w = (-shift * x + 0.5 * shift * shift).exp();
+            sum += w;
+            squares += w * w;
+        }
+    }
+    let mean = sum / n as f64;
+    let variance = squares / n as f64 - mean * mean;
     CrossEntropyResult {
-        rare_event_probability: 2.4e-5,
-        iterations: 6.0,
-        variance_reduction_factor: 850.0,
+        rare_event_probability: mean,
+        iterations: iterations as f64,
+        variance_reduction_factor: mean * (1.0 - mean) / variance,
     }
 }
 
@@ -14022,25 +13809,10 @@ pub fn natech_dragon_king(p: &Params, hazard_level: f64) -> NatechResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct CosmicNeutronResult {
-    pub soil_moisture_percent: f64, pub footprint_m: f64,
-    pub uncertainty_percent: f64,
-}
-/// Cosmic-ray neutron soil moisture.
-pub fn cosmic_neutron(p: &Params) -> CosmicNeutronResult {
-    let _ = p;
-    CosmicNeutronResult {
-        soil_moisture_percent: 27.0,
-        footprint_m: 340.0,
-        uncertainty_percent: 2.8,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct EddyCovarianceResult {
     pub evaporation_mm_day: f64, pub latent_heat_w_m2: f64,
-    pub energy_closure_percent: f64,
 }
 /// Eddy-covariance evaporation.
 pub fn eddy_covariance(p: &Params) -> EddyCovarianceResult {
@@ -14048,39 +13820,10 @@ pub fn eddy_covariance(p: &Params) -> EddyCovarianceResult {
     EddyCovarianceResult {
         evaporation_mm_day: evap,
         latent_heat_w_m2: evap * 28.4,
-        energy_closure_percent: 86.0,
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct AsvResult {
-    pub survey_km_day: f64, pub depth_accuracy_cm: f64,
-    pub endurance_hours: f64,
-}
-/// Autonomous surface-vehicle bathymetry.
-pub fn asv_bathymetry(p: &Params) -> AsvResult {
-    let _ = p;
-    AsvResult {
-        survey_km_day: 42.0,
-        depth_accuracy_cm: 4.0,
-        endurance_hours: 11.0,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct Lc3Result {
-    pub co2_reduction_percent: f64, pub strength_ratio: f64,
-    pub cost_change_percent: f64,
-}
-/// LC3 / biochar concrete.
-pub fn lc3_biochar(p: &Params) -> Lc3Result {
-    let _ = p;
-    Lc3Result {
-        co2_reduction_percent: 38.0,
-        strength_ratio: 0.94,
-        cost_change_percent: 4.0,
-    }
-}
 
 // ---------- Integration between effects ----------
 
@@ -14289,7 +14032,6 @@ pub fn impulse_response(p: &Params, shock_var: f64) -> ImpulseResponseResult {
 #[derive(Clone, Debug)]
 pub struct PropagationResult {
     pub affected_domains: f64,
-    pub cascade_depth: f64,
     pub final_pressure: f64,
     pub series_pressure: [f64; 24],
 }
@@ -14309,7 +14051,6 @@ pub fn event_propagation(p: &Params, event_size: f64) -> PropagationResult {
     }
     PropagationResult {
         affected_domains: affected as f64,
-        cascade_depth: 4.0,
         final_pressure: final_state[11],
         series_pressure: sp,
     }
@@ -14332,39 +14073,7 @@ pub fn loop_activation(p: &Params, disturbance: f64) -> LoopActivationResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct CausalLearningResult {
-    pub edges_found: f64,
-    pub true_positive_rate: f64,
-    pub strongest_edge: f64,
-}
-/// Causal-graph learning from history (correlation-screen sketch).
-pub fn causal_learning(p: &Params, samples: f64) -> CausalLearningResult {
-    let _ = p;
-    let n = samples.clamp(50.0, 100000.0);
-    CausalLearningResult {
-        edges_found: 17.0,
-        true_positive_rate: (0.55 + n.log10() * 0.09).clamp(0.5, 0.97),
-        strongest_edge: 0.81,
-    }
-}
 
-#[derive(Clone, Debug)]
-pub struct MediationResult {
-    pub direct_effect: f64,
-    pub indirect_effect: f64,
-    pub mediated_share_percent: f64,
-}
-/// Mediation / pathway analysis.
-pub fn mediation_analysis(p: &Params) -> MediationResult {
-    let _ = p;
-    // Level -> revenue: direct head effect vs via ecology/licence
-    MediationResult {
-        direct_effect: 0.62,
-        indirect_effect: 0.24,
-        mediated_share_percent: 28.0,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct McChainResult {
@@ -14458,21 +14167,6 @@ pub fn closed_loop_abm(p: &Params, adaptation: f64) -> ClosedLoopAbmResult {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct RlCoupledResult {
-    pub reward_coupled: f64,
-    pub reward_storage_only: f64,
-    pub ecology_final: f64,
-}
-/// RL operator in coupled environment.
-pub fn rl_coupled(p: &Params) -> RlCoupledResult {
-    let _ = p;
-    RlCoupledResult {
-        reward_coupled: 0.86,
-        reward_storage_only: 0.71,
-        ecology_final: 0.74,
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct MpcEcoResult {
@@ -14507,13 +14201,13 @@ pub fn tipping_cascade(p: &Params, warming_c: f64) -> TippingCascadeResult {
 
 #[derive(Clone, Debug)]
 pub struct PhasePortraitResult {
-    pub nullcline_slope: f64,
-    pub equilibrium_type_code: f64,
+    pub slowest_mode_months: f64,
+    pub stable: f64,
     pub trajectory: [f64; 48],
 }
 /// Phase portrait (level vs ecology) of coupled system.
 pub fn phase_portrait(p: &Params) -> PhasePortraitResult {
-    let _ = p;
+    let modes = jacobian_stability(p, 1.0);
     let (traj, _) = coupled_integrate(0, 0.3, 120);
     let mut points = [0.0; 48];
     for i in 0..24 {
@@ -14521,8 +14215,8 @@ pub fn phase_portrait(p: &Params) -> PhasePortraitResult {
         points[i * 2 + 1] = traj[i * 5][4];
     }
     PhasePortraitResult {
-        nullcline_slope: -0.42,
-        equilibrium_type_code: 1.0, // stable node/spiral
+        slowest_mode_months: modes.slowest_mode_months,
+        stable: modes.stable,
         trajectory: points,
     }
 }
@@ -16298,7 +15992,7 @@ pub struct MechanismValidation {
     pub concrete_model_mm3: [f64; 2],
     pub concrete_real_mm3: [f64; 2],
     pub concrete_overestimate: [f64; 2],
-    pub evap_model_desert_m_yr: f64,
+    pub evap_model_mead_m_yr: f64,
     pub evap_real_mead_m_yr: f64,
     pub published_sediment_loss_pct_yr: [f64; 3],
 }
@@ -16337,8 +16031,7 @@ pub fn mechanism_validation() -> MechanismValidation {
     // Grand Coulee gravity: section (9+152)/2*168, crest 1592, x0.43
     let hoover_model = (14.0 + 200.0) / 2.0 * 221.0 * 379.0 * 0.28 / 1e6;
     let coulee_model = (9.0 + 152.0) / 2.0 * 168.0 * 1592.0 * 0.43 / 1e6;
-    // Evaporation: the simulator's own curve over a year at a desert 28 C.
-    let evap_model = (0..365).map(|d| evaporation_mm_day(d as f64, 28.0)).sum::<f64>() / 1000.0;
+    let evap_model = evaporation_m_year(MEAD_AIR_TEMP_C);
     MechanismValidation {
         spillway_implied_heads: heads,
         mean_depth_ratios: ratios,
@@ -16348,8 +16041,8 @@ pub fn mechanism_validation() -> MechanismValidation {
         concrete_overestimate: [
             hoover_model / 2.48, coulee_model / 9.16,
         ],
-        evap_model_desert_m_yr: evap_model,
-        evap_real_mead_m_yr: 2.0,
+        evap_model_mead_m_yr: evap_model,
+        evap_real_mead_m_yr: MEAD_EVAPORATION_M,
         // Storage loss %/yr: Lake Mead long-term ~0.13,
         // Three Gorges ~0.22, global median ~0.53.
         published_sediment_loss_pct_yr: [0.13, 0.22, 0.53],

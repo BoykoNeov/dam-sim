@@ -1272,11 +1272,11 @@ pub extern "C" fn dam_exotic() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = exotic_dams(&read_params(i), i[805], i[806]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.rubber_height_m; b[121] = r.rubber_cost_ratio;
-    b[122] = r.sand_storage_mm3; b[123] = r.sand_evap_saved_frac;
-    b[124] = r.underground_yield_m3s;
-    b[125] = r.beaver_network_storage_mm3;
-    b[126] = r.beaver_flood_attenuation;
+    b[120] = r.rubber_height_m;
+    b[121] = r.sand_storage_mm3;
+    b[122] = r.underground_yield_m3s;
+    b[123] = r.beaver_network_storage_mm3;
+    b[124] = r.beaver_flood_attenuation;
 }
 #[no_mangle]
 pub extern "C" fn dam_urban_estuary() {
@@ -1379,7 +1379,7 @@ pub extern "C" fn dam_env_reop() {
 use crate::{augmentation, bridge_blue, catchment_shocks, circular_robotics,
     disease_ecology, eco_contaminants, ice_debris_jam, inspection,
     monitoring, natural_capital, nexus, product_depth, recreation_navigation,
-    resettlement, standards_check, storage_lcos, synthetic_inertia,
+    resettlement, storage_lcos, synthetic_inertia,
     water_market};
 
 #[no_mangle]
@@ -1458,17 +1458,19 @@ pub extern "C" fn dam_ice_debris() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = ice_debris_jam(&read_params(i), i[839]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.ice_jam_stage_rise_m; b[121] = r.blockage_probability;
-    b[122] = r.spill_capacity_reduction; b[123] = r.boom_effectiveness;
+    b[120] = r.ice_jam_stage_rise_m;
+    b[121] = r.blockage_probability;
+    b[122] = r.spill_capacity_reduction;
 }
 #[no_mangle]
 pub extern "C" fn dam_resettlement() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = resettlement(&read_params(i), i[840]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.compensation; b[121] = r.livelihood_cost;
-    b[122] = r.income_recovery_frac; b[123] = r.years_to_restore;
-    b[124] = r.grievance_risk;
+    b[120] = r.compensation;
+    b[121] = r.livelihood_cost;
+    b[122] = r.years_to_restore;
+    b[123] = r.grievance_risk;
 }
 #[no_mangle]
 pub extern "C" fn dam_inspection() {
@@ -1488,15 +1490,6 @@ pub extern "C" fn dam_monitoring() {
     b[120] = r.insar_detectable_mm; b[121] = r.dts_leak_location_m;
     b[122] = r.acoustic_events_day; b[123] = r.false_alarm_rate;
     b[124] = r.detection_days;
-}
-#[no_mangle]
-pub extern "C" fn dam_standards() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = standards_check(&read_params(i), i[844]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.score_percent; b[121] = r.checks_passed;
-    b[122] = r.checks_total; b[123] = r.readiness;
-    b[140..146].copy_from_slice(&r.category_scores);
 }
 #[no_mangle]
 pub extern "C" fn dam_storage_lcos() {
@@ -1540,17 +1533,17 @@ pub extern "C" fn dam_product_depth() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = product_depth(&read_params(i), i[849], i[850]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.merges; b[121] = r.conflicts_resolved;
-    b[122] = r.audit_entries; b[123] = r.eia_completeness_percent;
-    b[124] = r.benchmark_pass_percent;
-    b[125] = r.tactile_scale_denominator;
+    b[120] = r.merges;
+    b[121] = r.conflicts_resolved;
+    b[122] = r.audit_entries;
+    b[123] = r.benchmark_pass_percent;
+    b[124] = r.tactile_scale_denominator;
 }
 
 // ---- Ultimate-frontier labs ----
 // Inputs 851..876 (see web/app.js)
-use crate::{asset_management, deep_time, embankment, frontier_ai,
-    gate_intake, gp_surrogate_shap, fractal_enkf, interbasin_district,
-    lowtech_archive, metamaterial_lattice, pmf_idf_drought,
+use crate::{asset_management, deep_time, embankment,     gate_intake, fractal_enkf, interbasin_district,
+    pmf_idf_drought,
     project_finance, rehab_anchors, ris_fault_rim, satellite_bathymetry,
     section_types, spillway_design, strategic_resilience,
     wind_tdg_incision};
@@ -1663,45 +1656,16 @@ pub extern "C" fn dam_satellite() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = satellite_bathymetry(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.swot_level_error_cm; b[121] = r.grace_storage_error_frac;
-    b[122] = r.bathymetry_volume_error_frac; b[123] = r.revisit_days;
+    b[120] = r.grace_storage_error_frac;
 }
 #[no_mangle]
 pub extern "C" fn dam_fractal_enkf() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = fractal_enkf(&read_params(i), i[866]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.hurst; b[121] = r.drought_persistence_years;
-    b[122] = r.enkf_rmse_reduction_percent;
-    b[123] = r.ensemble_spread_frac;
-}
-#[no_mangle]
-pub extern "C" fn dam_gp_shap() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = gp_surrogate_shap(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.prediction_mpa; b[121] = r.uncertainty_mpa;
-    b[122] = r.cokriging_gain_percent;
-    b[140..144].copy_from_slice(&r.shap);
-}
-#[no_mangle]
-pub extern "C" fn dam_frontier_ai() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = frontier_ai(&read_params(i), i[867]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.ppo_revenue; b[121] = r.qlearning_revenue;
-    b[122] = r.qaoa_energy_gap_percent; b[123] = r.diffusion_best_score;
-}
-#[no_mangle]
-pub extern "C" fn dam_metamaterial() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = metamaterial_lattice(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.isolation_transmissibility;
-    b[121] = r.tmd_reduction_percent;
-    b[122] = r.lattice_density_frac;
-    b[123] = r.lattice_strength_ratio;
-    b[124] = r.piezo_power_kw;
+    b[120] = r.hurst;
+    b[121] = r.drought_persistence_years;
+    b[122] = r.ensemble_spread_frac;
 }
 #[no_mangle]
 pub extern "C" fn dam_deep_time() {
@@ -1711,16 +1675,6 @@ pub extern "C" fn dam_deep_time() {
     b[120] = r.sediment_layer_m; b[121] = r.island_species_gain;
     b[122] = r.rewilding_recovery_percent;
     b[123] = r.stratigraphy_years;
-}
-#[no_mangle]
-pub extern "C" fn dam_lowtech() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = lowtech_archive(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.manual_operation_frac;
-    b[121] = r.archive_longevity_years;
-    b[122] = r.seed_varieties;
-    b[123] = r.refuge_capacity_people;
 }
 #[no_mangle]
 pub extern "C" fn dam_strategic() {
@@ -1738,7 +1692,7 @@ pub extern "C" fn dam_strategic() {
 use crate::{adaptive_licensing, advanced_physics, architecture_studio,
     burrow_vegetation, carbon_matching, crop_water_aqua, curriculum,
     drain_chemistry, generic_wrapper, hardware_telemetry, lca_disclosure,
-    levee_barrier, lightning_hardening, materials_tbm,     nearest_dam, neural_ai, public_safety, stpa_bowtie, tailings,
+    levee_barrier, lightning_hardening, materials_tbm,     nearest_dam, public_safety, stpa_bowtie, tailings,
     value_information, viewshed_inundation, watershed_d8};
 
 #[no_mangle]
@@ -1755,9 +1709,9 @@ pub extern "C" fn dam_levee_barrier() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = levee_barrier(&read_params(i), i[871]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.levee_fs; b[121] = r.polder_pump_mw;
-    b[122] = r.barrier_closure_hours; b[123] = r.surge_excluded_m;
-    b[124] = r.protected_value;
+    b[120] = r.polder_pump_mw;
+    b[121] = r.surge_excluded_m;
+    b[122] = r.protected_value;
 }
 #[no_mangle]
 pub extern "C" fn dam_burrow() {
@@ -1804,8 +1758,8 @@ pub extern "C" fn dam_viewshed() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = viewshed_inundation(&read_params(i), i[877]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.visible_frac; b[121] = r.inundated_km2;
-    b[122] = r.connected_frac; b[123] = r.population_in_zone;
+    b[120] = r.inundated_km2;
+    b[121] = r.population_in_zone;
 }
 #[no_mangle]
 pub extern "C" fn dam_generic_wrapper() {
@@ -1813,7 +1767,6 @@ pub extern "C" fn dam_generic_wrapper() {
     let r = generic_wrapper(&read_params(i), i[879]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.mc_mean; b[121] = r.mc_std; b[122] = r.p90;
-    b[140..145].copy_from_slice(&r.tornado);
 }
 #[no_mangle]
 pub extern "C" fn dam_value_info() {
@@ -1852,8 +1805,8 @@ pub extern "C" fn dam_licensing() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = adaptive_licensing(&read_params(i), i[884]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.review_interval_years; b[121] = r.conditions;
-    b[122] = r.maturity_score; b[123] = r.next_review_cost;
+    b[120] = r.review_interval_years;
+    b[121] = r.next_review_cost;
 }
 #[no_mangle]
 pub extern "C" fn dam_advanced_physics() {
@@ -1864,23 +1817,13 @@ pub extern "C" fn dam_advanced_physics() {
     b[122] = r.mpm_runout_m; b[123] = r.lbm_channel_velocity;
 }
 #[no_mangle]
-pub extern "C" fn dam_neural_ai() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = neural_ai(&read_params(i), i[886]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.fno_speedup; b[121] = r.fno_error_percent;
-    b[122] = r.gnn_cascade_gain_percent;
-    b[123] = r.transformer_skill;
-}
-#[no_mangle]
 pub extern "C" fn dam_materials_tbm() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = materials_tbm(&read_params(i), i[887]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.uhpc_strength_mpa;
-    b[121] = r.geopolymer_co2_saving_percent;
-    b[122] = r.tbm_advance_m_day; b[123] = r.crane_lifts;
-    b[124] = r.pour_count;
+    b[120] = r.tbm_advance_m_day;
+    b[121] = r.crane_lifts;
+    b[122] = r.pour_count;
 }
 #[no_mangle]
 pub extern "C" fn dam_crop_water() {
@@ -1888,9 +1831,8 @@ pub extern "C" fn dam_crop_water() {
     let r = crop_water_aqua(&read_params(i), i[888]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.irrigation_demand_mm3;
-    b[121] = r.yield_gain_percent;
-    b[122] = r.treatment_capacity_m3s;
-    b[123] = r.aquaculture_tonnes;
+    b[121] = r.treatment_capacity_m3s;
+    b[122] = r.aquaculture_tonnes;
 }
 #[no_mangle]
 pub extern "C" fn dam_telemetry() {
@@ -1993,8 +1935,9 @@ pub extern "C" fn dam_discrete_event() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = discrete_event(&read_params(i), i[900]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.batch_utilisation; b[121] = r.crane_cycles_day;
-    b[122] = r.completion_months; b[123] = r.queue_wait_min;
+    b[120] = r.batch_utilisation;
+    b[121] = r.completion_months;
+    b[122] = r.queue_wait_min;
 }
 #[no_mangle]
 pub extern "C" fn dam_bayes_net() {
@@ -2055,25 +1998,23 @@ pub extern "C" fn dam_ndwi() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.water_area_change_km2;
     b[121] = r.volume_change_mm3;
-    b[122] = r.classification_accuracy;
-    b[123] = r.shoreline_shift_m;
 }
 #[no_mangle]
 pub extern "C" fn dam_lidar() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = lidar_icp(&read_params(i), i[908]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.icp_residual_mm; b[121] = r.deformation_mm;
-    b[122] = r.points_millions; b[123] = r.coverage_percent;
+    b[120] = r.icp_residual_mm;
+    b[121] = r.deformation_mm;
+    b[122] = r.points_millions;
 }
 #[no_mangle]
 pub extern "C" fn dam_robot() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = robot_coverage(&read_params(i), i[909]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.path_length_km; b[121] = r.coverage_percent;
-    b[122] = r.swarm_hours; b[123] = r.rov_tether_drag_n;
-    b[124] = r.pig_success_probability;
+    b[120] = r.path_length_km;
+    b[121] = r.swarm_hours;
 }
 #[no_mangle]
 pub extern "C" fn dam_energy_ext() {
@@ -2098,9 +2039,8 @@ pub extern "C" fn dam_campaigns() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = campaigns(&read_params(i), i[913]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.hoover_score; b[121] = r.mars_score;
-    b[122] = r.period_tech_penalty_percent;
-    b[123] = r.tournament_seed;
+    b[120] = r.hoover_score;
+    b[121] = r.period_tech_penalty_percent;
 }
 
 // ---- Meta-ultimate labs ----
@@ -2137,9 +2077,8 @@ pub extern "C" fn dam_groundwater() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = groundwater(&read_params(i), i[916]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.max_drawdown_m; b[121] = r.theis_drawdown_m;
-    b[122] = r.sustainable_yield_m3s;
-    b[140..140 + 432].copy_from_slice(&r.head_map);
+    b[120] = r.max_drawdown_m;
+    b[121] = r.theis_drawdown_m;
 }
 #[no_mangle]
 pub extern "C" fn dam_streeter_phelps() {
@@ -2181,8 +2120,11 @@ pub extern "C" fn dam_lmoments() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = lmoments_phabsim(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.l_cv; b[121] = r.l_skew; b[122] = r.q100_m3s;
-    b[123] = r.wua_peak_flow; b[124] = r.wua_max_ha;
+    b[120] = r.l_cv;
+    b[121] = r.l_skew;
+    b[122] = r.q100_m3s;
+    b[123] = r.wua_peak_flow;
+    b[124] = r.wua_max_ha;
 }
 #[no_mangle]
 pub extern "C" fn dam_earthing() {
@@ -2242,8 +2184,7 @@ pub extern "C" fn dam_construction_safety() {
     let r = construction_safety(&read_params(i), i[929]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.lift_utilisation_percent;
-    b[121] = r.gallery_o2_percent;
-    b[122] = r.rescue_time_min; b[123] = r.ltifr;
+    b[121] = r.rescue_time_min;
 }
 #[no_mangle]
 pub extern "C" fn dam_fitness() {
@@ -2258,16 +2199,15 @@ pub extern "C" fn dam_wfd() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = wfd_status(&read_params(i), i[931]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.status_class; b[121] = r.ecological_potential;
-    b[122] = r.hmwb_designated; b[123] = r.mitigation_measures;
+    b[120] = r.status_class;
+    b[121] = r.ecological_potential;
 }
 #[no_mangle]
 pub extern "C" fn dam_species_conn() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = species_connectivity(&read_params(i), i[932]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.connectivity_index; b[121] = r.patches;
-    b[122] = r.corridor_km; b[123] = r.offset_ratio;
+    b[120] = r.connectivity_index;
 }
 #[no_mangle]
 pub extern "C" fn dam_distributional() {
@@ -2276,8 +2216,7 @@ pub extern "C" fn dam_distributional() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120..125].copy_from_slice(&r.quintile_benefits);
     b[125] = r.gini_change;
-    b[126] = r.women_time_saved_h_day;
-    b[127] = r.weighted_bcr;
+    b[126] = r.weighted_bcr;
 }
 #[no_mangle]
 pub extern "C" fn dam_risk_perception() {
@@ -2303,19 +2242,17 @@ pub extern "C" fn dam_cyber_ai() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = cyber_ai_privacy(&read_params(i), i[936]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.zones; b[121] = r.conduits;
-    b[122] = r.model_card_completeness;
-    b[123] = r.privacy_risk;
+    b[120] = r.model_card_completeness;
+    b[121] = r.privacy_risk;
 }
 
 // ---- Post-meta-ultimate labs ----
 // Inputs 937..955 (see web/app.js)
-use crate::{ancient_dams, auction_market_power, balancing_totex,
+use crate::{auction_market_power, balancing_totex,
     bathing_legionella_slalom, dea_benchmarking, diagnostics_electrical,
     furan_bushing, gauging_unit_hydrograph, gic_space_weather,
     gpr_halfcell, hydrophone_music, ice_stupa_glacier,
-    intake_blockage_impulse, modal_analysis, prestige_protest, press_story,
-    pump_valve_bearing, salinisation_canal, thermokarst_fog,
+    intake_blockage_impulse, modal_analysis, prestige_protest,     pump_valve_bearing, salinisation_canal, thermokarst_fog,
     voltage_stability};
 
 #[no_mangle]
@@ -2347,19 +2284,15 @@ pub extern "C" fn dam_gpr() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = gpr_halfcell(&read_params(i), i[940]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.rebar_cover_mm;
-    b[121] = r.corrosion_potential_mv;
-    b[122] = r.maturity_strength_mpa;
-    b[123] = r.delamination_frac;
+    b[120] = r.corrosion_potential_mv;
+    b[121] = r.delamination_frac;
 }
 #[no_mangle]
 pub extern "C" fn dam_gauging_uh() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = gauging_unit_hydrograph(&read_params(i), i[941]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.adcp_uncertainty_percent;
-    b[121] = r.loop_rating_shift_percent;
-    b[122] = r.uh_peak_m3s;
+    b[120] = r.uh_peak_m3s;
     b[140..156].copy_from_slice(&r.uh_ordinates);
 }
 #[no_mangle]
@@ -2426,18 +2359,15 @@ pub extern "C" fn dam_thermokarst_fog() {
     let r = thermokarst_fog(&read_params(i), i[949]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.slump_sediment_mm3;
-    b[121] = r.fog_yield_l_m2_day;
-    b[122] = r.dew_yield_l_m2_day;
-    b[123] = r.shoreline_retreat_m_year;
+    b[121] = r.shoreline_retreat_m_year;
 }
 #[no_mangle]
 pub extern "C" fn dam_ice_stupa() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = ice_stupa_glacier(&read_params(i), i[950]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.stupa_volume_m3; b[121] = r.melt_delay_days;
-    b[122] = r.glacier_melt_reduction_percent;
-    b[123] = r.irrigation_ha;
+    b[120] = r.stupa_volume_m3;
+    b[121] = r.irrigation_ha;
 }
 #[no_mangle]
 pub extern "C" fn dam_bathing() {
@@ -2452,18 +2382,9 @@ pub extern "C" fn dam_salinisation() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = salinisation_canal(&read_params(i), i[952]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.soil_ec_ds_m; b[121] = r.drainage_need_mm;
+    b[120] = r.soil_ec_ds_m;
+    b[121] = r.drainage_need_mm;
     b[122] = r.yield_loss_percent;
-    b[123] = r.canal_automation_saving_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_ancient() {
-    let r = ancient_dams();
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.oldest_age_years;
-    b[121] = r.survival_rate_percent;
-    b[122] = r.dujiangyan_age_years;
-    b[123] = r.heritage_score;
 }
 #[no_mangle]
 pub extern "C" fn dam_prestige_protest() {
@@ -2476,30 +2397,18 @@ pub extern "C" fn dam_prestige_protest() {
     b[123] = r.diplomacy_leverage;
 }
 #[no_mangle]
-pub extern "C" fn dam_press_story() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = press_story(&read_params(i), i[954]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.reach_people; b[121] = r.sentiment;
-    b[122] = r.headline_score; b[123] = r.correction_risk;
-}
-#[no_mangle]
 pub extern "C" fn dam_hydrophone() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = hydrophone_music(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.dominant_freq_hz;
-    b[121] = r.soundscape_index;
-    b[122] = r.fish_chorus_db;
-    b[123] = r.organ_pipe_length_m;
+    b[120] = r.organ_pipe_length_m;
 }
 
 // ---- Trans-meta-ultimate labs ----
 // Inputs 955..972 (see web/app.js)
 use crate::{boomtown, concession_bot, convergence_study, crossing_tunnel_cable,
     ekf_ukf_fdi, fire_hydrogen, fuzzy_sliding_gate,
-    gravity_wind_ev, habitat_features,
-    internal_erosion_modes, interval_fuzzy_ds, lqr_hinf_governor,
+    gravity_wind_ev,     internal_erosion_modes, interval_fuzzy_ds, lqr_hinf_governor,
     operator_fatigue, property_tests, psha_aftershock, safeguards_ifc,
     sulfate_def, symbolic_causal, tsunami_dust_heat,
     wastewater_stormwater, wavelet_cyclostationary};
@@ -2562,7 +2471,6 @@ pub extern "C" fn dam_ekf() {
     b[120] = r.ekf_rmse_percent;
     b[121] = r.ukf_rmse_percent;
     b[122] = r.detection_delay_days;
-    b[123] = r.false_alarm_rate;
 }
 #[no_mangle]
 pub extern "C" fn dam_wavelet() {
@@ -2570,9 +2478,8 @@ pub extern "C" fn dam_wavelet() {
     let r = wavelet_cyclostationary(&read_params(i), i[960]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.snr_gain_db;
-    b[121] = r.cyclic_freq_hz;
-    b[122] = r.retained_energy_percent;
-    b[123] = r.denoised_rmse_percent;
+    b[121] = r.retained_energy_percent;
+    b[122] = r.denoised_rmse_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_fuzzy_gate() {
@@ -2590,9 +2497,6 @@ pub extern "C" fn dam_types2_lab() {
     let r = crate::dam_types2(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.gabion_cost_per_m;
-    b[121] = r.timber_life_years;
-    b[122] = r.asphalt_core_leakage_l_s;
-    b[123] = r.geomembrane_life_years;
 }
 #[no_mangle]
 pub extern "C" fn dam_sulfate() {
@@ -2655,8 +2559,7 @@ pub extern "C" fn dam_safeguards() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.compliance_percent;
     b[121] = r.gap_count;
-    b[122] = r.equator_category;
-    b[123] = r.action_plan_months;
+    b[122] = r.action_plan_months;
 }
 #[no_mangle]
 pub extern "C" fn dam_concession() {
@@ -2675,18 +2578,7 @@ pub extern "C" fn dam_boomtown() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.peak_population;
     b[121] = r.rent_inflation_percent;
-    b[122] = r.local_hire_percent;
-    b[123] = r.mitigation_cost;
-}
-#[no_mangle]
-pub extern "C" fn dam_habitat_features() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = habitat_features(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.pollinator_ha;
-    b[121] = r.bat_roosts;
-    b[122] = r.swift_bricks;
-    b[123] = r.biodiversity_gain_percent;
+    b[122] = r.mitigation_cost;
 }
 #[no_mangle]
 pub extern "C" fn dam_gravity_wind() {
@@ -2704,9 +2596,7 @@ pub extern "C" fn dam_wastewater() {
     let r = wastewater_stormwater(&read_params(i), i[972]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.reuse_mm3_year;
-    b[121] = r.stormwater_capture_percent;
-    b[122] = r.nutrient_recovery_t;
-    b[123] = r.quality_class;
+    b[121] = r.nutrient_recovery_t;
 }
 #[no_mangle]
 pub extern "C" fn dam_crossing() {
@@ -2714,9 +2604,8 @@ pub extern "C" fn dam_crossing() {
     let r = crossing_tunnel_cable(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.tunnel_cost;
-    b[121] = r.cable_car_capacity_pph;
-    b[122] = r.cable_car_cost;
-    b[123] = r.travel_time_min;
+    b[121] = r.cable_car_cost;
+    b[122] = r.travel_time_min;
 }
 
 // ---- Ultra-meta labs ----
@@ -2726,8 +2615,8 @@ use crate::{bank_storage_bubblers, baseflow_recession, battery_runaway,
     cpt_vs30_hoek, crest_sport, debate_peer_review, drought_contingency,
     europa_asteroid_ethics, excitation_avr, floating_solar_mooring,
     gis_pd, hydrogen_cooling, inclinometer_radar, micropollutants,
-    oral_history_placenames, pit_hydroacoustic, quantile_mapping,
-    radar_qpe_gpm, steel_ut_bolt, xlpe_cable};
+    quantile_mapping,
+    steel_ut_bolt, xlpe_cable};
 
 #[no_mangle]
 pub extern "C" fn dam_excitation() {
@@ -2828,17 +2717,6 @@ pub extern "C" fn dam_bedload() {
     b[120] = r.bedload_t_year;
     b[121] = r.turbidity_ntu;
     b[122] = r.survey_volume_change_mm3;
-    b[123] = r.calibration_r2;
-}
-#[no_mangle]
-pub extern "C" fn dam_pit() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = pit_hydroacoustic(&read_params(i), i[984]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.detection_efficiency_percent;
-    b[121] = r.fish_count;
-    b[122] = r.benthic_index;
-    b[123] = r.diatom_index;
 }
 #[no_mangle]
 pub extern "C" fn dam_micropollutants() {
@@ -2848,17 +2726,6 @@ pub extern "C" fn dam_micropollutants() {
     b[120] = r.microplastics_per_l;
     b[121] = r.pfas_ng_l;
     b[122] = r.geosmin_ng_l;
-    b[123] = r.treatment_removal_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_radar_qpe() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = radar_qpe_gpm(&read_params(i), i[986]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.merged_rainfall_mm;
-    b[121] = r.gauge_bias_percent;
-    b[122] = r.satellite_skill;
-    b[123] = r.flood_warning_lead_h;
 }
 #[no_mangle]
 pub extern "C" fn dam_quantile_map() {
@@ -2876,9 +2743,6 @@ pub extern "C" fn dam_baseflow() {
     let r = baseflow_recession(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.baseflow_index;
-    b[121] = r.recession_constant_days;
-    b[122] = r.soil_moisture_mm;
-    b[123] = r.quickflow_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_bank_storage() {
@@ -2888,7 +2752,6 @@ pub extern "C" fn dam_bank_storage() {
     b[120] = r.bank_storage_mm3;
     b[121] = r.bubbler_airflow_m3_min;
     b[122] = r.mixing_depth_m;
-    b[123] = r.do_gain_mg_l;
 }
 #[no_mangle]
 pub extern "C" fn dam_drought_contingency() {
@@ -2911,24 +2774,12 @@ pub extern "C" fn dam_debate() {
     b[123] = r.decision_confidence;
 }
 #[no_mangle]
-pub extern "C" fn dam_oral_history() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = oral_history_placenames(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.interviews;
-    b[121] = r.place_names;
-    b[122] = r.archive_hours;
-    b[123] = r.language_vitality;
-}
-#[no_mangle]
 pub extern "C" fn dam_blue_space() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = blue_space_heat_refuge(&read_params(i), i[991]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.wellbeing_gain_percent;
-    b[121] = r.heat_refuge_capacity;
-    b[122] = r.visits_year;
-    b[123] = r.mortality_reduction_percent;
+    b[120] = r.heat_refuge_capacity;
+    b[121] = r.visits_year;
 }
 #[no_mangle]
 pub extern "C" fn dam_crest_sport() {
@@ -2936,9 +2787,6 @@ pub extern "C" fn dam_crest_sport() {
     let r = crest_sport(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.marathon_laps;
-    b[121] = r.rowing_course_m;
-    b[122] = r.surf_wave_m;
-    b[123] = r.participants_year;
 }
 #[no_mangle]
 pub extern "C" fn dam_europa() {
@@ -2946,14 +2794,11 @@ pub extern "C" fn dam_europa() {
     let r = europa_asteroid_ethics(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.europa_power_mw;
-    b[121] = r.asteroid_water_t;
-    b[122] = r.automation_ethics_score;
-    b[123] = r.oversight_level;
 }
 
 // ---- Hyper-meta labs ----
 // Inputs 992..1016 (see web/app.js)
-use crate::{cofferdam_closure, problem_soils, fault_rupture, meander_floodplain, rockfall_smoke, gum_uncertainty, cosmic_ray_seu, photogrammetry_thermal, inspection_robots, bim5d_cobie, cmaes_diffev, adaptive_timestep, smr_fusion_cooling, otec_wave_current, efuels_methanol, bacterial_graphene, reinsurance_ils, virtual_water, climate_migration, election_grievance};
+use crate::{cofferdam_closure, problem_soils, fault_rupture, meander_floodplain, rockfall_smoke, gum_uncertainty, cosmic_ray_seu, bim5d_cobie, adaptive_timestep, smr_fusion_cooling, otec_wave_current, efuels_methanol, bacterial_graphene, reinsurance_ils, virtual_water, climate_migration};
 
 #[no_mangle]
 pub extern "C" fn dam_cofferdam_closure() {
@@ -2991,9 +2836,7 @@ pub extern "C" fn dam_meander_floodplain() {
     let r = meander_floodplain(&read_params(i), i[996]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.migration_m_year;
-    b[121] = r.avulsion_probability;
-    b[122] = r.floodplain_storage_mm3;
-    b[123] = r.habitat_gain_percent;
+    b[121] = r.floodplain_storage_mm3;
 }
 #[no_mangle]
 pub extern "C" fn dam_rockfall_smoke() {
@@ -3001,9 +2844,8 @@ pub extern "C" fn dam_rockfall_smoke() {
     let r = rockfall_smoke(&read_params(i), i[997]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.rockfall_energy_kj;
-    b[121] = r.barrier_height_m;
-    b[122] = r.smoke_pm25;
-    b[123] = r.ash_turbidity_ntu;
+    b[121] = r.smoke_pm25;
+    b[122] = r.ash_turbidity_ntu;
 }
 #[no_mangle]
 pub extern "C" fn dam_gum_uncertainty() {
@@ -3012,8 +2854,6 @@ pub extern "C" fn dam_gum_uncertainty() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.combined_uncertainty_percent;
     b[121] = r.expanded_k2_percent;
-    b[122] = r.dominant_contributor;
-    b[123] = r.traceability_levels;
 }
 #[no_mangle]
 pub extern "C" fn dam_cosmic_ray_seu() {
@@ -3022,48 +2862,14 @@ pub extern "C" fn dam_cosmic_ray_seu() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.upset_rate_per_year;
     b[121] = r.mtbf_years;
-    b[122] = r.ecc_correction_percent;
-    b[123] = r.altitude_factor;
-}
-#[no_mangle]
-pub extern "C" fn dam_photogrammetry_thermal() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = photogrammetry_thermal(&read_params(i), i[1001]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.gsd_cm;
-    b[121] = r.orthomosaic_accuracy_cm;
-    b[122] = r.thermal_leak_delta_c;
-    b[123] = r.algae_cover_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_inspection_robots() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = inspection_robots(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.climbing_coverage_percent;
-    b[121] = r.snake_gallery_m;
-    b[122] = r.quadruped_patrol_km;
-    b[123] = r.cost_saving_percent;
+    b[122] = r.altitude_factor;
 }
 #[no_mangle]
 pub extern "C" fn dam_bim5d_cobie() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = bim5d_cobie(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.clash_count;
-    b[121] = r.quantity_concrete_m3;
-    b[122] = r.cost_variance_percent;
-    b[123] = r.cobie_assets;
-}
-#[no_mangle]
-pub extern "C" fn dam_cmaes_diffev() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = cmaes_diffev(&read_params(i), i[1004]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.cmaes_best;
-    b[121] = r.diffev_best;
-    b[122] = r.evaluations;
-    b[123] = r.convergence_ratio;
+    b[120] = r.quantity_concrete_m3;
 }
 #[no_mangle]
 pub extern "C" fn dam_adaptive_timestep() {
@@ -3107,10 +2913,7 @@ pub extern "C" fn dam_bacterial_graphene() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = bacterial_graphene(&read_params(i), i[1009]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.healing_efficiency_percent;
-    b[121] = r.strength_gain_percent;
-    b[122] = r.carbon_saving_percent;
-    b[123] = r.cost_premium_percent;
+    b[120] = r.strength_gain_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_reinsurance_ils() {
@@ -3136,24 +2939,12 @@ pub extern "C" fn dam_climate_migration() {
     let r = climate_migration(&read_params(i), i[1014]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.displaced_people;
-    b[121] = r.host_capacity;
-    b[122] = r.adaptation_cost;
-    b[123] = r.return_rate_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_election_grievance() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = election_grievance(&read_params(i), i[1015]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.timing_advantage_percent;
-    b[121] = r.grievance_cases;
-    b[122] = r.resolution_days;
-    b[123] = r.satisfaction_percent;
+    b[121] = r.adaptation_cost;
 }
 
 // ---- Interaction-complexity labs ----
 // Inputs 1024..1041 (see web/app.js)
-use crate::{causal_loop_diagram, chain_climate_carbon, chain_ice_cascade,
+use crate::{chain_climate_carbon, chain_ice_cascade,
     chain_seismic_gate, chain_sediment_licence, chain_slope_wave,
     compound_state_dependent, cosim_master, coupling_bus, delay_dynamics,
     ecological_cascade, feedback_loops, financial_cascade, hysteresis,
@@ -3168,9 +2959,8 @@ pub extern "C" fn dam_coupling_bus() {
     let r = coupling_bus(&read_params(i), i[1024]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.variables;
-    b[121] = r.subscriptions;
-    b[122] = r.coupling_strength;
-    b[123] = r.convergence_iterations;
+    b[121] = r.coupling_strength;
+    b[122] = r.convergence_iterations;
     b[140..164].copy_from_slice(&r.state_series);
 }
 #[no_mangle]
@@ -3295,10 +3085,10 @@ pub extern "C" fn dam_tipping() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = tipping_early_warning(&read_params(i), i[1034]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.threshold;
+    b[120] = r.months_to_tipping;
     b[121] = r.warning_lead_months;
-    b[122] = r.variance_ratio;
-    b[123] = r.autocorr;
+    b[122] = r.autocorr_start;
+    b[123] = r.autocorr_warning;
     b[140..164].copy_from_slice(&r.indicator_series);
 }
 #[no_mangle]
@@ -3374,24 +3164,12 @@ pub extern "C" fn dam_sobol_interactions() {
     b[140..145].copy_from_slice(&r.first_order);
 }
 #[no_mangle]
-pub extern "C" fn dam_causal_loop() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = causal_loop_diagram(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.nodes;
-    b[121] = r.edges;
-    b[122] = r.reinforcing_loops;
-    b[123] = r.balancing_loops;
-}
-#[no_mangle]
 pub extern "C" fn dam_system_dynamics() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = system_dynamics(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.stocks;
-    b[121] = r.flows;
-    b[122] = r.equilibrium_level_frac;
-    b[123] = r.dominant_time_constant_years;
+    b[120] = r.equilibrium_level_frac;
+    b[121] = r.dominant_time_constant_years;
 }
 #[no_mangle]
 pub extern "C" fn dam_institutional_agents() {
@@ -3419,12 +3197,12 @@ pub extern "C" fn dam_multiscale() {
 // Inputs 1042..1062 (see web/app.js)
 use crate::{adversarial_forecast, behavioural_bias, bifurcation_lyapunov,
     conformal_prediction, control_barrier, counterfactual_twin,
-    das_sensing, dmd_koopman, dro, evolutionary_cooperation, food_web,
+    das_sensing, dro, evolutionary_cooperation, food_web,
     levee_effect, mean_field_game, muon_tomography,
     npz_biogeochem, panarchy, principal_agent, reachability, rebound,
     reservoir_atmosphere, river_aquifer_floodplain, river_network,
     schisto, sediment_vegetation, sindy_neural_ode, soc_powerlaw,
-    temporal_logic, transfer_entropy, viability};
+    transfer_entropy};
 
 #[no_mangle]
 pub extern "C" fn dam_counterfactual() {
@@ -3519,24 +3297,13 @@ pub extern "C" fn dam_transfer_entropy() {
     b[123] = r.dominant_direction;
 }
 #[no_mangle]
-pub extern "C" fn dam_dmd() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = dmd_koopman(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.dominant_eigenvalue;
-    b[121] = r.frequency_hz;
-    b[122] = r.decay_rate;
-    b[123] = r.modes_retained;
-}
-#[no_mangle]
 pub extern "C" fn dam_sindy() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = sindy_neural_ode(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.terms_discovered;
     b[121] = r.coefficient_error_percent;
-    b[122] = r.hybrid_rmse;
-    b[123] = r.mechanistic_rmse;
+    b[122] = r.prediction_error_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_soc() {
@@ -3553,9 +3320,6 @@ pub extern "C" fn dam_river_network() {
     let r = river_network(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.strahler_order;
-    b[121] = r.fractal_dimension;
-    b[122] = r.bifurcation_ratio;
-    b[123] = r.drainage_density;
 }
 #[no_mangle]
 pub extern "C" fn dam_levee_effect() {
@@ -3583,18 +3347,16 @@ pub extern "C" fn dam_panarchy() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.phase_code;
     b[121] = r.resilience;
-    b[122] = r.cross_scale_link;
-    b[123] = r.release_probability;
+    b[122] = r.release_probability;
 }
 #[no_mangle]
 pub extern "C" fn dam_behavioural() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = behavioural_bias(&read_params(i), i[1053]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.prospect_value;
-    b[121] = r.availability_multiplier;
-    b[122] = r.decision_error_percent;
-    b[123] = r.loss_aversion;
+    b[120] = r.availability_multiplier;
+    b[121] = r.decision_error_percent;
+    b[122] = r.published_loss_aversion;
 }
 #[no_mangle]
 pub extern "C" fn dam_evo_coop() {
@@ -3624,16 +3386,6 @@ pub extern "C" fn dam_principal_agent() {
     b[122] = r.agency_cost_percent;
 }
 #[no_mangle]
-pub extern "C" fn dam_viability() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = viability(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.safe_volume_fraction;
-    b[121] = r.kernel_min_level;
-    b[122] = r.kernel_max_level;
-    b[123] = r.boundary_distance;
-}
-#[no_mangle]
 pub extern "C" fn dam_control_barrier() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = control_barrier(&read_params(i), i[1057]);
@@ -3652,23 +3404,12 @@ pub extern "C" fn dam_reachability() {
     b[122] = r.unsafe_probability;
 }
 #[no_mangle]
-pub extern "C" fn dam_temporal_logic() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = temporal_logic(&read_params(i), i[1059]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.properties_checked;
-    b[121] = r.violations;
-    b[122] = r.verdict;
-    b[123] = r.counterexample_day;
-}
-#[no_mangle]
 pub extern "C" fn dam_conformal() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = conformal_prediction(&read_params(i), i[1060]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.interval_width_m3s;
     b[121] = r.coverage_percent;
-    b[122] = r.calibration_size;
 }
 #[no_mangle]
 pub extern "C" fn dam_dro() {
@@ -3695,8 +3436,6 @@ pub extern "C" fn dam_muon() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.resolution_m;
     b[121] = r.exposure_days;
-    b[122] = r.void_detection_percent;
-    b[123] = r.density_contrast;
 }
 #[no_mangle]
 pub extern "C" fn dam_das() {
@@ -3704,19 +3443,16 @@ pub extern "C" fn dam_das() {
     let r = das_sensing(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.channels;
-    b[121] = r.strain_sensitivity;
-    b[122] = r.leak_localisation_m;
-    b[123] = r.coverage_km;
+    b[121] = r.coverage_km;
 }
 
 // ---- All-of-it labs ----
 // Inputs 1063..1072 (see web/app.js)
 use crate::{active_learning_sensors, bullwhip, citizens_assembly,
-    echo_state, exergy, federated_learning, gravity_model,
+    exergy, federated_learning, gravity_model,
     hedonic_pricing, leontief_io, maintenance_queue, material_flow,
-    pod_rom, pqc_migration, quantum_gravimetry, rainflow_fatigue,
-    tech_diffusion, wright_learning,
-    zk_compliance};
+    pod_rom, rainflow_fatigue,
+    tech_diffusion, wright_learning};
 
 #[no_mangle]
 pub extern "C" fn dam_rainflow() {
@@ -3790,7 +3526,6 @@ pub extern "C" fn dam_diffusion() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.adoption_percent;
     b[121] = r.peak_year;
-    b[122] = r.saturation_percent;
     b[140..164].copy_from_slice(&r.series);
 }
 #[no_mangle]
@@ -3800,8 +3535,7 @@ pub extern "C" fn dam_material_flow() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.concrete_kt;
     b[121] = r.steel_kt;
-    b[122] = r.recycled_percent;
-    b[123] = r.waste_kt_year;
+    b[122] = r.waste_kt_year;
 }
 #[no_mangle]
 pub extern "C" fn dam_gravity_model() {
@@ -3818,8 +3552,7 @@ pub extern "C" fn dam_citizens() {
     let r = citizens_assembly(&read_params(i), i[1070]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.participants;
-    b[121] = r.representativeness;
-    b[122] = r.recommendation_support_percent;
+    b[121] = r.margin_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_federated() {
@@ -3828,26 +3561,6 @@ pub extern "C" fn dam_federated() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.operators;
     b[121] = r.model_accuracy_percent;
-    b[122] = r.privacy_epsilon;
-    b[123] = r.comms_rounds;
-}
-#[no_mangle]
-pub extern "C" fn dam_zk() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = zk_compliance(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.proof_kb;
-    b[121] = r.verify_ms;
-    b[122] = r.statements_proved;
-}
-#[no_mangle]
-pub extern "C" fn dam_pqc() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = pqc_migration(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.systems_to_migrate;
-    b[121] = r.migration_years;
-    b[122] = r.harvest_risk_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_active_learning() {
@@ -3856,7 +3569,6 @@ pub extern "C" fn dam_active_learning() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.sensors_optimal;
     b[121] = r.uncertainty_reduction_percent;
-    b[122] = r.cost_saving_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_pod() {
@@ -3865,38 +3577,15 @@ pub extern "C" fn dam_pod() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.modes;
     b[121] = r.energy_captured_percent;
-    b[122] = r.speedup_factor;
-    b[123] = r.error_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_echo_state() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = echo_state(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.reservoir_neurons;
-    b[121] = r.forecast_rmse;
-    b[122] = r.horizon_days;
-}
-#[no_mangle]
-pub extern "C" fn dam_quantum_grav() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = quantum_gravimetry(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.sensitivity_ugal;
-    b[121] = r.groundwater_change_cm;
-    b[122] = r.survey_days;
+    b[122] = r.error_percent;
 }
 
 // ---- Beyond-all-of-it labs ----
 // Inputs 1073..1095 (see web/app.js)
 use crate::{bandit_monitoring,     cavitation_erosion, cellular_automata,
     chance_constrained, cfrd_face_slab, contract_for_difference,
-    decision_rules, draft_tube_surge, dual_porosity, eye_gaze_access,
-    lifeline_tariff, londe_wedge, mann_kendall, misconception_diagnostics,
-    negative_prices, optimal_stopping, ordc_scarcity,
-    peridynamics, plunging_inflow, power_quality, printed_concrete,
-    rcc_lift_joint, richards_unsaturated, satellite_tasking,
-    sbom_firmware, selective_withdrawal, thrust_bearing,
+    decision_rules, draft_tube_surge, dual_porosity,     lifeline_tariff, londe_wedge, mann_kendall,     negative_prices, optimal_stopping, ordc_scarcity,
+    peridynamics, plunging_inflow, power_quality,     rcc_lift_joint, richards_unsaturated,     selective_withdrawal, thrust_bearing,
     virtual_power_plant, water_law};
 
 #[no_mangle]
@@ -4056,7 +3745,7 @@ pub extern "C" fn dam_decision_rules() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = decision_rules(&read_params(i), i[1089]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.precautionary_choice;
+    b[120] = r.regret_choice;
     b[121] = r.maximin_choice;
     b[122] = r.expected_value_choice;
     b[123] = r.disagreement;
@@ -4068,7 +3757,6 @@ pub extern "C" fn dam_bandit() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.regret;
     b[121] = r.best_arm_found_percent;
-    b[122] = r.pulls;
 }
 #[no_mangle]
 pub extern "C" fn dam_optimal_stopping() {
@@ -4104,8 +3792,7 @@ pub extern "C" fn dam_peridynamics() {
     let r = peridynamics(&read_params(i), i[1094]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.crack_length_m;
-    b[121] = r.horizon_m;
-    b[122] = r.damage_index;
+    b[121] = r.damage_index;
 }
 #[no_mangle]
 pub extern "C" fn dam_cellular_automata() {
@@ -4116,63 +3803,15 @@ pub extern "C" fn dam_cellular_automata() {
     b[121] = r.patch_count;
     b[140..572].copy_from_slice(&r.grid);
 }
-#[no_mangle]
-pub extern "C" fn dam_sbom() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = sbom_firmware(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.components;
-    b[121] = r.known_vulns;
-    b[122] = r.signed_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_satellite_tasking() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = satellite_tasking(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.revisit_days;
-    b[121] = r.resolution_m;
-    b[122] = r.cost_per_scene;
-    b[123] = r.cloud_free_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_printed_concrete() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = printed_concrete(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.print_rate_m3_day;
-    b[121] = r.layer_bond_percent;
-    b[122] = r.cost_premium_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_misconception() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = misconception_diagnostics(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.misconceptions_found;
-    b[121] = r.mastery_percent;
-    b[122] = r.remediation_minutes;
-}
-#[no_mangle]
-pub extern "C" fn dam_eye_gaze() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = eye_gaze_access(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.dwell_ms;
-    b[121] = r.error_rate_percent;
-    b[122] = r.tasks_per_minute;
-}
 
 // ---- Post-beyond labs ----
 // Inputs 1096..1112 (see web/app.js)
-use crate::{asv_bathymetry, bank_erosion, bayesian_optimisation,
-    cosmic_neutron, cross_entropy, cyclic_liquefaction, eddy_covariance,
-    ej_mapping, energy_reserve_coopt, glacier_flow,
-    governor_deadband, gravel_augmentation, hvdc_link, large_wood,
-    lc3_biochar, natech_dragon_king, non_use_values, ostrom_principles,
+use crate::{bank_erosion,     cross_entropy, cyclic_liquefaction, eddy_covariance,
+    energy_reserve_coopt, glacier_flow,
+    governor_deadband, gravel_augmentation, hvdc_link,     natech_dragon_king, non_use_values, ostrom_principles,
     paris_crack, polynomial_chaos, quasi_monte_carlo, removal_recovery,
-    saint_venant, smith_predictor, snow_drought, solastalgia, statcom,
-    synchronising, trap_and_haul, vibration_zone, water_value_curve};
+    saint_venant, smith_predictor, snow_drought, statcom,
+    synchronising, vibration_zone, water_value_curve};
 
 #[no_mangle]
 pub extern "C" fn dam_saint_venant() {
@@ -4253,8 +3892,6 @@ pub extern "C" fn dam_statcom() {
     let r = statcom(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.reactive_range_mvar;
-    b[121] = r.voltage_support_percent;
-    b[122] = r.response_ms;
 }
 #[no_mangle]
 pub extern "C" fn dam_hvdc() {
@@ -4297,26 +3934,7 @@ pub extern "C" fn dam_gravel() {
     let r = gravel_augmentation(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.gravel_tonnes_year;
-    b[121] = r.spawning_area_gain_percent;
-    b[122] = r.cost_year;
-}
-#[no_mangle]
-pub extern "C" fn dam_large_wood() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = large_wood(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.pieces_year;
-    b[121] = r.habitat_complexity_index;
-    b[122] = r.jam_risk_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_trap_haul() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = trap_and_haul(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.fish_moved_year;
-    b[121] = r.survival_percent;
-    b[122] = r.cost_per_fish;
+    b[121] = r.cost_year;
 }
 #[no_mangle]
 pub extern "C" fn dam_removal_recovery() {
@@ -4326,24 +3944,6 @@ pub extern "C" fn dam_removal_recovery() {
     b[120] = r.recovery_years;
     b[121] = r.species_return_percent;
     b[140..164].copy_from_slice(&r.series);
-}
-#[no_mangle]
-pub extern "C" fn dam_solastalgia() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = solastalgia(&read_params(i), i[1107]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.distress_index;
-    b[121] = r.place_attachment;
-    b[122] = r.mitigation_effect_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_ej_mapping() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = ej_mapping(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.burden_disparity_ratio;
-    b[121] = r.affected_population;
-    b[122] = r.benefit_share_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_non_use() {
@@ -4370,8 +3970,7 @@ pub extern "C" fn dam_poly_chaos() {
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.mean;
     b[121] = r.std_dev;
-    b[122] = r.terms;
-    b[123] = r.sobol_from_coefficients;
+    b[122] = r.flow_share;
 }
 #[no_mangle]
 pub extern "C" fn dam_qmc() {
@@ -4381,15 +3980,6 @@ pub extern "C" fn dam_qmc() {
     b[120] = r.error_qmc_percent;
     b[121] = r.error_mc_percent;
     b[122] = r.samples;
-}
-#[no_mangle]
-pub extern "C" fn dam_bayes_opt() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = bayesian_optimisation(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.best_value;
-    b[121] = r.evaluations;
-    b[122] = r.improvement_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_cross_entropy() {
@@ -4419,48 +4009,19 @@ pub extern "C" fn dam_natech() {
     b[122] = r.dragon_king_index;
 }
 #[no_mangle]
-pub extern "C" fn dam_cosmic_neutron() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = cosmic_neutron(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.soil_moisture_percent;
-    b[121] = r.footprint_m;
-    b[122] = r.uncertainty_percent;
-}
-#[no_mangle]
 pub extern "C" fn dam_eddy_covariance() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = eddy_covariance(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.evaporation_mm_day;
     b[121] = r.latent_heat_w_m2;
-    b[122] = r.energy_closure_percent;
-}
-#[no_mangle]
-pub extern "C" fn dam_asv() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = asv_bathymetry(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.survey_km_day;
-    b[121] = r.depth_accuracy_cm;
-    b[122] = r.endurance_hours;
-}
-#[no_mangle]
-pub extern "C" fn dam_lc3() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = lc3_biochar(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.co2_reduction_percent;
-    b[121] = r.strength_ratio;
-    b[122] = r.cost_change_percent;
 }
 
 // ---- Integration labs ----
 // Inputs 1113..1123 (see web/app.js)
-use crate::{causal_learning, closed_loop_abm,
+use crate::{closed_loop_abm,
     coupled_mega, event_propagation, impulse_response,
-    jacobian_stability, loop_activation, mc_chain, mediation_analysis,
-    mini_iam, mpc_eco, phase_portrait, rl_coupled, tipping_cascade};
+    jacobian_stability, loop_activation, mc_chain,     mini_iam, mpc_eco, phase_portrait, tipping_cascade};
 
 #[no_mangle]
 pub extern "C" fn dam_coupled_mega() {
@@ -4499,8 +4060,7 @@ pub extern "C" fn dam_propagation() {
     let r = event_propagation(&read_params(i), i[1116]);
     let b = unsafe { &mut *(&raw mut OUTPUT) };
     b[120] = r.affected_domains;
-    b[121] = r.cascade_depth;
-    b[122] = r.final_pressure;
+    b[121] = r.final_pressure;
     b[140..164].copy_from_slice(&r.series_pressure);
 }
 #[no_mangle]
@@ -4511,24 +4071,6 @@ pub extern "C" fn dam_loop_activation() {
     b[120] = r.active_loops;
     b[121] = r.dominant_loop_gain;
     b[122] = r.reinforcing_share;
-}
-#[no_mangle]
-pub extern "C" fn dam_causal_learning() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = causal_learning(&read_params(i), i[1118]);
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.edges_found;
-    b[121] = r.true_positive_rate;
-    b[122] = r.strongest_edge;
-}
-#[no_mangle]
-pub extern "C" fn dam_mediation() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = mediation_analysis(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.direct_effect;
-    b[121] = r.indirect_effect;
-    b[122] = r.mediated_share_percent;
 }
 #[no_mangle]
 pub extern "C" fn dam_mc_chain() {
@@ -4560,15 +4102,6 @@ pub extern "C" fn dam_closed_loop_abm() {
     b[140..164].copy_from_slice(&r.series_level);
 }
 #[no_mangle]
-pub extern "C" fn dam_rl_coupled() {
-    let i = unsafe { &*(&raw const INPUT) };
-    let r = rl_coupled(&read_params(i));
-    let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.reward_coupled;
-    b[121] = r.reward_storage_only;
-    b[122] = r.ecology_final;
-}
-#[no_mangle]
 pub extern "C" fn dam_mpc_eco() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = mpc_eco(&read_params(i), i[1122]);
@@ -4590,8 +4123,8 @@ pub extern "C" fn dam_phase_portrait() {
     let i = unsafe { &*(&raw const INPUT) };
     let r = phase_portrait(&read_params(i));
     let b = unsafe { &mut *(&raw mut OUTPUT) };
-    b[120] = r.nullcline_slope;
-    b[121] = r.equilibrium_type_code;
+    b[120] = r.slowest_mode_months;
+    b[121] = r.stable;
     b[140..188].copy_from_slice(&r.trajectory);
 }
 
@@ -4787,7 +4320,7 @@ pub extern "C" fn dam_validation2() {
     b[129..131].copy_from_slice(&r.concrete_model_mm3);
     b[131..133].copy_from_slice(&r.concrete_real_mm3);
     b[133..135].copy_from_slice(&r.concrete_overestimate);
-    b[135] = r.evap_model_desert_m_yr;
+    b[135] = r.evap_model_mead_m_yr;
     b[136] = r.evap_real_mead_m_yr;
     b[137..140].copy_from_slice(&r.published_sediment_loss_pct_yr);
 }
@@ -5560,12 +5093,11 @@ pub extern "C" fn dam_decision_layer() {
     b[120] = r.robust_release_scale;
     b[121] = r.expected_energy_twh;
     b[122] = r.worst_case_energy_twh;
-    b[123] = r.voi_generation;
-    b[124] = r.voi_head;
-    b[125] = r.voi_release;
-    b[126] = r.voi_storage;
-    b[127] = r.trigger_level_ft;
-    b[128] = r.trigger_months;
+    b[123] = r.voi_head;
+    b[124] = r.voi_release;
+    b[125] = r.voi_storage;
+    b[126] = r.trigger_level_ft;
+    b[127] = r.trigger_months;
 }
 
 #[no_mangle]
@@ -6057,7 +5589,7 @@ wall_lab!(dam_report_data, |p, w, i| {
 });
 wall_lab!(dam_plugin_v2, |p, w, i| {
     let r = plugin_v2(&p, &w);
-    (vec![r.fields_exposed, r.bounded_output, r.valid], vec![])
+    (vec![r.bounded_output], vec![])
 });
 
 wall_lab!(dam_hex20_real, |p, w, i| {

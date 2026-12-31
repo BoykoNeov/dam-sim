@@ -392,12 +392,19 @@ pub struct LiteratureEvidence {
     pub scores: [f64; 5],
 }
 
-/// Score ecology/market/structural layers against reference figures: German
-/// hourly price variation, Reclamation's stress analysis of Monticello Dam, and
-/// ranges for sediment, evaporation and capacity factor whose sources are not
-/// recorded.  Oxygen is not scored: yearly lows measured below real dams run
-/// from about 1 to 11 mg/L, so no modelled value could fail.  A layer is
-/// an upgrade candidate only if its score clears 0.8; the passport
+/// Middle 90% of the yearly storage loss of 211 U.S. reservoirs of 10,000
+/// acre-feet or more, percent (data/reservoir-storage-loss-ressed.csv).
+pub const REAL_STORAGE_LOSS_PCT: [f64; 2] = [0.0, 0.83];
+/// Middle 90% of the 2005-2025 mean capacity factor of 595 U.S. hydro plants of
+/// 10 MW or more (data/hydro-capacity-factor-us-2005-2025.csv).
+pub const REAL_CAPACITY_FACTOR: [f64; 2] = [0.15, 0.68];
+
+/// Score ecology/market/structural layers against measured figures: German
+/// hourly price variation, Reclamation's stress analysis of Monticello Dam,
+/// storage lost in U.S. reservoirs, evaporation from Lake Mead and the capacity
+/// factors of U.S. plants.  Oxygen is not scored: yearly lows measured below
+/// real dams run from about 0 to 11 mg/L, so no modelled value could fail.  A
+/// layer is an upgrade candidate only if its score clears 0.8; the passport
 /// grade itself changes only with site data, so this reports
 /// candidates, not automatic upgrades.
 pub fn literature_evidence(p: &Params) -> LiteratureEvidence {
@@ -416,9 +423,10 @@ pub fn literature_evidence(p: &Params) -> LiteratureEvidence {
             crate::prices::REAL_PRICE_VARIATION[1]),
         // 1 for a perfect match, 0 when the error is as large as the figure.
         (1.0 - (crate::monticello_stress_mpa() / crate::MONTICELLO_STRESS_MPA - 1.0).abs()).max(0.0),
-        in_range(y.sediment_pct, 0.05, 0.6),
-        in_range(y.evaporation_m, 1.2, 2.4),
-        in_range(y.capacity_factor, 0.15, 0.75),
+        in_range(y.sediment_pct, REAL_STORAGE_LOSS_PCT[0], REAL_STORAGE_LOSS_PCT[1]),
+        (1.0 - (crate::evaporation_m_year(crate::MEAD_AIR_TEMP_C)
+            / crate::MEAD_EVAPORATION_M - 1.0).abs()).max(0.0),
+        in_range(y.capacity_factor, REAL_CAPACITY_FACTOR[0], REAL_CAPACITY_FACTOR[1]),
     ];
     let ecology = scores[2];
     let market = (scores[0] + scores[4]) / 2.0;
@@ -692,12 +700,14 @@ pub fn spatial_live_coupling(
 // 8. Decision layer
 // ---------------------------------------------------------------------
 
+/// Lake Mead elevation of a level-two shortage in the 2007 Interim Guidelines, ft.
+const MEAD_TIER_TWO_FT: f64 = 1050.0;
+
 #[derive(Clone, Debug)]
 pub struct DecisionLayer {
     pub robust_release_scale: f64,
     pub expected_energy_twh: f64,
     pub worst_case_energy_twh: f64,
-    pub voi_generation: f64,
     pub voi_head: f64,
     pub voi_release: f64,
     pub voi_storage: f64,
@@ -740,14 +750,13 @@ pub fn decision_layer() -> DecisionLayer {
             - (scale - 1.0).abs() * 2.0;
         if robust > best.0 { best = (robust, scale, expected, worst); }
     }
-    let trigger_level = 1050.0;
+    let trigger_level = MEAD_TIER_TWO_FT;
     let trigger_months = HOOVER_MONTHLY.iter()
         .filter(|m| m.elevation_ft < trigger_level).count() as f64;
     DecisionLayer {
         robust_release_scale: best.1,
         expected_energy_twh: best.2,
         worst_case_energy_twh: best.3,
-        voi_generation: 0.0,
         voi_head: voi(3),
         voi_release: voi(5),
         voi_storage: voi(9),

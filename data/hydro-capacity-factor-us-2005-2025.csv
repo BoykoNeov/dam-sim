@@ -1,0 +1,596 @@
+plant,state,capacity_mw,years,mean_capacity_factor
+99 Islands,SC,12.0,21,0.416
+A G Wishon,CA,12.8,21,0.354
+Abiquiu Dam,NM,15.6,21,0.234
+Alamo,CA,19.6,20,0.348
+Albeni Falls,ID,42.0,21,0.508
+Alcova,WY,41.4,21,0.283
+Alder,WA,51.0,21,0.463
+Allatoona,GA,86.6,20,0.148
+Allegheny 8,PA,13.6,20,0.709
+Allegheny 9,PA,17.8,20,0.657
+American Falls,ID,92.4,21,0.393
+Amistad Dam & Power,TX,66.0,21,0.164
+Amoskeag,NH,16.0,21,0.63
+Anderson Ranch,ID,40.0,21,0.347
+Apalachia,TN,93.6,21,0.487
+Arrowrock,ID,15.0,16,0.505
+Arthur Ormond Lock & Dam,AR,32.4,21,0.465
+Austin,TX,18.0,21,0.136
+Balch 1,CA,31.0,21,0.391
+Balch 2,CA,97.2,21,0.44
+Bankhead,AL,53.9,21,0.258
+Barkley,KY,130.0,21,0.501
+Bartletts Ferry,AL,173.0,21,0.252
+Beardslee,NY,20.0,21,0.291
+Beardsley,CA,10.0,21,0.579
+Beaver,AR,112.0,19,0.154
+Belden,CA,117.9,21,0.256
+Belleville,WV,42.0,20,0.706
+Bellows Falls,VT,40.8,21,0.661
+Bennetts Bridge,NY,36.0,21,0.29
+Big Bend,SD,494.1,20,0.196
+Big Cliff,OR,18.0,21,0.45
+Big Creek 1,CA,88.4,21,0.415
+Big Creek 2,CA,66.6,21,0.494
+Big Creek 2A,CA,110.0,21,0.343
+Big Creek 3,CA,174.5,21,0.405
+Big Creek 4,CA,100.0,21,0.397
+Big Creek 8,CA,75.0,21,0.291
+Big Quinnesec Falls,MI,16.0,21,0.672
+Black Canyon,ID,10.2,21,0.68
+Black Eagle,MT,26.7,21,0.646
+Blake,NY,15.0,21,0.474
+Blakely Mountain,AR,75.0,21,0.26
+Blanchard,MN,18.0,21,0.564
+Blewett,NC,24.6,20,0.443
+Bliss,ID,75.0,21,0.51
+Blue Mesa,CO,86.4,21,0.302
+Blue Ridge,GA,23.5,21,0.155
+Bonneville,OR,1162.0,21,0.453
+Boone Dam,TN,105.9,21,0.189
+Boott Hydropower,MA,22.9,21,0.371
+Boundary,WA,1159.7,21,0.382
+Box Canyon,WA,90.0,21,0.651
+Boysen,WY,15.0,21,0.456
+Bradley Lake,AK,126.0,21,0.353
+Bridgewater,NC,27.7,21,0.26
+Broken Bow,OK,100.0,18,0.182
+Brownlee,ID,675.0,21,0.399
+Browns Falls,NY,16.0,21,0.389
+Brunswick,ME,19.6,20,0.554
+Buchanan,TX,54.9,20,0.056
+Bucks Creek,CA,66.0,21,0.268
+Buffalo Bill,WY,18.0,21,0.452
+Buford,GA,131.2,21,0.141
+Bull Shoals,AR,340.0,20,0.289
+Butt Valley,CA,40.0,21,0.329
+Byllesby,VA,21.6,21,0.202
+C J Strike,ID,82.8,21,0.595
+Cabinet Gorge,ID,265.2,21,0.45
+Cabot,MA,61.8,21,0.59
+Calderwood,TN,156.6,21,0.434
+Camanche,CA,10.8,21,0.306
+Camino,CA,157.8,21,0.23
+Cannelton,KY,87.9,10,0.552
+Canyon Ferry,MT,57.6,21,0.726
+Caribou 1,CA,73.8,21,0.206
+Caribou 2,CA,117.9,21,0.376
+Carmen Smith,OR,114.3,21,0.21
+Carpenter,AR,56.0,21,0.225
+Cascade,ID,12.4,20,0.371
+Castle Rock,WI,15.0,21,0.69
+Cedar Creek,SC,45.0,21,0.35
+Cedar Falls,WA,20.0,20,0.3
+Center Hill,TN,156.0,21,0.254
+Chandler,WA,12.0,21,0.43
+Charles E Monty,ME,28.4,21,0.574
+Chatuge,NC,13.2,21,0.255
+Cheatham,TN,36.0,21,0.514
+Chelan,WA,59.2,21,0.773
+Cheoah,NC,140.0,21,0.418
+Cherokee Dam,TN,135.0,21,0.29
+Chicago Park,CA,44.0,21,0.313
+Chickamauga,TN,159.6,21,0.509
+Chief Joseph,WA,2456.2,21,0.516
+Chilhowee,TN,49.8,21,0.353
+Chippewa Falls,WI,21.6,21,0.35
+Claytor,VA,74.8,21,0.327
+Clearwater 1,OR,15.0,21,0.27
+Clearwater 2,OR,26.0,21,0.169
+Cobble Mountain,MA,33.0,21,0.07
+Cochrane,MT,59.4,21,0.512
+Coleman,CA,12.1,20,0.381
+Colgate,CA,315.0,21,0.392
+Collierville Powerhouse,CA,253.0,21,0.221
+Colton,NY,30.0,21,0.615
+Columbia Canal,SC,10.6,10,0.112
+Columbus,NE,45.6,21,0.319
+Comerford,NH,167.8,21,0.274
+Conemaugh,PA,15.0,21,0.32
+Conowingo,MD,530.8,21,0.405
+Control Gorge,CA,37.5,21,0.183
+Cooper Lake,AK,19.4,21,0.246
+Cordell Hull,TN,99.9,21,0.439
+Cornell,WI,35.3,21,0.28
+Cougar,OR,26.0,21,0.434
+Cowans Ford,NC,350.0,21,0.054
+Cowlitz Falls,WA,70.0,21,0.375
+Crescent,NY,11.6,21,0.583
+Cresta,CA,73.8,21,0.382
+Crystal,CO,28.0,21,0.614
+Cushman 1,WA,50.4,21,0.328
+Cushman 2,WA,84.6,21,0.25
+Cutler,UT,30.0,19,0.276
+Dahowa Hydro,NY,10.5,19,0.323
+Dale Hollow,TN,54.0,21,0.257
+Dam 2,AR,102.6,21,0.383
+Dardanelle,AR,160.8,20,0.395
+Davis,AZ,254.8,21,0.483
+De Sabla,CA,18.4,21,0.364
+Dearborn,SC,45.0,21,0.341
+Deep Creek,MD,20.0,21,0.142
+Deerfield No. 5,MA,17.5,21,0.332
+Deferiet,NY,12.0,21,0.534
+Dells,WI,12.3,21,0.422
+Denison,TX,104.3,19,0.243
+Detroit,OR,100.0,21,0.293
+Devil Canyon,CA,276.2,21,0.334
+Dexter,OR,15.0,21,0.457
+Diablo,WA,182.4,21,0.47
+Diamond Valley Lake,CA,29.7,21,0.063
+Dion R Holm,CA,180.2,21,0.418
+Dix Dam,KY,28.2,21,0.298
+Don Pedro,CA,170.8,21,0.239
+Donnells,CA,72.0,21,0.392
+Douglas Dam,TN,150.8,21,0.319
+Drop 2,CA,10.0,20,0.496
+Drop 4,CA,19.6,21,0.504
+Drum 1,CA,49.2,21,0.161
+Drum 2,CA,53.1,21,0.528
+Dry Falls Dam (Main Canal Headworks),WA,26.8,19,0.421
+Dutch Flat,CA,22.0,21,0.433
+Dutch Flat 2,CA,27.3,21,0.258
+Dworshak,ID,465.0,21,0.461
+E J West,NY,22.0,21,0.358
+East Fork,NC,10.8,21,0.298
+Edison Sault,MI,41.8,21,0.503
+Eklutna Hydro Project,AK,44.4,21,0.29
+El Dorado,CA,20.0,21,0.402
+Electra,CA,102.5,21,0.392
+Electron,WA,22.8,19,0.37
+Elephant Butte,NM,27.9,20,0.15
+Estes,CO,45.0,21,0.264
+Etiwanda,CA,23.9,21,0.194
+Eufaula Dam,OK,90.0,19,0.311
+Exchequer,CA,94.5,21,0.295
+Falcon Dam & Power,TX,31.5,21,0.194
+Falls,NC,31.4,20,0.424
+Faraday,OR,37.2,20,0.42
+Fife Brook,MA,11.2,21,0.277
+Fish Creek,OR,11.0,21,0.306
+Fishing Creek,SC,42.3,21,0.374
+Five Falls,NY,24.0,21,0.48
+Flambeau,WI,22.0,19,0.345
+Flaming Gorge,UT,151.8,21,0.339
+Folsom,CA,198.6,21,0.303
+Fond Du Lac,MN,12.0,21,0.408
+Fontana Dam,NC,254.7,21,0.434
+Fontenelle,WY,10.0,21,0.6
+Forbestown,CA,41.9,21,0.346
+Forks of Butte Hydro Project,CA,14.5,21,0.303
+Fort Gibson,OK,44.8,18,0.549
+Fort Loudoun,TN,153.3,21,0.575
+Fort Patrick Henry,TN,59.4,21,0.215
+Fort Peck,MT,179.7,21,0.505
+Fort Randall,SD,320.0,21,0.549
+Foster,OR,20.0,21,0.423
+Fremont Canyon,WY,66.8,21,0.346
+French Meadows,CA,15.3,20,0.364
+Friant Madera Powerhouse,CA,37.5,21,0.265
+Friant River Outlet 2 Powerhouse,CA,37.5,21,0.265
+Friant-Kern Powerhouse,CA,37.5,21,0.265
+Garrison,ND,583.4,21,0.393
+Garvins Falls,NH,12.4,21,0.38
+Gaston,NC,177.6,21,0.184
+Gavins Point,NE,132.3,17,0.589
+Gem State,ID,23.4,21,0.579
+Glen Canyon,AZ,1312.0,21,0.313
+Glen Park Hydroelectric Project,NY,32.6,20,0.499
+Glendo,WY,38.0,21,0.244
+Glens Falls,NY,11.8,17,0.512
+Goat Rock,AL,38.6,21,0.398
+Gorge,WA,207.3,21,0.508
+Grace,ID,33.0,21,0.282
+Grahamsville,NY,18.0,21,0.531
+Granby,NY,10.0,21,0.463
+Grandfather Falls,WI,17.2,21,0.537
+Granite Shoals,TX,54.0,21,0.061
+Great Falls,SC,24.0,20,0.014
+Great Falls,TN,33.7,20,0.443
+Great Falls Hydro Project,NJ,12.3,21,0.17
+Green Lake,AK,18.6,19,0.325
+Green Mountain,CO,26.0,21,0.222
+Green Peter,OR,80.0,21,0.3
+Green Springs,OR,17.2,21,0.345
+Greenup,OH,70.2,21,0.438
+Greers Ferry Lake,AR,96.0,20,0.246
+Grizzly,CA,22.0,20,0.173
+Gulf Island,ME,19.2,21,0.851
+Guntersville,AL,115.2,21,0.635
+H Neely Henry Dam,AL,72.9,21,0.295
+Haas,CA,135.0,21,0.328
+Hadley Falls,MA,33.4,21,0.611
+Halsey,CA,13.6,21,0.287
+Hardy,MI,31.5,21,0.359
+Harriman,VT,33.6,21,0.339
+Harris,AL,135.0,21,0.12
+Hartwell Lake,GA,420.0,21,0.115
+Hat Creek 1,CA,10.0,21,0.319
+Hat Creek 2,CA,10.0,21,0.419
+Hauser,MT,16.8,21,0.853
+Hawks Nest Hydro,WV,102.0,21,0.576
+Headgate Rock,AZ,19.5,20,0.413
+Hells Canyon,OR,411.1,21,0.552
+Hennepin Island,MN,13.7,21,0.493
+High Dam,NY,11.9,21,0.33
+High Falls,NY,15.0,20,0.573
+High Rock,NC,33.0,20,0.417
+Highgate Falls,VT,11.6,21,0.451
+Hills Creek,OR,30.0,21,0.463
+Hiram,ME,10.5,21,0.517
+Hodenpyl,MI,17.0,21,0.285
+Holcombe,WI,33.9,21,0.328
+Holt,AL,46.9,21,0.373
+Holter,MT,54.6,21,0.778
+Holtwood,PA,247.3,20,0.499
+Hoover Dam (AZ),AZ,1039.4,20,0.17
+Hoover Dam (NV),NV,1039.4,20,0.212
+Hudson Falls Hydroelectric Project,NY,44.0,21,0.557
+Hungry Horse,MT,428.0,21,0.246
+Hydro Kennebec Project,ME,15.4,21,0.534
+Ice Harbor,WA,603.0,21,0.312
+Indian Pond,ME,76.4,20,0.335
+Inks,TX,15.0,21,0.089
+International Falls Power,MN,14.2,21,0.42
+Isabella Hydro Project,CA,11.8,20,0.221
+J P Priest,TN,28.0,21,0.237
+J Strom Thurmond,SC,361.9,21,0.192
+J Woodruff,FL,43.5,21,0.485
+Jackson,WA,111.8,21,0.426
+James B Black,CA,168.6,21,0.379
+James Trimble Lock and Dam,AR,32.4,20,0.429
+Jaybird,CA,161.6,21,0.34
+Jefferies,SC,145.2,21,0.185
+Jeffrey,NE,21.6,21,0.506
+Jim Falls,WI,59.8,21,0.26
+John Day,OR,2160.0,21,0.46
+John H Kerr,VA,296.8,21,0.178
+Johnson 1,NE,21.6,21,0.356
+Johnson 2,NE,22.5,21,0.424
+Jones Bluff,AL,82.0,21,0.372
+Jones Fork,CA,10.0,20,0.193
+Jordan Dam,AL,100.0,21,0.376
+Judge F Carr,CA,154.4,21,0.21
+Kaw Hydro,OK,37.0,21,0.311
+Kelly Ridge,CA,10.0,21,0.66
+Kent Falls,NY,12.4,20,0.402
+Kentucky Dam,KY,218.6,21,0.594
+Keokuk,IA,124.8,21,0.818
+Keowee,SC,157.6,21,0.043
+Kerckhoff,CA,22.6,14,0.11
+Kerckhoff 2,CA,139.5,21,0.302
+Kern Canyon,CA,11.5,16,0.296
+Kern River No. 1,CA,26.4,21,0.546
+Kern River No. 3,CA,40.3,21,0.321
+Keswick,CA,117.0,21,0.352
+Keystone,OK,70.0,18,0.361
+Kings River,CA,48.6,20,0.296
+Kingsley,NE,50.0,21,0.16
+Koma Kulshan,WA,12.0,21,0.359
+Kortes,WY,36.0,21,0.414
+LaGrande,WA,64.0,21,0.57
+Lake Blackshear,GA,17.2,19,0.262
+Lake Dorothy Hydroelectric Project,AK,14.3,17,0.617
+Lake Lynn Power Station,PA,51.2,18,0.246
+Laurel,KY,70.0,20,0.119
+Lawrence Hydroelectric Associates,MA,14.8,21,0.526
+Lay Dam,AL,177.0,21,0.342
+Leesville,VA,40.0,21,0.173
+Lemolo 1,OR,32.0,21,0.44
+Lemolo 2,OR,43.7,21,0.437
+Lewis Smith,AL,181.0,21,0.173
+Libby,MT,525.0,21,0.448
+Little Falls,WA,32.0,20,0.609
+Little Falls Hydro,NY,13.0,21,0.449
+Little Goose,WA,810.0,21,0.282
+Lloyd Shoals,GA,14.4,21,0.519
+Lockhart,SC,18.0,21,0.416
+Lockport Powerhouse,IL,16.0,21,0.211
+Logan Martin Dam,AL,128.1,21,0.307
+London,WV,14.4,21,0.579
+Long Lake,WA,70.0,21,0.788
+Lookout Point,OR,120.0,21,0.256
+Lookout Shoals,NC,25.8,21,0.437
+Loon Lake,CA,74.1,21,0.131
+Lost Creek,OR,49.0,21,0.553
+Lower Baker,WA,103.9,21,0.4
+Lower Granite,WA,810.0,21,0.282
+Lower Malad,ID,13.5,21,0.836
+Lower Monumental,WA,810.0,21,0.286
+Lower Salmon,ID,60.0,21,0.444
+Lucky Peak,ID,101.2,21,0.352
+Mammoth Pool,CA,190.0,21,0.287
+Marble Falls,TX,39.6,21,0.054
+Markham Ferry,OK,128.4,21,0.23
+Markland,IN,77.7,20,0.492
+Marmet,WV,14.4,21,0.53
+Marshall Ford,TX,108.0,21,0.089
+Martin Dam,AL,210.6,21,0.177
+Mayfield,WA,162.0,21,0.477
+McNary,OR,990.5,21,0.576
+McNary Fish,WA,10.0,20,0.722
+Mcindoes,VT,10.4,20,0.49
+Meldahl Hydroelectric Project,KY,105.0,10,0.534
+Melton Hill,TN,72.0,21,0.226
+Merwin,WA,136.0,21,0.413
+Middle Fork,CA,122.4,21,0.433
+Middle Gorge,CA,37.5,21,0.211
+Millers Ferry,AL,101.1,21,0.349
+Milner Hydro,ID,59.5,21,0.219
+Minetto,NY,10.0,21,0.384
+Minidoka,ID,27.7,20,0.385
+Mitchell,AL,170.0,21,0.303
+Moccasin,CA,103.6,21,0.378
+Mojave Siphon,CA,32.7,20,0.188
+Monroe Street,WA,14.8,21,0.747
+Monticello,CA,11.5,20,0.396
+Moose River,NY,12.6,21,0.403
+Morgan Falls,GA,16.8,21,0.227
+Morony,MT,63.0,21,0.566
+Morrow Point,CO,173.2,21,0.199
+Mossyrock,WA,300.0,21,0.388
+Mountain Island,NC,60.0,21,0.22
+Muck Valley Hydroelectric,CA,29.9,21,0.205
+Murray,AR,45.4,21,0.289
+Mystic Lake,MT,12.0,21,0.512
+Nantahala,NC,43.2,21,0.527
+Narrows,AR,25.5,20,0.164
+Narrows,CA,10.2,19,0.579
+Narrows,NC,108.8,20,0.459
+Narrows 2,CA,46.7,20,0.408
+Navajo Dam,NM,30.0,21,0.346
+Neversink,NY,25.0,21,0.13
+New Martinsville,WV,37.4,21,0.584
+New Melones,CA,300.0,21,0.167
+New York State Dam Hydro,NY,11.4,20,0.505
+Newcastle,CA,12.7,21,0.148
+Nickajack,TN,103.9,21,0.599
+Nimbus,CA,13.4,20,0.45
+Nine Mile,WA,37.6,21,0.404
+Norfork,AR,80.4,20,0.3
+Norris Dam,TN,131.4,21,0.371
+North Fork,OR,40.8,21,0.516
+North Highlands,GA,29.6,21,0.427
+North Platte,NE,26.2,21,0.318
+Nottely,GA,15.9,21,0.225
+Noxon Rapids,MT,487.8,21,0.366
+Oahe,SD,786.1,21,0.336
+Oak Grove,OR,51.0,19,0.434
+Oakdale,IN,11.8,21,0.223
+Ocoee 1,TN,19.0,21,0.452
+Ocoee 2,TN,23.0,21,0.408
+Ocoee 3,TN,28.8,21,0.591
+Ohio Falls,KY,109.6,21,0.28
+Old Hickory,TN,103.7,21,0.49
+Oliver,GA,60.0,21,0.335
+Oneida,ID,30.0,21,0.16
+Osage,MO,208.0,20,0.34
+Otis Hydro,ME,10.2,21,0.573
+Oxbow,OR,190.0,20,0.57
+Oxford,NC,36.0,20,0.321
+Ozark,AR,100.0,20,0.214
+Ozark Beach,MO,16.0,21,0.372
+Packwood,WA,27.5,21,0.373
+Palisades,ID,176.4,20,0.408
+Pardee,CA,23.6,21,0.493
+Parker,CA,120.0,21,0.41
+Parr,SC,15.0,21,0.398
+Peavy Falls,MI,12.0,21,0.404
+Pejepscot Hydroelectric Project,ME,13.5,21,0.563
+Pelton,OR,109.8,21,0.413
+Pensacola,OK,130.1,21,0.388
+Petenwell,WI,20.0,21,0.572
+Philpott Lake,VA,14.0,16,0.179
+Pickwick Landing Dam,TN,240.0,21,0.545
+Pilot Knob,CA,33.0,21,0.074
+Pine Flat,CA,165.0,21,0.261
+Piney,PA,30.0,21,0.254
+Pinnacles,VA,11.8,18,0.269
+Pit 1,CA,69.2,21,0.36
+Pit 3,CA,80.1,21,0.413
+Pit 4,CA,103.4,21,0.409
+Pit 5,CA,141.6,21,0.5
+Pit 6,CA,79.2,21,0.416
+Pit 7,CA,109.8,21,0.41
+Poe,CA,142.8,21,0.37
+Pole Hill,CO,38.2,21,0.52
+Pontook Hydro Facility,NH,10.5,21,0.649
+Poole,CA,11.3,21,0.247
+Portal,CA,10.8,21,0.216
+Portland No. 1,OR,23.7,21,0.228
+Portland No. 2,OR,11.8,21,0.321
+Post Falls,ID,14.5,21,0.616
+Prairie Du Sac,WI,33.4,21,0.504
+Priest Rapids,WA,950.0,21,0.539
+Prospect,NY,19.0,21,0.449
+Prospect 2,OR,32.0,21,0.756
+R C Kirkwood,CA,132.8,21,0.447
+Racine,OH,47.4,20,0.392
+Rainbow,MT,36.6,20,0.712
+Rainbow,NY,25.0,20,0.471
+Ralston,CA,79.2,21,0.46
+Raystown,PA,21.7,21,0.453
+Reregulating,OR,19.6,20,0.443
+Reusens,VA,12.5,21,0.115
+Rhodhiss,NC,25.5,21,0.306
+Rio,NY,10.8,21,0.269
+Rio Bravo Hydro Project,CA,14.0,20,0.225
+River Mill,OR,18.8,21,0.583
+Roanoke Rapids,NC,100.0,21,0.294
+Robbs Peak,CA,25.5,21,0.19
+Robert Moses - St. Lawrence,NY,912.0,21,0.889
+Robert Moses Niagara,NY,2429.1,21,0.7
+Robert S Kerr,OK,110.0,19,0.49
+Rochester 5,NY,43.6,16,0.174
+Rock Creek,CA,126.0,21,0.356
+Rock Island,WA,629.4,21,0.452
+Rocky Reach,WA,1349.2,21,0.517
+Rollins,CA,12.1,21,0.557
+Roosevelt,AZ,36.0,21,0.244
+Ross,WA,450.0,21,0.182
+Round Butte,OR,372.5,21,0.348
+Roza,WA,12.9,21,0.533
+Rumford Falls Power,ME,39.2,20,0.717
+Rush Creek,CA,13.1,21,0.32
+Ryan,MT,55.2,21,0.954
+S C Moore,NH,195.4,21,0.212
+Safe Harbor,PA,417.5,21,0.3
+Saint Marys Falls,MI,23.7,21,0.814
+Salt Springs,CA,42.0,21,0.416
+Saluda,SC,207.3,19,0.076
+Sam Rayburn,TX,52.0,20,0.244
+San Francisquito 1,CA,65.5,19,0.255
+San Francisquito 2,CA,46.0,19,0.135
+Sand Bar Power Plant,CA,16.2,21,0.562
+Santeetlah,NC,45.0,21,0.356
+Schaghticoke,NY,16.0,21,0.46
+School Street,NY,38.8,21,0.439
+Selis Ksanka Qlispe,MT,227.8,21,0.544
+Seminoe,WY,51.6,21,0.267
+Shasta,CA,714.0,21,0.291
+Sheldon Springs Hydroelectric,VT,25.2,21,0.309
+Shepaug,CT,37.2,21,0.404
+Sherman Island,NY,36.3,21,0.576
+Shoshone,CO,14.4,20,0.512
+Shoshone Falls,ID,14.7,21,0.596
+Sidney A Murray Jr Hydroelectric,LA,192.0,21,0.592
+Sinclair,GA,45.0,21,0.266
+Skelton,ME,16.8,21,0.691
+Slide Creek,OR,18.0,21,0.41
+Sly Creek,CA,12.1,21,0.27
+Smith,NH,15.0,20,0.799
+Smith Creek,ID,38.1,21,0.214
+Snettisham,AK,78.2,21,0.409
+Snoqualmie,WA,12.8,19,0.425
+Snoqualmie 2,WA,38.7,19,0.433
+Soda,ID,14.6,21,0.147
+Soda Springs,OR,11.0,21,0.504
+Soft Maple,NY,16.0,21,0.278
+Solomon Gulch,AK,12.0,21,0.43
+South Colton,NY,21.0,21,0.444
+South Fork Tolt,WA,16.8,21,0.345
+South Glens Falls,NY,13.8,21,0.651
+South Holston,TN,38.5,21,0.359
+Spier Falls,NY,56.0,21,0.449
+Spring Creek,CA,180.0,21,0.199
+St Croix Falls,WI,23.2,21,0.534
+St Stephen,SC,84.0,21,0.28
+Stanislaus,CA,81.9,21,0.427
+Stark,NY,26.0,21,0.431
+Stevens Creek,GA,17.6,21,0.429
+Stevenson,CT,30.5,21,0.36
+Stewart Mountain,AZ,13.0,21,0.261
+Stewarts Bridge,NY,38.5,21,0.405
+Stockton,MO,45.2,20,0.117
+Stone Creek,OR,12.0,21,0.519
+Sturgeon,NY,14.4,21,0.393
+Sullivan,OR,15.4,20,0.822
+Summer Falls Power Plant,WA,92.0,19,0.468
+Summersville,WV,80.0,21,0.26
+Swan Falls,ID,27.2,21,0.547
+Swan Lake,AK,22.6,21,0.378
+Swift 1,WA,240.0,21,0.304
+Table Rock,MO,200.0,20,0.297
+Tallulah Falls,GA,72.0,21,0.224
+Tenkiller Ferry,OK,39.0,19,0.321
+Terminus Hydroelectric Project,CA,20.1,21,0.196
+Terror Lake,AK,33.6,21,0.482
+Terrora,GA,16.0,21,0.288
+Tesla,CO,26.6,21,0.267
+The Dalles,OR,1819.7,21,0.409
+Thompson Falls,MT,98.1,21,0.604
+Thomson,MN,72.6,20,0.397
+Thorpe,NC,21.6,21,0.391
+Thurlow Dam,AL,91.0,21,0.258
+Tieton,WA,13.8,16,0.367
+Tiger Creek,CA,52.2,21,0.515
+Tillery,NC,84.0,21,0.239
+Tims Ford,TN,45.7,20,0.127
+Tippy,MI,20.1,21,0.345
+Toketee,OR,42.6,21,0.547
+Toledo Bend,TX,81.0,19,0.239
+Towaoc,CO,11.4,20,0.142
+Trenton Falls,NY,21.9,21,0.715
+Trinity,CA,140.0,21,0.287
+Tuckertown,NC,42.0,20,0.316
+Tugalo,GA,44.8,21,0.256
+Tulloch,CA,29.9,21,0.54
+Twin City,MN,18.0,17,0.609
+Twin Falls,ID,52.7,20,0.238
+Twin Falls Hydro,WA,24.0,21,0.341
+Tyee Lake Hydroelectric Facility,AK,22.6,10,0.52
+Union Valley,CA,38.6,21,0.281
+Upper Baker,WA,104.8,21,0.359
+Upper Falls,WA,10.0,21,0.711
+Upper Gorge,CA,37.5,20,0.223
+Upper Mechanicville,NY,16.4,21,0.548
+Upper Salmon A,ID,18.0,21,0.674
+Upper Salmon B,ID,16.5,21,0.682
+Upriver Dam Hydro Plant,WA,17.6,20,0.316
+Venice,CA,10.1,20,0.075
+Vernon,VT,34.9,20,0.505
+Victoria,MI,12.0,20,0.495
+Vischer Ferry,NY,11.6,21,0.521
+W E Warne,CA,74.2,21,0.411
+Wailuku,HI,10.4,21,0.296
+Wallenpaupack,PA,40.0,20,0.235
+Walter Bouldin Dam,AL,225.0,21,0.266
+Walter F George,GA,168.0,21,0.294
+Walters,NC,108.0,21,0.366
+Wanapum,WA,1220.0,21,0.509
+Watauga,TN,57.6,21,0.253
+Wateree,SC,56.0,20,0.364
+Watts Bar Hydro,TN,174.6,21,0.601
+Webbers Falls,OK,75.0,19,0.282
+Weiss Dam,AL,87.6,21,0.269
+Wells,WA,866.8,21,0.603
+West Enfield,ME,13.0,20,0.868
+West Point,CA,13.6,20,0.584
+West Point,GA,73.3,20,0.265
+Weston,ME,12.0,20,0.741
+Wheeler Dam,AL,404.0,21,0.37
+White Rock/Slab Creek,CA,268.7,21,0.211
+Whitney,TX,41.8,20,0.14
+Wilbur,TN,10.6,21,0.176
+Wilder,VT,35.6,21,0.495
+Williams,ME,13.0,20,0.761
+Willow Island Hydro Station,WV,44.0,10,0.57
+Wilson Dam,AL,666.7,21,0.416
+Winfield,WV,24.5,21,0.434
+Wise,CA,16.4,21,0.435
+Wissota,WI,39.4,21,0.41
+Wolf Creek,KY,270.0,21,0.362
+WoodlandMill,ME,18.5,17,0.564
+Woodleaf,CA,67.2,21,0.358
+Worumbo Hydro Station,ME,19.4,21,0.537
+Wylie,SC,60.0,21,0.248
+Wyman Hydro,ME,72.0,21,0.615
+Wynoochee,WA,12.8,21,0.239
+Yale,WA,134.0,21,0.471
+Yates Dam,AL,50.5,21,0.283
+Yellowtail,MT,278.2,21,0.332
+Yelm,WA,12.0,21,0.547
+Yonah,GA,22.5,21,0.243
+York Haven,PA,19.6,21,0.703
+Youghiogheny,PA,12.2,21,0.403

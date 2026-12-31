@@ -1,3 +1,28 @@
+# The last typed-in results, and three sourced ranges (31 December 2026)
+Typed-in outputs fall from 294 to 0; 526 labs remain of 566.
+- **Calculated instead of typed:** the split of project-value variance between
+  inputs (Sobol), modes of the coupled model (POD), a sandpile, prey equation
+  recovery (SINDy), wavelet denoising, a rare-event estimate checked against the
+  exact value, trend significance and change point, adaptive time steps, quantile
+  mapping on Hoover records, early warning before tipping, decision rules under
+  unsure demand, patch count, food-web period, sampling error of a citizens'
+  assembly.
+- **Removed, nothing calculated them:** 40 labs, among them ancient dams, SBOM,
+  zero-knowledge and post-quantum, quantum gravimetry, neural operators, deep
+  RL/QAOA, GP+SHAP, standards checker, trap-and-haul, environmental justice, oral
+  history, LC3 and printed concrete; and single figures in about 60 other labs.
+- **Assumptions that feed a result** are named in the code and called assumed on
+  the page.
+- **Evaporation:** our formula gives a third less than was measured at Lake Mead.
+  The earlier check hid this by assuming 28 C; the lake averages 21.8 C.
+- **Sediment and capacity factor** are compared with 211 U.S. reservoirs and 595
+  U.S. plants; the old ranges had no source.
+- **Unit mistakes fixed:** bedload and waste were 1,000 times too high, the
+  surveyed sediment volume a million times.
+- The coupling-bus lab claimed that stronger coupling settles more slowly; the
+  calculation shows the opposite.
+- Output positions moved in the changed labs.
+
 # Sourced oxygen and stress checks, plant and electrical labs (31 December 2026)
 Typed-in outputs fall from 360 to 294.
 - **Oxygen and stress:** the ranges 5-10 mg/L and 3-8 MPa had no source. The page

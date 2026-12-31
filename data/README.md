@@ -54,3 +54,21 @@ domain. Yearly lowest daily minimum just below seven dams, only years with at
 least 300 days of data (19 site-years). The 0.0 below Table Rock Dam in 2022 is
 kept as returned; it may be a sensor fault. Recent values can be provisional.
 Reproduce with scripts/fetch-tailwater-oxygen.py.
+
+# U.S. hydro capacity factors, 2005-2025
+
+Retrieved 31 Dec 2026. Megan M. Johnson, 2026, Existing Hydropower Assets (EHA)
+Capacity Factor Plant Database, 2005-2025, HydroSource, Oak Ridge National
+Laboratory, DOI 10.21951/EHA_CapacityFactor_FY2026/3376399. Mean yearly capacity
+factor of the 595 plants of 10 MW or more with at least ten years of data. Pumped
+storage is not included. Reproduce with scripts/reduce-us-reservoir-data.py.
+
+# Storage lost to sediment in U.S. reservoirs
+
+Retrieved 31 Dec 2026 from the Reservoir Sedimentation Database (RESSED v1.2),
+https://water.usgs.gov/osw/ressed/, provisional U.S. government data. The 211
+reservoirs that first held 10,000 acre-feet or more and have two whole-reservoir
+surveys at least ten years apart; the rate is the loss between the first and the
+last survey as a share of the first. A negative rate means the later survey found
+more room, by dredging, raising or measurement error. Most surveys date from 1930
+to 1990. Reproduce with scripts/reduce-us-reservoir-data.py (needs mdbtools).

@@ -288,14 +288,13 @@ pub fn report_data(p: &Params, w: &Wall3dParams) -> ReportResult {
 // 10. Plugin API v2 validation.
 #[derive(Clone, Debug, Default)]
 pub struct PluginResult {
-    pub fields_exposed: f64, pub bounded_output: f64,
-    pub valid: f64,
+    pub bounded_output: f64,
 }
 pub fn plugin_v2(p: &Params, w: &Wall3dParams) -> PluginResult {
     let r = wall3d(p, &coarse(w));
     let out = (r.crown_disp_mm / 100.0).clamp(-1.0, 1.0);
     PluginResult {
-        fields_exposed: 11.0, bounded_output: out, valid: 1.0,
+        bounded_output: out,
     }
 }
 

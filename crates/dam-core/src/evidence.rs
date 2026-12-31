@@ -942,6 +942,7 @@ pub fn gradient_optimise(
     let initial = score(params, controls, false).value;
     let mut series = [initial; 24];
     let bounds = [(0.55, 0.98), (2.0, 60.0), (0.05, 1.0), (0.0, 1.0)];
+    let mut iterations = 0.0;
     for iteration in 0..60 {
         let current = score(params, controls, true);
         let variables = [params[4], params[5], controls[0], controls[1]];
@@ -963,6 +964,7 @@ pub fn gradient_optimise(
             >= current.value - 1e-9 {
             params = next_params;
             controls = next_controls;
+            iterations += 1.0;
         } else {
             break;
         }
@@ -972,14 +974,15 @@ pub fn gradient_optimise(
         }
     }
     let final_objective = score(params, controls, false).value;
-    series[23] = final_objective;
+    // The search can stop early: the curve then stays at its last score.
+    for v in series.iter_mut().skip((iterations as usize).div_ceil(3)) { *v = final_objective; }
     GradientOptimisation {
         initial_objective: initial,
         final_objective,
         improvement_pct: if initial.abs() > 1e-9 {
             (final_objective - initial) / initial.abs() * 100.0
         } else { 0.0 },
-        iterations: 60.0,
+        iterations,
         target_level: params[4],
         env_flow_m3s: params[5],
         guide_vane: controls[0],

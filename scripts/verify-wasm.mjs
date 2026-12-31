@@ -242,7 +242,7 @@ const beyond2Inputs = {829:0.34,830:0.12,831:0.06,832:0.55,833:1,834:420,
 for (const name of ["dam_nexus","dam_augmentation","dam_natural_capital",
   "dam_recreation_nav","dam_bridge_blue","dam_disease","dam_eco_contaminants",
   "dam_catchment_shocks","dam_ice_debris","dam_resettlement","dam_inspection",
-  "dam_monitoring","dam_standards","dam_storage_lcos",
+  "dam_monitoring","dam_storage_lcos",
   "dam_synthetic_inertia","dam_water_market","dam_circular",
   "dam_product_depth"]) {
   const r = lab(name, beyond2Inputs);
@@ -254,8 +254,8 @@ const ultimateInputs = {851:2,852:38,853:620,854:1.6,855:0.8,856:1.2,
 for (const name of ["dam_embankment","dam_section_types","dam_pmf","dam_ris",
   "dam_wind_tdg","dam_spillway_design","dam_gate_intake","dam_rehab",
   "dam_finance","dam_asset_mgmt","dam_interbasin",
-  "dam_satellite","dam_fractal_enkf","dam_gp_shap","dam_frontier_ai",
-  "dam_metamaterial","dam_deep_time","dam_lowtech","dam_strategic"]) {
+  "dam_satellite","dam_fractal_enkf",
+  "dam_deep_time","dam_strategic"]) {
   const r = lab(name, ultimateInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
@@ -266,7 +266,7 @@ for (const name of ["dam_tailings","dam_levee_barrier","dam_burrow",
   "dam_public_safety","dam_hardening","dam_drain_chemistry",
   "dam_watershed_d8","dam_viewshed","dam_generic_wrapper",
   "dam_value_info","dam_stpa","dam_lca","dam_carbon_matching",
-  "dam_licensing","dam_advanced_physics","dam_neural_ai",
+  "dam_licensing","dam_advanced_physics",
   "dam_materials_tbm","dam_crop_water","dam_telemetry","dam_nearest",
   "dam_curriculum","dam_architecture"]) {
   const r = lab(name, postUltInputs);
@@ -276,7 +276,7 @@ for (const name of ["dam_tailings","dam_levee_barrier","dam_burrow",
 let fuzzSeed = 123456789;
 const fuzzRnd = () => (fuzzSeed = (fuzzSeed * 1664525 + 1013904223) >>> 0) / 4294967296;
 for (const name of ["dam_tailings","dam_watershed_d8","dam_generic_wrapper",
-  "dam_value_info","dam_neural_ai","dam_nearest"]) {
+  "dam_value_info","dam_nearest"]) {
   for (let trial = 0; trial < 12; trial++) {
     const inputs = {};
     for (let idx = 870; idx <= 893; idx++)
@@ -317,7 +317,7 @@ for (const name of ["dam_diagnostics","dam_furan","dam_modal","dam_gpr",
   "dam_gauging_uh","dam_pump_valve","dam_voltage_stability","dam_auction",
   "dam_dea","dam_gic","dam_balancing","dam_intake_blockage",
   "dam_thermokarst_fog","dam_ice_stupa","dam_bathing","dam_salinisation",
-  "dam_ancient","dam_prestige_protest","dam_press_story","dam_hydrophone"]) {
+  "dam_prestige_protest","dam_hydrophone"]) {
   const r = lab(name, postMetaInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
@@ -328,7 +328,7 @@ for (const name of ["dam_property","dam_convergence","dam_interval_fuzzy",
   "dam_symbolic","dam_lqr","dam_ekf","dam_wavelet",
   "dam_fuzzy_gate","dam_types2_lab","dam_sulfate","dam_internal_erosion",
   "dam_psha","dam_tsunami_dust","dam_fire_hydrogen","dam_fatigue",
-  "dam_safeguards","dam_concession","dam_boomtown","dam_habitat_features",
+  "dam_safeguards","dam_concession","dam_boomtown",
   "dam_gravity_wind","dam_wastewater","dam_crossing"]) {
   const r = lab(name, transMetaInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
@@ -338,45 +338,45 @@ const ultraInputs = {973:0.7,974:3,975:30,976:1.8,977:90,978:18,979:65,
   989:0.3,990:0.8,991:400000};
 for (const name of ["dam_excitation","dam_hydrogen_cooling","dam_xlpe",
   "dam_gis_pd","dam_battery_runaway","dam_floating_solar","dam_cpt",
-  "dam_inclinometer","dam_cores","dam_steel_ut","dam_bedload","dam_pit",
-  "dam_micropollutants","dam_radar_qpe","dam_quantile_map","dam_baseflow",
+  "dam_inclinometer","dam_cores","dam_steel_ut","dam_bedload",
+  "dam_micropollutants","dam_quantile_map","dam_baseflow",
   "dam_bank_storage","dam_drought_contingency","dam_debate",
-  "dam_oral_history","dam_blue_space","dam_crest_sport","dam_europa"]) {
+  "dam_blue_space","dam_crest_sport","dam_europa"]) {
   const r = lab(name, ultraInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
 const hyperInputs = {992:900,993:0.7,994:7,995:0.5,996:800,997:1.5,998:0.08,1000:1800,1001:0.5,1004:4000,1005:0.02,1006:600,1007:22,1008:800,1009:1,1011:800,1013:0.4,1014:1.2,1015:320,1016:0.75};
-for (const name of ["dam_cofferdam_closure", "dam_problem_soils", "dam_fault_rupture", "dam_meander_floodplain", "dam_rockfall_smoke", "dam_gum_uncertainty", "dam_cosmic_ray_seu", "dam_photogrammetry_thermal", "dam_inspection_robots", "dam_bim5d_cobie", "dam_cmaes_diffev", "dam_adaptive_timestep", "dam_smr_fusion_cooling", "dam_otec_wave_current", "dam_efuels_methanol", "dam_bacterial_graphene", "dam_reinsurance_ils", "dam_virtual_water", "dam_climate_migration", "dam_election_grievance", ]) {
+for (const name of ["dam_cofferdam_closure", "dam_problem_soils", "dam_fault_rupture", "dam_meander_floodplain", "dam_rockfall_smoke", "dam_gum_uncertainty", "dam_cosmic_ray_seu", "dam_bim5d_cobie", "dam_adaptive_timestep", "dam_smr_fusion_cooling", "dam_otec_wave_current", "dam_efuels_methanol", "dam_bacterial_graphene", "dam_reinsurance_ils", "dam_virtual_water", "dam_climate_migration", ]) {
   const r = lab(name, hyperInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
 const interInputs = {1024:0.7,1025:7.2,1026:10,1027:0.035,1028:1.2,1029:1.6,1030:2.5,1031:7.4,1032:18,1033:24,1034:1.2,1035:8,1036:0.7,1037:90,1038:0.7,1039:6,1040:80,1041:100};
-for (const name of ["dam_coupling_bus", "dam_persistent", "dam_cosim", "dam_interaction_matrix", "dam_thmc", "dam_chain_slope", "dam_chain_sediment", "dam_chain_climate", "dam_chain_seismic", "dam_chain_ice", "dam_feedback_loops", "dam_hysteresis", "dam_tipping", "dam_delay", "dam_regime_map", "dam_infra_cascade", "dam_financial_cascade", "dam_eco_cascade", "dam_compound_state", "dam_sobol_interactions", "dam_causal_loop", "dam_system_dynamics", "dam_institutional_agents", "dam_multiscale"]) {
+for (const name of ["dam_coupling_bus", "dam_persistent", "dam_cosim", "dam_interaction_matrix", "dam_thmc", "dam_chain_slope", "dam_chain_sediment", "dam_chain_climate", "dam_chain_seismic", "dam_chain_ice", "dam_feedback_loops", "dam_hysteresis", "dam_tipping", "dam_delay", "dam_regime_map", "dam_infra_cascade", "dam_financial_cascade", "dam_eco_cascade", "dam_compound_state", "dam_sobol_interactions", "dam_system_dynamics", "dam_institutional_agents", "dam_multiscale"]) {
   const r = lab(name, interInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
 const deep2Inputs = {1042:0.85,1043:2.2,1044:0.4,1045:0.8,1046:0.8,1047:0.8,1048:3.9,1049:0.85,1050:0.85,1051:0.35,1052:45,1053:0.7,1054:0.65,1055:5000,1056:0.7,1057:0.88,1058:90,1059:0.8,1060:0.9,1061:0.5,1062:0.7};
-for (const name of ["dam_counterfactual", "dam_npz", "dam_food_web", "dam_schisto", "dam_sed_veg", "dam_res_atmosphere", "dam_river_aquifer", "dam_bifurcation", "dam_transfer_entropy", "dam_dmd", "dam_sindy", "dam_soc", "dam_river_network", "dam_levee_effect", "dam_rebound", "dam_panarchy", "dam_behavioural", "dam_evo_coop", "dam_mean_field", "dam_principal_agent", "dam_viability", "dam_control_barrier", "dam_reachability", "dam_temporal_logic", "dam_conformal", "dam_dro", "dam_adversarial", "dam_muon", "dam_das"]) {
+for (const name of ["dam_counterfactual", "dam_npz", "dam_food_web", "dam_schisto", "dam_sed_veg", "dam_res_atmosphere", "dam_river_aquifer", "dam_bifurcation", "dam_transfer_entropy", "dam_sindy", "dam_soc", "dam_river_network", "dam_levee_effect", "dam_rebound", "dam_panarchy", "dam_behavioural", "dam_evo_coop", "dam_mean_field", "dam_principal_agent", "dam_control_barrier", "dam_reachability", "dam_conformal", "dam_dro", "dam_adversarial", "dam_muon", "dam_das"]) {
   const r = lab(name, deep2Inputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
 const allInputs = {1063:3000,1064:2,1065:800,1066:4,1067:240,1068:0.02,1069:200,1070:500000,1071:40,1072:500000};
-for (const name of ["dam_rainflow", "dam_exergy", "dam_leontief", "dam_hedonic", "dam_wright", "dam_bullwhip", "dam_queue", "dam_diffusion", "dam_material_flow", "dam_gravity_model", "dam_citizens", "dam_federated", "dam_zk", "dam_pqc", "dam_active_learning", "dam_pod", "dam_echo_state", "dam_quantum_grav"]) {
+for (const name of ["dam_rainflow", "dam_exergy", "dam_leontief", "dam_hedonic", "dam_wright", "dam_bullwhip", "dam_queue", "dam_diffusion", "dam_material_flow", "dam_gravity_model", "dam_citizens", "dam_federated", "dam_active_learning", "dam_pod", ]) {
   const r = lab(name, allInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
 const beyondAllInputs = {1073:60,1074:0.6,1075:0.35,1076:5,1077:34,1078:18,1079:0.9,1080:55,1081:0.1,1082:0.5,1083:0.08,1084:95,1085:0.65,1086:120000,1087:900,1088:2,1089:0.7,1090:12,1091:0.02,1092:0.95,1093:0.8,1094:1.4,1095:0.35};
-for (const name of ["dam_richards", "dam_dual_porosity", "dam_selective_withdrawal", "dam_plunging", "dam_londe", "dam_rcc_joint", "dam_cfrd", "dam_draft_tube", "dam_cavitation_erosion", "dam_thrust_bearing", "dam_power_quality", "dam_ordc", "dam_cfd", "dam_negative_prices", "dam_vpp", "dam_lifeline", "dam_water_law", "dam_decision_rules", "dam_bandit", "dam_optimal_stopping", "dam_chance_constrained", "dam_mann_kendall", "dam_peridynamics", "dam_cellular_automata", "dam_sbom", "dam_satellite_tasking", "dam_printed_concrete", "dam_misconception", "dam_eye_gaze"]) {
+for (const name of ["dam_richards", "dam_dual_porosity", "dam_selective_withdrawal", "dam_plunging", "dam_londe", "dam_rcc_joint", "dam_cfrd", "dam_draft_tube", "dam_cavitation_erosion", "dam_thrust_bearing", "dam_power_quality", "dam_ordc", "dam_cfd", "dam_negative_prices", "dam_vpp", "dam_lifeline", "dam_water_law", "dam_decision_rules", "dam_bandit", "dam_optimal_stopping", "dam_chance_constrained", "dam_mann_kendall", "dam_peridynamics", "dam_cellular_automata", ]) {
   const r = lab(name, beyondAllInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
 const postBeyondInputs = {1096:120,1097:180,1098:3,1099:0.28,1100:12,1101:18,1102:55,1103:0.6,1104:900,1105:4,1106:40,1107:0.7,1108:2000000,1109:6,1110:4096,1111:25,1112:0.8};
-for (const name of ["dam_saint_venant", "dam_glacier_flow", "dam_snow_drought", "dam_cyclic_liq", "dam_bank_erosion", "dam_paris_crack", "dam_vibration_zone", "dam_governor_deadband", "dam_statcom", "dam_hvdc", "dam_synchronising", "dam_water_value", "dam_energy_reserve", "dam_gravel", "dam_large_wood", "dam_trap_haul", "dam_removal_recovery", "dam_solastalgia", "dam_ej_mapping", "dam_non_use", "dam_ostrom", "dam_poly_chaos", "dam_qmc", "dam_bayes_opt", "dam_cross_entropy", "dam_smith_predictor", "dam_natech", "dam_cosmic_neutron", "dam_eddy_covariance", "dam_asv", "dam_lc3"]) {
+for (const name of ["dam_saint_venant", "dam_glacier_flow", "dam_snow_drought", "dam_cyclic_liq", "dam_bank_erosion", "dam_paris_crack", "dam_vibration_zone", "dam_governor_deadband", "dam_statcom", "dam_hvdc", "dam_synchronising", "dam_water_value", "dam_energy_reserve", "dam_gravel", "dam_removal_recovery", "dam_non_use", "dam_ostrom", "dam_poly_chaos", "dam_qmc", "dam_cross_entropy", "dam_smith_predictor", "dam_natech", "dam_eddy_covariance", ]) {
   const r = lab(name, postBeyondInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
 const integInputs = {1113:2,1114:0.45,1115:1,1116:0.5,1117:0.7,1118:5000,1119:0.4,1120:0.02,1121:1,1122:0.8,1123:2.5};
-for (const name of ["dam_coupled_mega", "dam_jacobian", "dam_impulse", "dam_propagation", "dam_loop_activation", "dam_causal_learning", "dam_mediation", "dam_mc_chain", "dam_mini_iam", "dam_closed_loop_abm", "dam_rl_coupled", "dam_mpc_eco", "dam_tipping_cascade", "dam_phase_portrait"]) {
+for (const name of ["dam_coupled_mega", "dam_jacobian", "dam_impulse", "dam_propagation", "dam_loop_activation", "dam_mc_chain", "dam_mini_iam", "dam_closed_loop_abm", "dam_mpc_eco", "dam_tipping_cascade", "dam_phase_portrait"]) {
   const r = lab(name, integInputs);
   ok(Number.isFinite(r[120]) && Number.isFinite(r[121]), `${name} finite ${r[120]} ${r[121]}`);
 }
@@ -571,7 +571,7 @@ for (const name of ["dam_unified_step","dam_unified_run"]) {
 }
 {
   const r = lab("dam_decision_layer", {});
-  ok(r[121] >= r[122] && r[128] > 0,
+  ok(r[121] >= r[122] && r[127] > 0,
     `decision expected ${r[121]} worst ${r[122]}`);
 }
 {
