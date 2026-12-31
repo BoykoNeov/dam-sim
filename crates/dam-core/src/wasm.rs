@@ -5977,3 +5977,39 @@ pub extern "C" fn dam_people_near_dams() {
     let values = [r.near_poor, r.near_high, r.low_income_near, r.low_income_rest, r.minority_near, r.minority_rest, r.low_income_in_state, r.minority_in_state, r.states];
     put_records(&values, &[&r.low_income_by_distance, &r.minority_by_distance]);
 }
+#[no_mangle]
+pub extern "C" fn dam_drone_survey() {
+    let r = crate::published::drone_survey();
+    let values = [r.surveys, r.bare_low, r.bare_high, r.few, r.enough, r.visible, r.miss_markers, r.miss_guess];
+    put_records(&values, &[&r.curves]);
+}
+#[no_mangle]
+pub extern "C" fn dam_satellite_views() {
+    let r = crate::published::satellite_views();
+    let values = [r.lakes, r.days_pass, r.days_clear, r.wait_middle, r.wait_worst, r.blind_months, r.miss_month, r.miss_lake, r.miss_all];
+    put_records(&values, &[&r.clear]);
+}
+#[no_mangle]
+pub extern "C" fn dam_quantum_gravity() {
+    let r = crate::published::quantum_gravity();
+    let values = [r.days, r.error, r.error_guess, r.visible_mm, r.rise_quantum, r.rise_steady, r.rain, r.later_days, r.later_error, r.later_drift];
+    put_records(&values, &[&r.quantum, &r.steady]);
+}
+#[no_mangle]
+pub extern "C" fn dam_bat_boxes() {
+    let r = crate::published::bat_boxes();
+    let values = [r.boxes, r.squares, r.used, r.against_neighbours[0], r.against_neighbours[1], r.against_neighbours[2], r.old_against_neighbours, r.miss_type_age, r.miss_average];
+    put_records(&values, &[&r.share]);
+}
+#[no_mangle]
+pub extern "C" fn dam_printed_strength() {
+    let r = crate::published::printed_concrete();
+    let values = [r.contributions, r.lowest, r.highest, r.spread_cast, r.spread_printed, r.after_pause, r.pauses, r.miss_average, r.miss_same];
+    put_records(&values, &[&r.strength, &r.ordered]);
+}
+#[no_mangle]
+pub extern "C" fn dam_safety_steps() {
+    let r = crate::published::safety_steps();
+    let values = [r.dams, r.in_time, r.very_late, r.plan, r.rated, r.sound, r.all_three, r.poor_in_time, r.poor_late, r.late_against_state];
+    put_records(&values, &[&r.by_owner]);
+}

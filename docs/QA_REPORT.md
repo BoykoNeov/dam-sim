@@ -54,3 +54,8 @@ Grand Coulee matched, Hoover did not and was replaced.
 165 Rust reference tests plus 3 others, 935 WASM checks, 516 UI checks, 1,150 DOM
 smoke checks, 549 exports. The 8 new labs were pressed in Chromium without script
 errors. The soil-moisture formula reproduces the station values published with the data.
+
+## Six more published data sets (31 Dec 2026)
+167 Rust reference tests plus 3 others, 941 WASM checks, 516 UI checks, 1,150 DOM
+smoke checks, 555 exports. The 6 new labs were pressed in Chromium without script
+errors. The drone error and the printed-concrete averages agree with the papers.

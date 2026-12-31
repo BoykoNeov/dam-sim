@@ -4883,7 +4883,67 @@ const RECORDS = {
       `Of ${fmt(n,0)} Roman gravity dams with known sizes ${fmt(n - b[121],0)} are, ${fmt(b[121],0)} are not, among them the highest, Subiaco (50 m), and Proserpina, ` +
       `which leans on an earth bank and still stands. Of ${fmt(b[122],0)} walls with buttresses ${fmt(b[123],0)} are too thin alone.<br>` +
       `Egypt's Sadd el-Kafara (about 2650 BC) could take ${fmt(b[125],0)} times the push of its lake. It was lost to a flood while being built: strength was not the problem, the missing spillway was. ` +
-      `Assumed: stone 2.2 and rock fill 1.8 times as heavy as water, grip 0.7. Sizes from Wikipedia's lists.`; }],
+      `Assumed: stone 2.2 and rock fill 1.8 times as heavy as water, grip 0.7. Sizes from Wikipedia's lists.`; }],  drone: ["dam_drone_survey", b => {
+    recordsChart([{ data: b.slice(140, 146), color: C.blue, name: "flown at 50 m" },
+      { data: b.slice(146, 152), color: C.aqua, name: "75 m" }, { data: b.slice(152, 158), color: C.orange, name: "116 m" }],
+      { x: [1, 6], xlabel: "ground markers: 1 = 5, 2 = 7, 3 = 11, 4 = 13, 5 = 19, 6 = 40", dec: 0, lo: 0, label: "typical height error, cm" });
+    return `${fmt(b[120],0)} drone maps of the same 6 hectares, checked at 66 measured points. Without ground markers heights are off by ` +
+      `${fmt(b[121],1)} to ${fmt(b[122],1)} m, with three by ${fmt(b[123],0)} cm, with seven or more by <b>${fmt(b[124],1)} cm</b>. ` +
+      `Two such maps show a dam's settlement only above about <b>${fmt(b[125],0)} cm</b>.<br>` +
+      `The number of markers predicts the error at another flying height within a factor of ${fmt(b[126],1)}; a constant guess misses by a factor of ${fmt(b[127],1)}. ` +
+      `A tidal marsh in California, not a dam (Haskins, Thomsen and others, 2021). No open measurements of leaks seen from the air by heat camera were found, so that part is left out.`; }],
+  satellite: ["dam_satellite_views", b => {
+    const n = b[120];
+    recordsChart([{ data: b.slice(140, 140 + n).sort((p, q) => p - q), color: C.blue, name: "clear passes" }],
+      { x: [1, n], xlabel: "lake, from cloudiest to clearest", dec: 0, lo: 0, label: "passes with under 20% cloud, %" });
+    return `All pictures that Sentinel-2 took of ${fmt(n,0)} large reservoirs in 2023 and 2024. The middle lake is passed every ${fmt(b[121],0)} days, ` +
+      `but seen clearly only every <b>${fmt(b[122],0)} days</b>. Longest wait: ${fmt(b[123],0)} days there, ${fmt(b[124],0)} at the cloudiest (Batang Ai, Borneo). ` +
+      `${fmt(b[125],0)}% of the months have no clear view at all.<br>` +
+      `Forecast of a month's clear share in 2024: “as in that month of 2023” misses by <b>${fmt(b[126],0)} points</b>, “as this lake's 2023” by ${fmt(b[127],0)}, ` +
+      `“as all lakes” by ${fmt(b[128],0)}. So the place matters most, and one past year says little about a month. ` +
+      `“Clear” is assumed to mean under 20% cloud over the whole 110 km picture; the lake itself can be clearer or not. Pictures are free, details down to 10 m.`; }],
+  quantum: ["dam_quantum_gravity", b => {
+    const n = b[120];
+    recordsChart([{ data: b.slice(140, 140 + n), color: C.blue, name: "quantum" },
+      { data: b.slice(140 + n, 140 + 2 * n), color: C.orange, name: "superconducting" }],
+      { x: [1, n], xlabel: "day of measurement, 9 Dec 2019 to 6 Jan 2020", dec: 0, label: "change of gravity, nm/s² (rain soaks in)" });
+    return `At Larzac, France, a quantum gravimeter stood next to a superconducting one while it rained. Over ${fmt(n,0)} days they differ by ` +
+      `<b>${fmt(b[121],0)} nm/s²</b>; “nothing changes” misses by ${fmt(b[122],0)}. The rise equals ${fmt(b[124],0)} mm of water for the quantum and ` +
+      `${fmt(b[125],0)} mm for the superconducting instrument; ${fmt(b[126],0)} mm of rain fell. ` +
+      `A change of stored water shows from about <b>${fmt(b[123],0)} mm</b> on, over a wide area.<br>` +
+      `After a restart in February it did badly: over ${fmt(b[127],0)} days it differed by ${fmt(b[128],0)} nm/s² and drifted by ${fmt(b[129],1)} a day; ` +
+      `the authors leave part of that time out because of tilt trouble. Data: Cooke and others, 2020.`; }],
+  bats: ["dam_bat_boxes", b => {
+    recordsChart([{ data: b.slice(140, 143), color: C.orange, name: "under 5 years old" },
+      { data: b.slice(143, 146), color: C.blue, name: "5 years and older" }],
+      { x: [1, 3], xlabel: "box type: 1 = gable, 2 = colony, 3 = flat", dec: 0, lo: 0, label: "boxes used by bats, %" });
+    return `${fmt(b[120],0)} bat boxes in Bavarian forests, checked in 2017: <b>${fmt(b[122],0)}%</b> had bats or traces of them. ` +
+      `Against the average box of the same 2 km square, gable boxes with a narrow slit are used <b>${fmt(b[123],2)}</b> times as often, ` +
+      `colony boxes ${fmt(b[124],2)} and flat ones ${fmt(b[125],2)} times. ` +
+      `Older boxes are fuller overall, but not against their neighbours (${fmt(b[126],2)}).<br>` +
+      `For a new place this helps little: type and age miss the share by ${fmt(b[127],0)} points, the plain average by ${fmt(b[128],0)}. The place decides. ` +
+      `Forest, not dams; a used box does not prove more bats. Nothing comparable was found for swift bricks and flower strips. Pschonny and others, 2022.`; }],
+  printed: ["dam_printed_strength", b => {
+    const n = b[120], s = b.slice(140, 146);
+    recordsChart([{ data: b.slice(146, 146 + n), color: C.blue, name: "printed" },
+      { data: Array(n).fill(100), color: C.orange, name: "cast" }],
+      { x: [1, n], xlabel: "laboratory series, from weakest to strongest", dec: 0, lo: 0, label: "bending strength across the layers, % of cast" });
+    return `Printed against cast concrete of the same mix, small samples. Pressed in three directions it reaches ` +
+      `${fmt(s[0],0)}, ${fmt(s[1],0)} and ${fmt(s[2],0)}% of the cast strength; bent along the layers ${fmt(s[4],0)} and ${fmt(s[5],0)}%. ` +
+      `Where bending pulls the layers apart it is <b>${fmt(s[3],0)}%</b>, from ${fmt(b[121],0)}% to ${fmt(b[122],0)}% over ${fmt(n,0)} series.<br>` +
+      `Samples of one batch differ by ${fmt(b[124],0)}% there, cast ones by ${fmt(b[123],0)}%. A long pause between layers leaves ${fmt(b[125],0)}% of that strength (${fmt(b[126],0)} series). ` +
+      `For a laboratory left out, the average misses by ${fmt(b[127],0)} points, “as strong as cast” by ${fmt(b[128],0)}: test your own printer. ` +
+      `Costs are not in these data. RILEM comparison of 30 laboratories (Bos and others, 2024).`; }],
+  safetySteps: ["dam_safety_steps", b => {
+    recordsChart([{ data: b.slice(140, 145), color: C.blue, name: "all three steps" }],
+      { x: [1, 5], xlabel: "owner: 1 = federal, 2 = state, 3 = utility, 4 = local, 5 = private", dec: 0, lo: 0, label: "dams with all three steps on record, %" });
+    return `${fmt(b[120],0)} US dams that could kill if they failed. On record: inspected within their own interval <b>${fmt(b[121],0)}%</b> ` +
+      `(${fmt(b[122],0)}% not even within twice that time), emergency plan <b>${fmt(b[123],0)}%</b>, condition published ${fmt(b[124],0)}%, ` +
+      `of which ${fmt(b[125],0)}% satisfactory or fair. All three at once: <b>${fmt(b[126],0)}%</b>.<br>` +
+      `Late inspection does not go with bad condition: ${fmt(b[128],0)}% of the late and ${fmt(b[127],0)}% of the timely ones are poor or worse ` +
+      `(${fmt(b[129],2)} times the number expected within the same state). ` +
+      `A missing record is not proof of a missing step: many federal ratings are not published, and some records are years old. ` +
+      `It replaces a made-up readiness score. National Inventory of Dams, December 2026.`; }],
 };
 function runRecords(key) {
   if (!out) return;

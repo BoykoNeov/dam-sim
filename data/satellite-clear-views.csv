@@ -1,0 +1,481 @@
+lake,year,month,passes,clear,longest_wait_ended_days
+Hoover,2023,1,6,2,5
+Hoover,2023,2,5,3,10
+Hoover,2023,3,7,2,25
+Hoover,2023,4,6,6,5
+Hoover,2023,5,6,2,10
+Hoover,2023,6,6,4,20
+Hoover,2023,7,6,6,5
+Hoover,2023,8,6,5,10
+Hoover,2023,9,5,3,10
+Hoover,2023,10,5,5,10
+Hoover,2023,11,5,4,10
+Hoover,2023,12,7,1,5
+Hoover,2024,1,6,3,40
+Hoover,2024,2,5,0,0
+Hoover,2024,3,3,2,50
+Hoover,2024,4,4,3,15
+Hoover,2024,5,6,4,15
+Hoover,2024,6,6,3,15
+Hoover,2024,7,5,3,20
+Hoover,2024,8,5,3,15
+Hoover,2024,9,4,4,5
+Hoover,2024,10,4,2,30
+Hoover,2024,11,6,1,40
+Hoover,2024,12,6,6,5
+Grand Coulee,2023,1,12,2,10
+Grand Coulee,2023,2,12,2,10
+Grand Coulee,2023,3,12,3,32
+Grand Coulee,2023,4,12,2,18
+Grand Coulee,2023,5,12,6,10
+Grand Coulee,2023,6,12,6,17
+Grand Coulee,2023,7,13,8,7
+Grand Coulee,2023,8,12,6,8
+Grand Coulee,2023,9,12,5,13
+Grand Coulee,2023,10,13,4,13
+Grand Coulee,2023,11,12,3,15
+Grand Coulee,2023,12,12,2,15
+Grand Coulee,2024,1,12,1,15
+Grand Coulee,2024,2,12,1,40
+Grand Coulee,2024,3,12,5,20
+Grand Coulee,2024,4,12,0,0
+Grand Coulee,2024,5,13,2,38
+Grand Coulee,2024,6,12,6,8
+Grand Coulee,2024,7,12,8,7
+Grand Coulee,2024,8,13,7,15
+Grand Coulee,2024,9,12,6,13
+Grand Coulee,2024,10,12,4,10
+Grand Coulee,2024,11,12,1,15
+Grand Coulee,2024,12,12,1,32
+Oroville,2023,1,6,1,0
+Oroville,2023,2,6,2,15
+Oroville,2023,3,6,1,30
+Oroville,2023,4,6,5,20
+Oroville,2023,5,6,4,15
+Oroville,2023,6,6,5,10
+Oroville,2023,7,6,5,10
+Oroville,2023,8,6,5,10
+Oroville,2023,9,6,4,10
+Oroville,2023,10,7,4,15
+Oroville,2023,11,6,2,25
+Oroville,2023,12,6,0,0
+Oroville,2024,1,6,2,40
+Oroville,2024,2,6,1,30
+Oroville,2024,3,6,2,15
+Oroville,2024,4,6,3,20
+Oroville,2024,5,6,6,5
+Oroville,2024,6,6,6,5
+Oroville,2024,7,6,6,5
+Oroville,2024,8,7,6,10
+Oroville,2024,9,6,5,10
+Oroville,2024,10,6,3,10
+Oroville,2024,11,6,3,20
+Oroville,2024,12,6,2,5
+Three Gorges,2023,1,6,3,15
+Three Gorges,2023,2,5,0,0
+Three Gorges,2023,3,7,0,0
+Three Gorges,2023,4,6,4,75
+Three Gorges,2023,5,6,0,0
+Three Gorges,2023,6,6,0,0
+Three Gorges,2023,7,6,1,70
+Three Gorges,2023,8,6,2,40
+Three Gorges,2023,9,6,1,25
+Three Gorges,2023,10,6,1,35
+Three Gorges,2023,11,6,3,15
+Three Gorges,2023,12,7,3,20
+Three Gorges,2024,1,6,0,0
+Three Gorges,2024,2,6,0,0
+Three Gorges,2024,3,6,1,80
+Three Gorges,2024,4,6,1,25
+Three Gorges,2024,5,6,1,40
+Three Gorges,2024,6,6,0,0
+Three Gorges,2024,7,6,0,0
+Three Gorges,2024,8,6,3,70
+Three Gorges,2024,9,6,2,25
+Three Gorges,2024,10,7,0,0
+Three Gorges,2024,11,6,3,40
+Three Gorges,2024,12,5,0,0
+Itaipu,2023,1,6,3,15
+Itaipu,2023,2,5,1,25
+Itaipu,2023,3,7,3,15
+Itaipu,2023,4,6,3,10
+Itaipu,2023,5,6,3,10
+Itaipu,2023,6,6,4,15
+Itaipu,2023,7,6,2,25
+Itaipu,2023,8,6,3,20
+Itaipu,2023,9,6,2,20
+Itaipu,2023,10,6,1,10
+Itaipu,2023,11,5,1,40
+Itaipu,2023,12,7,1,35
+Itaipu,2024,1,6,3,20
+Itaipu,2024,2,6,2,15
+Itaipu,2024,3,6,3,25
+Itaipu,2024,4,6,3,10
+Itaipu,2024,5,6,0,0
+Itaipu,2024,6,6,1,45
+Itaipu,2024,7,6,2,20
+Itaipu,2024,8,5,3,25
+Itaipu,2024,9,6,4,10
+Itaipu,2024,10,7,3,15
+Itaipu,2024,11,6,2,20
+Itaipu,2024,12,6,2,25
+Aswan High,2023,1,6,5,10
+Aswan High,2023,2,5,3,10
+Aswan High,2023,3,7,7,5
+Aswan High,2023,4,6,6,5
+Aswan High,2023,5,6,5,10
+Aswan High,2023,6,6,4,15
+Aswan High,2023,7,6,5,10
+Aswan High,2023,8,6,5,10
+Aswan High,2023,9,6,5,10
+Aswan High,2023,10,6,4,10
+Aswan High,2023,11,5,4,10
+Aswan High,2023,12,7,6,10
+Aswan High,2024,1,6,5,10
+Aswan High,2024,2,6,5,10
+Aswan High,2024,3,6,4,15
+Aswan High,2024,4,6,5,10
+Aswan High,2024,5,6,6,5
+Aswan High,2024,6,6,6,5
+Aswan High,2024,7,6,5,10
+Aswan High,2024,8,6,5,10
+Aswan High,2024,9,5,5,10
+Aswan High,2024,10,7,6,10
+Aswan High,2024,11,6,6,5
+Aswan High,2024,12,6,6,5
+Kariba,2023,1,6,0,0
+Kariba,2023,2,6,0,0
+Kariba,2023,3,6,3,15
+Kariba,2023,4,6,6,5
+Kariba,2023,5,6,5,10
+Kariba,2023,6,6,5,10
+Kariba,2023,7,6,4,15
+Kariba,2023,8,6,5,10
+Kariba,2023,9,6,6,5
+Kariba,2023,10,7,5,10
+Kariba,2023,11,6,3,15
+Kariba,2023,12,5,0,0
+Kariba,2024,1,6,1,65
+Kariba,2024,2,6,2,20
+Kariba,2024,3,6,4,10
+Kariba,2024,4,6,3,15
+Kariba,2024,5,6,4,10
+Kariba,2024,6,6,4,10
+Kariba,2024,7,6,5,15
+Kariba,2024,8,7,7,5
+Kariba,2024,9,6,6,5
+Kariba,2024,10,6,5,10
+Kariba,2024,11,6,2,15
+Kariba,2024,12,6,2,15
+Akosombo,2023,1,6,3,10
+Akosombo,2023,2,6,2,15
+Akosombo,2023,3,6,1,30
+Akosombo,2023,4,6,0,0
+Akosombo,2023,5,6,1,55
+Akosombo,2023,6,6,0,0
+Akosombo,2023,7,6,0,0
+Akosombo,2023,8,7,0,0
+Akosombo,2023,9,6,0,0
+Akosombo,2023,10,6,0,0
+Akosombo,2023,11,6,3,180
+Akosombo,2023,12,5,5,10
+Akosombo,2024,1,6,5,10
+Akosombo,2024,2,6,4,10
+Akosombo,2024,3,6,2,10
+Akosombo,2024,4,6,0,0
+Akosombo,2024,5,6,0,0
+Akosombo,2024,6,6,0,0
+Akosombo,2024,7,7,0,0
+Akosombo,2024,8,6,0,0
+Akosombo,2024,9,6,1,170
+Akosombo,2024,10,6,0,0
+Akosombo,2024,11,6,5,60
+Akosombo,2024,12,6,3,10
+Ataturk,2023,1,12,7,10
+Ataturk,2023,2,11,7,13
+Ataturk,2023,3,13,4,10
+Ataturk,2023,4,12,4,12
+Ataturk,2023,5,12,5,17
+Ataturk,2023,6,12,11,5
+Ataturk,2023,7,13,13,3
+Ataturk,2023,8,11,11,5
+Ataturk,2023,9,12,11,5
+Ataturk,2023,10,12,8,7
+Ataturk,2023,11,11,7,8
+Ataturk,2023,12,13,4,15
+Ataturk,2024,1,12,1,28
+Ataturk,2024,2,12,4,13
+Ataturk,2024,3,12,4,15
+Ataturk,2024,4,12,6,10
+Ataturk,2024,5,13,4,22
+Ataturk,2024,6,12,11,5
+Ataturk,2024,7,12,12,3
+Ataturk,2024,8,11,11,5
+Ataturk,2024,9,12,11,5
+Ataturk,2024,10,13,8,7
+Ataturk,2024,11,12,5,12
+Ataturk,2024,12,11,2,15
+Mangla,2023,1,6,1,0
+Mangla,2023,2,5,2,20
+Mangla,2023,3,7,3,15
+Mangla,2023,4,6,6,10
+Mangla,2023,5,6,5,5
+Mangla,2023,6,6,5,10
+Mangla,2023,7,6,1,15
+Mangla,2023,8,6,4,25
+Mangla,2023,9,6,4,10
+Mangla,2023,10,6,4,15
+Mangla,2023,11,6,4,10
+Mangla,2023,12,5,2,20
+Mangla,2024,1,5,0,0
+Mangla,2024,2,6,3,50
+Mangla,2024,3,6,3,20
+Mangla,2024,4,6,2,15
+Mangla,2024,5,6,4,15
+Mangla,2024,6,6,3,10
+Mangla,2024,7,6,4,10
+Mangla,2024,8,6,1,35
+Mangla,2024,9,6,5,10
+Mangla,2024,10,7,7,10
+Mangla,2024,11,6,3,20
+Mangla,2024,12,6,4,10
+Bhakra,2023,1,12,4,5
+Bhakra,2023,2,12,7,8
+Bhakra,2023,3,12,3,13
+Bhakra,2023,4,12,7,10
+Bhakra,2023,5,12,8,17
+Bhakra,2023,6,12,5,8
+Bhakra,2023,7,13,2,10
+Bhakra,2023,8,12,2,45
+Bhakra,2023,9,12,4,20
+Bhakra,2023,10,13,12,5
+Bhakra,2023,11,11,7,8
+Bhakra,2023,12,12,8,10
+Bhakra,2024,1,12,2,33
+Bhakra,2024,2,12,6,8
+Bhakra,2024,3,12,5,5
+Bhakra,2024,4,12,5,18
+Bhakra,2024,5,13,11,5
+Bhakra,2024,6,12,6,5
+Bhakra,2024,7,12,1,23
+Bhakra,2024,8,13,1,52
+Bhakra,2024,9,12,4,12
+Bhakra,2024,10,12,12,3
+Bhakra,2024,11,12,9,10
+Bhakra,2024,12,12,9,10
+Sardar Sarovar,2023,1,10,9,8
+Sardar Sarovar,2023,2,11,10,5
+Sardar Sarovar,2023,3,12,6,8
+Sardar Sarovar,2023,4,12,6,10
+Sardar Sarovar,2023,5,12,10,10
+Sardar Sarovar,2023,6,12,3,7
+Sardar Sarovar,2023,7,13,0,0
+Sardar Sarovar,2023,8,12,0,0
+Sardar Sarovar,2023,9,12,0,0
+Sardar Sarovar,2023,10,13,13,112
+Sardar Sarovar,2023,11,10,8,5
+Sardar Sarovar,2023,12,10,6,8
+Sardar Sarovar,2024,1,10,6,5
+Sardar Sarovar,2024,2,12,7,13
+Sardar Sarovar,2024,3,11,8,5
+Sardar Sarovar,2024,4,12,7,7
+Sardar Sarovar,2024,5,11,10,5
+Sardar Sarovar,2024,6,12,1,10
+Sardar Sarovar,2024,7,12,0,0
+Sardar Sarovar,2024,8,12,0,0
+Sardar Sarovar,2024,9,12,0,0
+Sardar Sarovar,2024,10,11,7,123
+Sardar Sarovar,2024,11,12,12,3
+Sardar Sarovar,2024,12,12,7,10
+Guri,2023,1,7,1,0
+Guri,2023,2,5,0,0
+Guri,2023,3,6,1,45
+Guri,2023,4,5,0,0
+Guri,2023,5,7,0,0
+Guri,2023,6,6,0,0
+Guri,2023,7,6,0,0
+Guri,2023,8,6,0,0
+Guri,2023,9,6,1,180
+Guri,2023,10,6,2,30
+Guri,2023,11,6,0,0
+Guri,2023,12,6,0,0
+Guri,2024,1,7,2,80
+Guri,2024,2,5,0,0
+Guri,2024,3,7,2,55
+Guri,2024,4,6,0,0
+Guri,2024,5,6,0,0
+Guri,2024,6,6,0,0
+Guri,2024,7,6,0,0
+Guri,2024,8,6,0,0
+Guri,2024,9,6,3,165
+Guri,2024,10,6,0,0
+Guri,2024,11,6,1,65
+Guri,2024,12,7,1,10
+Tucurui,2023,1,6,0,0
+Tucurui,2023,2,5,0,0
+Tucurui,2023,3,7,0,0
+Tucurui,2023,4,6,0,0
+Tucurui,2023,5,6,0,0
+Tucurui,2023,6,6,2,5
+Tucurui,2023,7,6,3,20
+Tucurui,2023,8,6,3,15
+Tucurui,2023,9,6,0,0
+Tucurui,2023,10,6,1,35
+Tucurui,2023,11,5,0,0
+Tucurui,2023,12,7,0,0
+Tucurui,2024,1,6,0,0
+Tucurui,2024,2,6,0,0
+Tucurui,2024,3,6,0,0
+Tucurui,2024,4,6,0,0
+Tucurui,2024,5,6,3,220
+Tucurui,2024,6,6,4,10
+Tucurui,2024,7,6,5,10
+Tucurui,2024,8,5,3,10
+Tucurui,2024,9,6,5,5
+Tucurui,2024,10,7,0,0
+Tucurui,2024,11,6,1,50
+Tucurui,2024,12,6,0,0
+Almendra,2023,1,13,3,25
+Almendra,2023,2,11,6,13
+Almendra,2023,3,12,3,13
+Almendra,2023,4,11,4,10
+Almendra,2023,5,13,2,22
+Almendra,2023,6,12,5,27
+Almendra,2023,7,12,10,7
+Almendra,2023,8,12,10,5
+Almendra,2023,9,12,5,12
+Almendra,2023,10,13,3,3
+Almendra,2023,11,12,2,47
+Almendra,2023,12,12,3,20
+Almendra,2024,1,13,4,10
+Almendra,2024,2,11,2,17
+Almendra,2024,3,13,2,28
+Almendra,2024,4,12,3,22
+Almendra,2024,5,12,3,20
+Almendra,2024,6,12,4,13
+Almendra,2024,7,12,9,8
+Almendra,2024,8,13,11,5
+Almendra,2024,9,12,5,13
+Almendra,2024,10,12,0,0
+Almendra,2024,11,12,3,37
+Almendra,2024,12,13,3,28
+Grande Dixence,2023,1,6,1,0
+Grande Dixence,2023,2,6,2,15
+Grande Dixence,2023,3,6,2,20
+Grande Dixence,2023,4,6,2,20
+Grande Dixence,2023,5,6,2,25
+Grande Dixence,2023,6,6,1,30
+Grande Dixence,2023,7,6,0,0
+Grande Dixence,2023,8,6,1,55
+Grande Dixence,2023,9,6,3,20
+Grande Dixence,2023,10,7,2,10
+Grande Dixence,2023,11,6,0,0
+Grande Dixence,2023,12,6,2,65
+Grande Dixence,2024,1,6,0,0
+Grande Dixence,2024,2,6,3,40
+Grande Dixence,2024,3,6,1,20
+Grande Dixence,2024,4,6,0,0
+Grande Dixence,2024,5,6,0,0
+Grande Dixence,2024,6,6,0,0
+Grande Dixence,2024,7,6,1,135
+Grande Dixence,2024,8,7,2,10
+Grande Dixence,2024,9,6,2,35
+Grande Dixence,2024,10,6,1,40
+Grande Dixence,2024,11,6,2,10
+Grande Dixence,2024,12,6,2,25
+Bratsk,2023,1,12,2,20
+Bratsk,2023,2,11,1,10
+Bratsk,2023,3,12,0,0
+Bratsk,2023,4,12,0,0
+Bratsk,2023,5,13,3,88
+Bratsk,2023,6,12,2,18
+Bratsk,2023,7,12,2,27
+Bratsk,2023,8,12,2,32
+Bratsk,2023,9,12,3,18
+Bratsk,2023,10,13,2,20
+Bratsk,2023,11,10,2,12
+Bratsk,2023,12,11,4,28
+Bratsk,2024,1,13,4,30
+Bratsk,2024,2,11,3,12
+Bratsk,2024,3,13,0,0
+Bratsk,2024,4,12,1,58
+Bratsk,2024,5,12,2,22
+Bratsk,2024,6,12,4,23
+Bratsk,2024,7,12,1,18
+Bratsk,2024,8,13,3,20
+Bratsk,2024,9,12,0,0
+Bratsk,2024,10,12,1,57
+Bratsk,2024,11,12,2,35
+Bratsk,2024,12,13,2,17
+W.A.C. Bennett,2023,1,13,1,0
+W.A.C. Bennett,2023,2,11,1,10
+W.A.C. Bennett,2023,3,12,4,35
+W.A.C. Bennett,2023,4,12,1,32
+W.A.C. Bennett,2023,5,13,4,10
+W.A.C. Bennett,2023,6,12,2,18
+W.A.C. Bennett,2023,7,12,2,30
+W.A.C. Bennett,2023,8,13,6,25
+W.A.C. Bennett,2023,9,12,4,13
+W.A.C. Bennett,2023,10,12,1,30
+W.A.C. Bennett,2023,11,12,2,33
+W.A.C. Bennett,2023,12,12,1,8
+W.A.C. Bennett,2024,1,13,1,37
+W.A.C. Bennett,2024,2,11,4,30
+W.A.C. Bennett,2024,3,13,3,27
+W.A.C. Bennett,2024,4,12,2,15
+W.A.C. Bennett,2024,5,12,3,15
+W.A.C. Bennett,2024,6,12,1,42
+W.A.C. Bennett,2024,7,13,3,15
+W.A.C. Bennett,2024,8,12,4,18
+W.A.C. Bennett,2024,9,12,2,8
+W.A.C. Bennett,2024,10,12,0,0
+W.A.C. Bennett,2024,11,12,1,75
+W.A.C. Bennett,2024,12,13,0,0
+Warragamba,2023,1,6,1,0
+Warragamba,2023,2,6,2,25
+Warragamba,2023,3,6,3,15
+Warragamba,2023,4,6,1,20
+Warragamba,2023,5,6,4,15
+Warragamba,2023,6,6,2,25
+Warragamba,2023,7,6,3,15
+Warragamba,2023,8,6,3,20
+Warragamba,2023,9,6,5,5
+Warragamba,2023,10,7,3,20
+Warragamba,2023,11,5,1,10
+Warragamba,2023,12,5,1,50
+Warragamba,2024,1,6,2,20
+Warragamba,2024,2,6,2,15
+Warragamba,2024,3,6,2,20
+Warragamba,2024,4,6,4,30
+Warragamba,2024,5,6,2,25
+Warragamba,2024,6,6,2,20
+Warragamba,2024,7,6,0,0
+Warragamba,2024,8,7,3,55
+Warragamba,2024,9,6,3,10
+Warragamba,2024,10,6,3,20
+Warragamba,2024,11,6,0,0
+Warragamba,2024,12,6,3,45
+Batang Ai,2023,1,6,0,0
+Batang Ai,2023,2,5,0,0
+Batang Ai,2023,3,5,0,0
+Batang Ai,2023,4,5,0,0
+Batang Ai,2023,5,7,0,0
+Batang Ai,2023,6,6,1,0
+Batang Ai,2023,7,6,0,0
+Batang Ai,2023,8,6,0,0
+Batang Ai,2023,9,6,0,0
+Batang Ai,2023,10,6,0,0
+Batang Ai,2023,11,4,0,0
+Batang Ai,2023,12,6,0,0
+Batang Ai,2024,1,7,0,0
+Batang Ai,2024,2,5,0,0
+Batang Ai,2024,3,7,0,0
+Batang Ai,2024,4,6,1,315
+Batang Ai,2024,5,6,0,0
+Batang Ai,2024,6,6,1,45
+Batang Ai,2024,7,6,1,40
+Batang Ai,2024,8,6,0,0
+Batang Ai,2024,9,6,0,0
+Batang Ai,2024,10,6,0,0
+Batang Ai,2024,11,6,0,0
+Batang Ai,2024,12,7,0,0

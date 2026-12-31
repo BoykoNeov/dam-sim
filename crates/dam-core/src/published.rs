@@ -1,4 +1,5 @@
-//! Eight published data sets, reduced by `scripts/reduce-published-records.py`.
+//! Fourteen published data sets, reduced by `scripts/reduce-published-records.py`
+//! and `scripts/reduce-more-records.py`.
 //!
 //! The tables are read from `data/` when the crate is built. Sources and
 //! licences are in `data/README.md`. Each result stands next to a simple guess.
@@ -419,5 +420,359 @@ pub fn people_near_dams() -> PeopleNearDams {
         minority_near: minority(&near), minority_rest: minority(&rest),
         low_income_in_state: seen[0] / expected[0], minority_in_state: seen[1] / expected[1], states: used,
         low_income_by_distance: bands.iter().map(low).collect(), minority_by_distance: bands.iter().map(minority).collect(),
+    }
+}
+
+// ---------- Six more sets, reduced by scripts/reduce-more-records.py ----------
+
+fn geometric_mean(v: &[f64]) -> f64 { mean(&v.iter().map(|x| x.ln()).collect::<Vec<_>>()).exp() }
+/// Two values further apart than this many standard errors of one differ (95%).
+fn visible_change(error: f64) -> f64 { Z95 * 2f64.sqrt() * error }
+
+// ---------- Drone survey ----------
+
+const DRONE: &str = include_str!("../../../data/drone-survey-error.csv");
+/// Marker counts flown at 50, 75 and 116 m alike.
+const COMMON_MARKERS: [f64; 6] = [5.0, 7.0, 11.0, 13.0, 19.0, 40.0];
+const ENOUGH_MARKERS: f64 = 7.0;
+
+#[derive(Debug, Default)]
+pub struct DroneSurvey {
+    pub surveys: f64,
+    /// Smallest and largest error without markers, m.
+    pub bare_low: f64,
+    pub bare_high: f64,
+    /// Typical error with 3 markers, and with 7 or more, cm.
+    pub few: f64,
+    pub enough: f64,
+    /// Smallest rise or fall between two such surveys that is no error, cm.
+    pub visible: f64,
+    /// Typical factor by which a left-out flight height is missed.
+    pub miss_markers: f64,
+    pub miss_guess: f64,
+    /// Error in cm at `COMMON_MARKERS`, for 50, 75 and 116 m.
+    pub curves: Vec<f64>,
+}
+
+pub fn drone_survey() -> DroneSurvey {
+    let all: Vec<[f64; 3]> = rows(DRONE).iter().map(|r| [num(r[0]), num(r[1]), num(r[3])]).collect();
+    let pick = |f: &dyn Fn(&[f64; 3]) -> bool| all.iter().filter(|x| f(x)).map(|x| x[2]).collect::<Vec<_>>();
+    let bare = pick(&|x| x[1] == 0.0);
+    let enough = geometric_mean(&pick(&|x| x[1] >= ENOUGH_MARKERS));
+    let (mut by_markers, mut by_guess) = (vec![], vec![]);
+    for x in &all {
+        let same = pick(&|y| y[0] != x[0] && y[1] == x[1]);
+        if same.is_empty() { continue; }
+        by_markers.push((x[2] / geometric_mean(&same)).ln().powi(2));
+        by_guess.push((x[2] / geometric_mean(&pick(&|y| y[0] != x[0]))).ln().powi(2));
+    }
+    DroneSurvey {
+        surveys: all.len() as f64,
+        bare_low: bare.iter().copied().fold(f64::INFINITY, f64::min),
+        bare_high: bare.iter().copied().fold(0.0, f64::max),
+        few: 100.0 * geometric_mean(&pick(&|x| x[1] == 3.0)),
+        enough: 100.0 * enough,
+        visible: 100.0 * visible_change(enough),
+        miss_markers: mean(&by_markers).sqrt().exp(),
+        miss_guess: mean(&by_guess).sqrt().exp(),
+        curves: [50.0, 75.0, 116.0].iter().flat_map(|h| COMMON_MARKERS.iter()
+            .map(|m| 100.0 * geometric_mean(&pick(&|x| x[0] == *h && x[1] == *m))).collect::<Vec<_>>()).collect(),
+    }
+}
+
+// ---------- Clear satellite views ----------
+
+const VIEWS: &str = include_str!("../../../data/satellite-clear-views.csv");
+const MONTHS: usize = 12;
+
+#[derive(Debug, Default)]
+pub struct SatelliteViews {
+    pub lakes: f64,
+    /// Middle lake: days between passes, and between clear passes.
+    pub days_pass: f64,
+    pub days_clear: f64,
+    /// Longest wait for a clear view in two years, days: middle and worst lake.
+    pub wait_middle: f64,
+    pub wait_worst: f64,
+    /// Months without any clear view, %.
+    pub blind_months: f64,
+    /// Typical miss of a month's clear share in 2024, points.
+    pub miss_month: f64,
+    pub miss_lake: f64,
+    pub miss_all: f64,
+    /// Clear share of the passes, %, per lake in the order of the file.
+    pub clear: Vec<f64>,
+}
+
+pub fn satellite_views() -> SatelliteViews {
+    let v: Vec<[f64; 3]> = rows(VIEWS).iter().map(|r| [num(r[3]), num(r[4]), num(r[5])]).collect();
+    let share = |m: &[[f64; 3]]| 100.0 * m.iter().map(|x| x[1]).sum::<f64>() / m.iter().map(|x| x[0]).sum::<f64>();
+    let lakes: Vec<&[[f64; 3]]> = v.chunks(2 * MONTHS).collect();
+    let everywhere = mean(&lakes.iter().map(|l| share(&l[..MONTHS])).collect::<Vec<_>>());
+    let (mut seen, mut month, mut lake, mut all) = (vec![], vec![], vec![], vec![]);
+    for l in &lakes {
+        for m in 0..MONTHS {
+            if l[m][0] == 0.0 || l[MONTHS + m][0] == 0.0 { continue; }
+            seen.push(share(&l[MONTHS + m..=MONTHS + m]));
+            month.push(share(&l[m..=m]));
+            lake.push(share(&l[..MONTHS]));
+            all.push(everywhere);
+        }
+    }
+    let days = 731.0; // 2023 and 2024
+    let between = |k: usize| lakes.iter().map(|l| days / l.iter().map(|x| x[k]).sum::<f64>()).collect::<Vec<_>>();
+    let waits: Vec<f64> = lakes.iter().map(|l| l.iter().map(|x| x[2]).fold(0.0, f64::max)).collect();
+    SatelliteViews {
+        lakes: lakes.len() as f64,
+        days_pass: quantile(&between(0), 0.5),
+        days_clear: quantile(&between(1), 0.5),
+        wait_middle: quantile(&waits, 0.5),
+        wait_worst: quantile(&waits, 1.0),
+        blind_months: 100.0 * v.iter().filter(|x| x[1] == 0.0).count() as f64 / v.len() as f64,
+        miss_month: rmse(&seen, &month),
+        miss_lake: rmse(&seen, &lake),
+        miss_all: rmse(&seen, &all),
+        clear: lakes.iter().map(|l| share(l)).collect(),
+    }
+}
+
+// ---------- Quantum gravimeter ----------
+
+const GRAVITY: &str = include_str!("../../../data/quantum-gravity-days.csv");
+/// Pull of a wide sheet of water 1 mm deep, nm/s²: 2 pi G x 1000 kg/m³ x 1 mm.
+const MM_OF_WATER: f64 = 2.0 * std::f64::consts::PI * 6.6743e-11 * 1000.0 * 1e-3 * 1e9;
+/// Days averaged at the start and end of the first run.
+const END_DAYS: usize = 5;
+
+#[derive(Debug, Default)]
+pub struct QuantumGravity {
+    /// Days of the first run, and its typical difference between the instruments, nm/s².
+    pub days: f64,
+    pub error: f64,
+    /// The same for "gravity does not change".
+    pub error_guess: f64,
+    /// Smallest change of stored water that shows, mm.
+    pub visible_mm: f64,
+    /// Rise over the run seen by each instrument, as mm of water; rain in that time.
+    pub rise_quantum: f64,
+    pub rise_steady: f64,
+    pub rain: f64,
+    /// Second run: days, typical difference, and drift between the two, nm/s² a day.
+    pub later_days: f64,
+    pub later_error: f64,
+    pub later_drift: f64,
+    pub quantum: Vec<f64>,
+    pub steady: Vec<f64>,
+}
+
+pub fn quantum_gravity() -> QuantumGravity {
+    let all = rows(GRAVITY);
+    // The instrument was stopped in January and started again in February.
+    let (first, later): (Vec<_>, Vec<_>) = all.iter().partition(|r| r[0] < "2020-01-31");
+    let column = |v: &[&Vec<&str>], k: usize| v.iter().map(|r| num(r[k])).collect::<Vec<f64>>();
+    // Only changes compare: the two do not share a zero.
+    let level = |v: Vec<f64>| { let m = mean(&v); v.iter().map(|x| x - m).collect::<Vec<f64>>() };
+    let (q, s) = (level(column(&first, 2)), level(column(&first, 3)));
+    let (ql, sl) = (level(column(&later, 2)), level(column(&later, 3)));
+    let n = q.len();
+    let rise = |v: &[f64]| mean(&v[n - END_DAYS..]) - mean(&v[..END_DAYS]);
+    let error = rmse(&q, &s);
+    let apart: Vec<f64> = ql.iter().zip(&sl).map(|(a, b)| a - b).collect();
+    // The second run lies in one month, so the day of the month will do.
+    let x: Vec<Vec<f64>> = later.iter().map(|r| vec![1.0, num(&r[0][8..])]).collect();
+    QuantumGravity {
+        days: n as f64,
+        error,
+        error_guess: rmse(&s, &vec![0.0; n]),
+        visible_mm: visible_change(error) / MM_OF_WATER,
+        rise_quantum: rise(&q) / MM_OF_WATER,
+        rise_steady: rise(&s) / MM_OF_WATER,
+        rain: rise(&column(&first, 4)),
+        later_days: later.len() as f64,
+        later_error: rmse(&ql, &sl),
+        later_drift: least_squares(&x, &apart, 0.0)[1],
+        quantum: q,
+        steady: s,
+    }
+}
+
+// ---------- Bat boxes ----------
+
+const BATS: &str = include_str!("../../../data/bat-boxes.csv");
+pub const BOXES: [&str; 3] = ["gable", "colony", "flat"];
+const BOX_AGES: [&str; 2] = ["new", "old"];
+
+#[derive(Debug, Default)]
+pub struct BatBoxes {
+    pub boxes: f64,
+    pub squares: f64,
+    /// Boxes with bats, %.
+    pub used: f64,
+    /// Use against the average box of the same 2 km square, per type.
+    pub against_neighbours: [f64; 3],
+    /// The same for boxes five years old and more.
+    pub old_against_neighbours: f64,
+    /// Typical miss of the share in a square left out, points.
+    pub miss_type_age: f64,
+    pub miss_average: f64,
+    /// Share with bats, %: new then old boxes per type.
+    pub share: Vec<f64>,
+}
+
+pub fn bat_boxes() -> BatBoxes {
+    struct Cell { square: usize, kind: usize, old: usize, boxes: f64, used: f64 }
+    let cells: Vec<Cell> = rows(BATS).iter().map(|r| Cell {
+        square: num(r[0]) as usize,
+        kind: BOXES.iter().position(|b| *b == r[1]).unwrap_or(0),
+        old: BOX_AGES.iter().position(|a| *a == r[2]).unwrap_or(0),
+        boxes: num(r[3]), used: num(r[4]),
+    }).collect();
+    let rate = |f: &dyn Fn(&Cell) -> bool| {
+        let (b, u) = cells.iter().filter(|c| f(c)).fold((0.0, 0.0), |a, c| (a.0 + c.boxes, a.1 + c.used));
+        if b > 0.0 { u / b } else { f64::NAN }
+    };
+    let squares = cells.iter().map(|c| c.square).max().unwrap_or(0);
+    let local: Vec<f64> = (0..=squares).map(|s| rate(&|c| c.square == s)).collect();
+    // Seen over expected, if every box of a square were used alike.
+    let against = |f: &dyn Fn(&Cell) -> bool| {
+        let (seen, expected) = cells.iter().filter(|c| f(c))
+            .fold((0.0, 0.0), |a, c| (a.0 + c.used, a.1 + c.boxes * local[c.square]));
+        seen / expected
+    };
+    let (mut miss, mut miss_average, mut weight) = (0.0, 0.0, 0.0);
+    for s in 1..=squares {
+        let average = rate(&|c| c.square != s);
+        let own: Vec<&Cell> = cells.iter().filter(|c| c.square == s).collect();
+        let boxes: f64 = own.iter().map(|c| c.boxes).sum();
+        let forecast = own.iter().map(|o| {
+            let r = rate(&|c| c.square != s && c.kind == o.kind && c.old == o.old);
+            o.boxes * if r.is_nan() { average } else { r }
+        }).sum::<f64>() / boxes;
+        miss += boxes * (forecast - local[s]).powi(2);
+        miss_average += boxes * (average - local[s]).powi(2);
+        weight += boxes;
+    }
+    BatBoxes {
+        boxes: weight,
+        squares: squares as f64,
+        used: 100.0 * rate(&|_| true),
+        against_neighbours: std::array::from_fn(|k| against(&|c| c.kind == k)),
+        old_against_neighbours: against(&|c| c.old == 1),
+        miss_type_age: 100.0 * (miss / weight).sqrt(),
+        miss_average: 100.0 * (miss_average / weight).sqrt(),
+        share: (0..2).flat_map(|a| (0..3).map(move |k| (k, a)))
+            .map(|(k, a)| 100.0 * rate(&|c| c.kind == k && c.old == a)).collect(),
+    }
+}
+
+// ---------- Printed concrete ----------
+
+const PRINTED: &str = include_str!("../../../data/printed-concrete-strength.csv");
+/// Test and direction. In the fourth the bending pulls the layers apart.
+const DIRECTIONS: [(&str, &str); 6] = [("compression", "u"), ("compression", "v"), ("compression", "w"),
+    ("bending", "u.w"), ("bending", "v.u"), ("bending", "w.u")];
+const ACROSS_LAYERS: usize = 3;
+
+#[derive(Debug, Default)]
+pub struct PrintedConcrete {
+    /// Printed over cast strength, average of the contributions, per direction, %.
+    pub strength: [f64; 6],
+    /// Contributions, lowest and highest, bending across the layers.
+    pub contributions: f64,
+    pub lowest: f64,
+    pub highest: f64,
+    /// Spread between specimens of one batch, %: cast, and printed across the layers.
+    pub spread_cast: f64,
+    pub spread_printed: f64,
+    /// Strength across the layers after a long pause over that without, %, and pairs.
+    pub after_pause: f64,
+    pub pauses: f64,
+    /// Typical miss for a contribution left out, points of cast strength.
+    pub miss_average: f64,
+    pub miss_same: f64,
+    pub ordered: Vec<f64>,
+}
+
+pub fn printed_concrete() -> PrintedConcrete {
+    let all = rows(PRINTED);
+    let find = |test: &str, who: &str, direction: &str, process: &str| all.iter()
+        .find(|r| r[0] == test && r[1] == who && r[2] == direction && r[3] == process);
+    let ratios = |(test, direction): (&str, &str)| all.iter()
+        .filter(|r| r[0] == test && r[2] == direction && r[3] == "usual")
+        .filter_map(|r| find(test, r[1], "cast", "usual").map(|c| 100.0 * num(r[5]) / num(c[5]))).collect::<Vec<f64>>();
+    let mut across = ratios(DIRECTIONS[ACROSS_LAYERS]);
+    across.sort_by(f64::total_cmp);
+    let (test, weak) = DIRECTIONS[ACROSS_LAYERS];
+    let pause: Vec<f64> = all.iter().filter(|r| r[0] == test && r[2] == weak && r[3] == "delayed")
+        .filter_map(|r| find(test, r[1], weak, "usual").map(|u| num(r[5]) / num(u[5]))).collect();
+    let spread = |direction: &str| quantile(&all.iter().filter(|r| r[0] == test && r[2] == direction && r[3] == "usual")
+        .map(|r| 100.0 * num(r[6]) / num(r[5])).collect::<Vec<_>>(), 0.5);
+    let n = across.len() as f64;
+    let total: f64 = across.iter().sum();
+    let others: Vec<f64> = across.iter().map(|x| (total - x) / (n - 1.0)).collect();
+    PrintedConcrete {
+        strength: DIRECTIONS.map(|d| mean(&ratios(d))),
+        contributions: n,
+        lowest: across[0],
+        highest: across[across.len() - 1],
+        spread_cast: spread("cast"),
+        spread_printed: spread(weak),
+        after_pause: 100.0 * mean(&pause),
+        pauses: pause.len() as f64,
+        miss_average: rmse(&across, &others),
+        miss_same: rmse(&across, &vec![100.0; across.len()]),
+        ordered: across,
+    }
+}
+
+// ---------- Safety steps on record ----------
+
+const STEPS: &str = include_str!("../../../data/dam-safety-steps.csv");
+pub const OWNERS: [&str; 5] = ["Federal", "State", "Public Utility", "Local Government", "Private"];
+
+#[derive(Debug, Default)]
+pub struct SafetySteps {
+    pub dams: f64,
+    /// Share of the dams with a known interval that were inspected in time, or not
+    /// even within twice the interval, %.
+    pub in_time: f64,
+    pub very_late: f64,
+    /// Share of all dams, %: emergency plan, published rating.
+    pub plan: f64,
+    pub rated: f64,
+    /// Share of the rated dams that are satisfactory or fair, %.
+    pub sound: f64,
+    /// Share of all dams with a timely inspection, a plan and such a rating, %.
+    pub all_three: f64,
+    /// Rated poor or worse, %: inspected in time, and late.
+    pub poor_in_time: f64,
+    pub poor_late: f64,
+    /// Poor late dams over the number expected from the rate in the same state.
+    pub late_against_state: f64,
+    pub by_owner: Vec<f64>,
+}
+
+pub fn safety_steps() -> SafetySteps {
+    let all: Vec<(&str, &str, Vec<f64>)> = rows(STEPS).into_iter()
+        .map(|r| (r[0], r[1], r[2..].iter().map(|x| num(x)).collect())).collect();
+    let sum = |k: usize| all.iter().map(|r| r.2[k]).sum::<f64>();
+    let owner = |o: &str, k: usize| all.iter().filter(|r| r.1 == o).map(|r| r.2[k]).sum::<f64>();
+    let state = |s: &str, k: usize| all.iter().filter(|r| r.0 == s).map(|r| r.2[k]).sum::<f64>();
+    let expected: f64 = all.iter().map(|r| {
+        let (poor, sound) = (state(r.0, 8) + state(r.0, 10), state(r.0, 9) + state(r.0, 11));
+        if poor + sound > 0.0 { (r.2[8] + r.2[9]) * poor / (poor + sound) } else { 0.0 }
+    }).sum();
+    SafetySteps {
+        dams: sum(0),
+        in_time: 100.0 * sum(2) / sum(1),
+        very_late: 100.0 * sum(3) / sum(1),
+        plan: 100.0 * sum(4) / sum(0),
+        rated: 100.0 * sum(5) / sum(0),
+        sound: 100.0 * sum(6) / sum(5),
+        all_three: 100.0 * sum(7) / sum(0),
+        poor_in_time: 100.0 * sum(10) / (sum(10) + sum(11)),
+        poor_late: 100.0 * sum(8) / (sum(8) + sum(9)),
+        late_against_state: sum(8) / expected,
+        by_owner: OWNERS.iter().map(|o| 100.0 * owner(o, 7) / owner(o, 0)).collect(),
     }
 }

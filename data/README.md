@@ -137,3 +137,33 @@ downloads are not in this repository. Used by `crates/dam-core/src/published.rs`
   Arenillas and Castillo 2003. Dams with height, thickness and length; not checked
   against the books it cites. Sadd el-Kafara:
   https://en.wikipedia.org/wiki/Sadd_el-Kafara.
+
+# Six more published data sets (31 December 2026)
+
+Retrieved 31 Dec 2026 and reduced by scripts/reduce-more-records.py; the downloads
+are not in this repository. Used by `crates/dam-core/src/published.rs`.
+
+- `drone-survey-error.csv`: A. Thomsen, Elkhorn Slough,
+  https://doi.org/10.6084/m9.figshare.13382063.v1 (gcp.xlsx), described in Haskins et
+  al. 2021, https://doi.org/10.3389/fenvs.2021.642906. The file states no licence, so
+  only the average error per flight is kept. Flights at 75 m with 0 and 2 markers are
+  left out, as in the paper, and with 3 because its heights repeat those with 2.
+- `satellite-clear-views.csv`: scene list of Copernicus Sentinel-2 L2A for 2023 and
+  2024 from Earth Search, https://earth-search.aws.element84.com/v1 (free and open
+  Copernicus data). One grid square per lake; clear means under 20% cloud in the scene.
+- `quantum-gravity-days.csv`: Cooke, Champollion and Le Moigne, CC BY 4.0,
+  https://doi.org/10.5281/zenodo.4279110 (gravity.zip = AQGB_data.zip). Daily medians of
+  AQG#B01 and iGrav#002 with the same tides, pole tide and distant loads removed; each
+  corrects air pressure itself. Days need 72 ten-minute values. The authors leave parts
+  of early February out.
+- `bat-boxes.csv`: Pschonny, Leidinger, Leitl and Weisser 2022, CC0,
+  https://doi.org/10.5061/dryad.brv15dvbc (bats.txt = 1_box_occupancy.txt). Counted per
+  2 km square, type and age (old: five years or more). FLH14 is the gable box, FGRH the
+  colony box, FKBet the flat box.
+- `printed-concrete-strength.csv`: RILEM TC 304-ADC, ILS-mech, CC BY 4.0,
+  https://doi.org/10.14459/2023mp1705940 (concrete.db, from
+  https://zenodo.org/records/12200570). Specimens up to 55 mm wide and over 20 days old,
+  three or more per group; "delayed" is the long pause between layers (Dev1).
+- `dam-safety-steps.csv`: National Inventory of Dams, as above, high-hazard dams without
+  associated structures. In time means the last inspection is no older than the dam's own
+  interval plus three months on the date its record was updated.

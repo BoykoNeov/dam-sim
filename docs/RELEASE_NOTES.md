@@ -1,3 +1,20 @@
+# The last six labs with usable data are back (31 December 2026)
+In the card "Real records", all calculated from downloaded data (data/README.md):
+- **Drone survey:** seven or more ground markers bring the height error to 1.7 cm;
+  two such maps show a dam's settlement only above about 5 cm.
+- **Clear satellite views:** Sentinel-2 passes the middle one of 20 large reservoirs
+  every 5 days but sees it clearly only every 13.
+- **Quantum gravity meter:** follows rain soaking in within 11 nm/s², shows changes
+  of stored water from about 75 mm, and drifted after a restart.
+- **Bat boxes:** gable boxes are used 1.4 times as often as their neighbours, but
+  type and age hardly help to predict a new place.
+- **3D-printed concrete:** 78% of the cast strength where bending pulls the layers
+  apart, from 20% to 120% between laboratories.
+- **Dam safety steps on record (US)** replaces the made-up standards score: 27% of
+  the dams that could kill have a timely inspection, a plan and a sound rating.
+- Left out for lack of data: leaks seen by heat camera, swift bricks, flower
+  strips, cost of printing.
+
 # Eight more labs back, on published measurements (31 December 2026)
 In the card "Real records", all calculated from downloaded data (data/README.md):
 - **Trap-and-haul:** young Snake River fish carried past the dams came back 1.6

@@ -3592,3 +3592,46 @@ fn ancient_walls_follow_the_block_balance() {
     assert_eq!(a.too_thin, thin as f64);
     assert!(a.too_thin < a.walls && a.kafara_margin > 10.0, "{a:?}");
 }
+
+/// Hand-checked entries of the second group of published tables.
+#[test]
+fn more_published_tables_are_read_whole() {
+    use dam_core::published::*;
+    let d = drone_survey();
+    assert_eq!((d.surveys, d.curves.len()), (31.0, 18));
+    // Haskins et al. 2021, table 3: 0.011 m at 50 m with 13 markers.
+    approx(d.curves[3], 1.1, 0.02, "published error");
+    let s = satellite_views();
+    // Hoover: 77 clear of 130 passes; Batang Ai: 4 of 142.
+    approx(s.clear[0], 100.0 * 77.0 / 130.0, 1e-9, "Hoover");
+    approx(s.clear[19], 100.0 * 4.0 / 142.0, 1e-9, "Batang Ai");
+    let b = bat_boxes();
+    approx(b.used, 100.0 * 2005.0 / 5222.0, 1e-9, "boxes with bats");
+    approx(b.share[3], 100.0 * 524.0 / 809.0, 1e-9, "old gable boxes");
+    assert_eq!(safety_steps().dams, 16428.0);
+    // Bos et al. 2025 give about 90, 80 and 85% in compression, almost 80% across
+    // the layers; they leave outliers out, this does not.
+    let c = printed_concrete();
+    for (k, published) in [90.0, 80.0, 85.0, 80.0].iter().enumerate() {
+        assert!((c.strength[k] - published).abs() < 4.0, "{k}: {}", c.strength[k]);
+    }
+}
+
+#[test]
+fn more_published_methods_against_simple_guesses() {
+    use dam_core::published::*;
+    let d = drone_survey();
+    assert!(d.miss_markers < d.miss_guess && d.enough < d.few && d.few < 100.0 * d.bare_low, "{d:?}");
+    let s = satellite_views();
+    assert!(s.days_clear > s.days_pass && s.miss_lake < s.miss_all, "{s:?}");
+    let q = quantum_gravity();
+    assert!(q.error < 0.5 * q.error_guess && q.later_error > 2.0 * q.error, "{q:?}");
+    // Both rises are within a fifth of the rain, as a flat sheet of water.
+    for rise in [q.rise_quantum, q.rise_steady] { assert!((rise / q.rain - 1.0).abs() < 0.2, "{q:?}"); }
+    let b = bat_boxes();
+    assert!(b.against_neighbours[0] > 1.0 && b.against_neighbours[2] < 1.0, "{b:?}");
+    let c = printed_concrete();
+    assert!(c.miss_average < c.miss_same && c.after_pause < 100.0, "{c:?}");
+    let k = safety_steps();
+    assert!(k.all_three < k.in_time.min(k.plan).min(k.rated), "{k:?}");
+}

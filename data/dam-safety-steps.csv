@@ -1,0 +1,268 @@
+state,owner,dams,interval_known,inspected_in_time,over_twice_the_interval,emergency_plan,rated,satisfactory_or_fair,all_three,late_and_poor,late_and_sound,in_time_and_poor,in_time_and_sound
+Alabama,Federal,17,16,11,5,12,1,0,0,0,0,1,0
+Alabama,Local Government,30,10,0,6,0,0,0,0,0,0,0,0
+Alabama,Not Listed,3,0,0,0,0,0,0,0,0,0,0,0
+Alabama,Private,147,6,2,1,2,2,2,2,0,0,0,2
+Alabama,Public Utility,12,12,11,0,12,12,11,10,0,1,1,10
+Alabama,State,8,0,0,0,0,0,0,0,0,0,0,0
+Alaska,Federal,3,3,1,0,2,2,1,0,1,1,0,0
+Alaska,Local Government,12,12,2,8,11,11,9,2,2,7,0,2
+Alaska,Private,10,10,3,5,10,10,9,3,1,6,0,3
+Alaska,Public Utility,4,4,3,1,4,4,4,3,0,1,0,3
+Arizona,Federal,56,56,43,1,51,33,12,11,4,1,17,11
+Arizona,Local Government,58,58,56,1,57,58,53,51,1,1,4,52
+Arizona,Private,30,25,25,0,24,25,19,19,0,0,6,19
+Arizona,Public Utility,6,6,6,0,6,6,6,6,0,0,0,6
+Arizona,State,11,11,11,0,11,11,8,8,0,0,3,8
+Arkansas,Federal,19,17,16,0,18,0,0,0,0,0,0,0
+Arkansas,Local Government,83,68,24,38,73,73,64,19,7,37,2,22
+Arkansas,Private,67,31,17,12,29,31,23,13,4,9,4,13
+Arkansas,Public Utility,3,3,3,0,3,3,3,3,0,0,0,3
+Arkansas,State,13,12,10,2,9,12,8,4,0,2,4,6
+California,Federal,81,78,57,4,76,5,4,3,0,1,1,3
+California,Local Government,252,252,136,0,247,252,236,126,9,107,7,129
+California,Private,257,244,125,2,221,244,227,105,6,113,11,114
+California,Public Utility,204,204,94,0,195,204,193,87,5,105,6,88
+California,State,28,28,19,0,28,28,27,18,0,9,1,18
+Colorado,Federal,53,52,24,7,52,2,2,1,0,1,0,1
+Colorado,Local Government,131,131,5,105,131,129,121,5,8,116,0,5
+Colorado,Not Listed,1,1,0,1,1,1,1,0,0,1,0,0
+Colorado,Private,198,195,1,191,198,191,170,1,21,169,0,1
+Colorado,Public Utility,49,45,4,35,49,48,45,4,3,37,0,4
+Colorado,State,22,22,0,22,22,22,17,0,5,17,0,0
+Connecticut,Federal,8,7,7,0,8,0,0,0,0,0,0,0
+Connecticut,Local Government,83,80,47,10,83,80,75,46,4,29,1,46
+Connecticut,Not Listed,1,1,1,0,1,1,1,1,0,0,0,1
+Connecticut,Private,42,41,21,10,34,42,37,16,3,17,1,20
+Connecticut,Public Utility,50,50,24,1,47,50,46,20,3,23,1,23
+Connecticut,State,55,53,17,6,52,53,50,16,3,33,0,17
+Delaware,Local Government,15,5,0,2,2,15,15,0,0,5,0,0
+Delaware,Private,10,0,0,0,0,2,2,0,0,0,0,0
+Delaware,State,32,32,0,28,32,32,29,0,3,29,0,0
+Florida,Federal,9,2,2,0,9,0,0,0,0,0,0,0
+Florida,Local Government,34,1,0,0,17,27,25,0,1,0,0,0
+Florida,Not Listed,3,0,0,0,0,2,2,0,0,0,0,0
+Florida,Private,47,0,0,0,16,32,23,0,0,0,0,0
+Florida,Public Utility,2,1,0,1,2,2,2,0,0,1,0,0
+Florida,State,7,0,0,0,5,4,4,0,0,0,0,0
+Georgia,Federal,13,13,12,1,12,2,0,0,0,0,2,0
+Georgia,Local Government,120,118,5,112,114,114,96,2,15,93,3,2
+Georgia,Private,207,205,11,191,156,196,121,5,70,114,5,6
+Georgia,Public Utility,25,25,17,8,25,25,24,16,0,8,1,16
+Georgia,State,173,172,2,167,170,168,72,0,93,72,2,0
+Guam,Federal,1,1,1,0,1,1,1,1,0,0,0,1
+Hawaii,Federal,1,1,0,0,1,1,0,0,1,0,0,0
+Hawaii,Local Government,20,19,19,0,19,19,9,9,0,0,10,9
+Hawaii,Not Listed,1,1,1,0,1,0,0,0,0,0,0,0
+Hawaii,Private,84,84,84,0,83,84,15,14,0,0,69,15
+Hawaii,State,11,11,11,0,11,11,4,4,0,0,7,4
+Idaho,Federal,21,21,8,1,21,3,3,1,0,2,0,1
+Idaho,Local Government,3,3,2,1,3,3,3,2,0,1,0,2
+Idaho,Private,61,61,14,46,60,61,57,13,3,44,1,13
+Idaho,Public Utility,1,1,1,0,1,0,0,0,0,0,0,0
+Idaho,State,3,3,0,3,3,3,3,0,0,3,0,0
+Illinois,Federal,13,13,6,1,12,3,3,0,0,3,0,0
+Illinois,Local Government,69,69,58,3,62,0,0,0,0,0,0,0
+Illinois,Private,141,140,107,22,107,0,0,0,0,0,0,0
+Illinois,Public Utility,14,14,12,2,12,0,0,0,0,0,0,0
+Illinois,State,14,14,11,3,13,0,0,0,0,0,0,0
+Indiana,Federal,17,17,11,5,16,3,3,1,0,2,0,1
+Indiana,Local Government,61,60,0,60,27,61,43,0,18,42,0,0
+Indiana,Not Listed,4,1,1,0,0,1,1,0,0,0,0,1
+Indiana,Private,157,144,0,137,73,143,77,0,65,77,0,0
+Indiana,Public Utility,22,22,4,18,19,22,20,2,0,18,2,2
+Indiana,State,19,19,0,19,18,19,14,0,5,14,0,0
+Iowa,Federal,6,6,1,5,6,0,0,0,0,0,0,0
+Iowa,Local Government,57,57,20,0,54,57,54,17,0,37,3,17
+Iowa,Private,20,19,6,0,16,20,18,4,1,12,0,6
+Iowa,Public Utility,1,1,0,0,0,1,1,0,0,1,0,0
+Iowa,State,7,7,2,0,7,7,7,2,0,5,0,2
+Kansas,Federal,26,24,22,0,24,0,0,0,0,0,0,0
+Kansas,Local Government,184,184,137,14,175,181,137,98,10,36,34,101
+Kansas,Private,79,79,40,25,60,63,40,23,10,16,13,24
+Kansas,Public Utility,6,6,4,0,6,6,4,3,1,1,1,3
+Kansas,State,23,23,0,2,23,22,17,0,5,17,0,0
+Kentucky,Federal,20,20,18,1,20,1,0,0,1,0,0,0
+Kentucky,Local Government,92,92,61,0,8,92,34,4,19,12,39,22
+Kentucky,Private,136,69,43,3,28,69,29,1,11,15,29,14
+Kentucky,Public Utility,1,0,0,0,0,0,0,0,0,0,0,0
+Kentucky,State,26,26,21,0,9,26,12,2,3,2,11,10
+Louisiana,Federal,2,2,2,0,2,0,0,0,0,0,0,0
+Louisiana,Local Government,28,28,0,11,28,28,26,0,2,26,0,0
+Louisiana,Private,6,6,1,4,5,6,4,1,2,3,0,1
+Louisiana,Public Utility,2,2,0,1,2,2,2,0,0,2,0,0
+Louisiana,State,4,4,1,1,4,4,4,1,0,3,0,1
+Maine,Local Government,27,27,27,0,27,27,20,20,0,0,7,20
+Maine,Not Listed,12,12,12,0,12,12,12,12,0,0,0,12
+Maine,Private,27,27,27,0,27,27,18,18,0,0,9,18
+Maine,Public Utility,4,4,4,0,4,4,3,3,0,0,1,3
+Maryland,Federal,3,3,2,1,3,2,1,0,0,1,1,0
+Maryland,Local Government,59,1,0,0,20,58,39,0,0,1,0,0
+Maryland,Not Listed,1,1,1,0,1,1,1,1,0,0,0,1
+Maryland,Private,22,0,0,0,7,22,16,0,0,0,0,0
+Maryland,Public Utility,6,0,0,0,2,6,4,0,0,0,0,0
+Maryland,State,16,0,0,0,5,16,11,0,0,0,0,0
+Massachusetts,Federal,12,12,10,0,12,1,1,0,0,1,0,0
+Massachusetts,Local Government,171,169,118,8,170,170,148,108,12,39,10,108
+Massachusetts,Not Listed,7,6,5,1,5,6,4,4,1,0,1,4
+Massachusetts,Private,49,48,37,3,49,48,28,22,5,6,15,22
+Massachusetts,Public Utility,1,1,1,0,1,1,1,1,0,0,0,1
+Massachusetts,State,50,50,24,0,50,50,47,22,1,25,2,22
+Michigan,Local Government,45,44,9,23,41,41,30,6,8,24,3,6
+Michigan,Not Listed,14,14,12,0,14,14,12,10,0,2,2,10
+Michigan,Private,59,58,5,44,56,56,53,4,3,48,0,5
+Michigan,Public Utility,22,22,21,0,22,21,20,20,0,0,1,20
+Michigan,State,6,6,1,5,6,6,4,0,1,4,1,0
+Minnesota,Federal,4,4,4,0,4,0,0,0,0,0,0,0
+Minnesota,Local Government,24,17,1,6,24,15,15,1,0,13,0,1
+Minnesota,Not Listed,1,1,1,0,1,1,1,1,0,0,0,1
+Minnesota,Private,13,9,7,1,13,8,8,7,0,1,0,7
+Minnesota,State,2,1,0,0,2,1,0,0,1,0,0,0
+Mississippi,Federal,11,11,10,0,11,2,1,1,0,0,1,1
+Mississippi,Local Government,126,115,104,0,112,126,42,33,7,4,71,33
+Mississippi,Not Listed,1,0,0,0,0,1,0,0,0,0,0,0
+Mississippi,Private,191,185,179,3,166,187,134,120,1,5,50,128
+Mississippi,State,20,20,19,1,20,20,19,18,0,1,1,18
+Missouri,Federal,18,17,17,0,14,4,2,2,0,0,2,2
+Missouri,Local Government,141,72,7,23,82,66,64,7,2,56,0,7
+Missouri,Not Listed,2,1,0,0,0,2,1,0,0,1,0,0
+Missouri,Private,1245,353,16,124,348,369,340,15,11,311,0,16
+Missouri,Public Utility,6,4,3,0,5,4,4,3,0,1,0,3
+Missouri,State,64,40,3,20,39,39,38,3,1,35,0,3
+Montana,Federal,47,44,27,10,43,27,15,8,3,6,9,8
+Montana,Local Government,37,31,13,0,32,33,26,10,2,16,3,10
+Montana,Private,65,54,41,6,53,55,41,27,2,11,11,28
+Montana,Public Utility,5,5,1,4,5,4,4,0,0,4,0,0
+Montana,State,27,27,27,0,27,27,21,21,0,0,6,21
+Nebraska,Federal,25,25,15,0,25,0,0,0,0,0,0,0
+Nebraska,Local Government,109,107,44,0,107,104,96,40,6,56,2,40
+Nebraska,Private,17,17,6,0,17,17,16,6,1,10,0,6
+Nebraska,Public Utility,6,6,5,0,6,6,6,5,0,1,0,5
+Nebraska,State,2,2,0,0,2,2,1,0,1,1,0,0
+Nevada,Federal,10,10,8,2,10,3,2,2,0,0,1,2
+Nevada,Local Government,104,104,85,0,104,104,96,79,2,17,6,79
+Nevada,Private,37,37,28,1,37,36,26,19,1,7,9,19
+Nevada,Public Utility,3,3,3,0,3,3,2,2,0,0,1,2
+Nevada,State,8,8,7,1,8,8,4,3,0,1,4,3
+New Hampshire,Federal,9,9,8,1,8,1,1,1,0,0,0,1
+New Hampshire,Local Government,51,51,11,32,49,51,35,0,5,35,11,0
+New Hampshire,Not Listed,4,4,4,0,4,4,3,3,0,0,1,3
+New Hampshire,Private,31,31,11,12,29,31,20,4,4,16,7,4
+New Hampshire,State,62,60,19,22,62,61,29,1,12,28,18,1
+New Jersey,Federal,2,2,0,0,2,2,1,0,1,1,0,0
+New Jersey,Local Government,86,86,72,1,86,86,67,55,2,12,17,55
+New Jersey,Private,98,98,75,3,98,98,75,58,6,17,17,58
+New Jersey,Public Utility,1,1,1,0,1,1,0,0,0,0,1,0
+New Jersey,State,40,40,39,0,40,40,27,26,0,1,13,26
+New Mexico,Federal,47,43,36,0,40,26,14,13,2,0,8,14
+New Mexico,Local Government,148,147,117,8,74,148,52,19,21,9,75,42
+New Mexico,Not Listed,4,4,4,0,0,4,0,0,0,0,4,0
+New Mexico,Private,36,36,25,2,13,36,13,4,5,6,18,7
+New Mexico,Public Utility,9,9,2,1,2,9,3,0,5,2,1,1
+New Mexico,State,10,10,6,1,7,10,1,0,3,1,6,0
+New York,Federal,12,11,5,0,12,6,0,0,6,0,0,0
+New York,Local Government,208,208,112,2,208,208,165,94,25,71,18,94
+New York,Not Listed,5,5,5,0,5,5,5,5,0,0,0,5
+New York,Private,104,103,70,0,100,103,71,51,14,19,18,52
+New York,Public Utility,10,10,7,0,10,10,10,7,0,3,0,7
+New York,State,89,88,52,1,87,89,56,33,13,23,19,33
+North Carolina,Federal,27,22,6,1,24,12,0,0,11,0,0,0
+North Carolina,Local Government,261,0,0,0,220,253,230,0,0,0,0,0
+North Carolina,Not Listed,85,0,0,0,2,33,26,0,0,0,0,0
+North Carolina,Private,1178,7,7,0,683,1079,881,6,0,0,1,6
+North Carolina,Public Utility,69,18,18,0,67,68,63,16,0,0,2,16
+North Carolina,State,32,0,0,0,22,31,30,0,0,0,0,0
+North Dakota,Federal,23,13,8,2,13,15,13,0,2,3,0,0
+North Dakota,Local Government,28,0,0,0,20,23,14,0,0,0,0,0
+North Dakota,Public Utility,1,0,0,0,1,1,1,0,0,0,0,0
+North Dakota,State,2,0,0,0,2,2,1,0,0,0,0,0
+Ohio,Federal,32,30,28,0,32,0,0,0,0,0,0,0
+Ohio,Local Government,157,157,124,0,134,157,108,70,8,25,41,83
+Ohio,Not Listed,9,7,5,2,6,5,5,5,0,0,0,5
+Ohio,Private,122,120,96,0,71,120,66,34,9,15,45,51
+Ohio,Public Utility,20,20,17,0,16,20,18,11,0,3,2,15
+Ohio,State,57,57,45,3,57,57,30,26,8,4,19,26
+Oklahoma,Federal,42,42,32,2,41,9,6,4,1,2,2,4
+Oklahoma,Local Government,71,71,66,2,70,70,49,47,2,2,19,47
+Oklahoma,Private,44,41,35,2,38,40,28,26,4,2,8,26
+Oklahoma,Public Utility,2,2,2,0,2,2,2,2,0,0,0,2
+Oklahoma,State,258,258,7,251,233,235,231,2,0,228,4,3
+Oregon,Federal,51,51,37,3,50,8,7,3,0,4,1,3
+Oregon,Local Government,42,42,5,37,42,42,33,3,7,30,2,3
+Oregon,Private,47,47,13,34,46,47,33,12,13,21,1,12
+Oregon,Public Utility,12,12,5,5,12,9,4,1,2,3,3,1
+Oregon,State,1,1,0,1,1,1,0,0,1,0,0,0
+Pennsylvania,Federal,26,26,26,0,26,0,0,0,0,0,0,0
+Pennsylvania,Local Government,263,263,230,15,255,262,208,174,3,30,51,178
+Pennsylvania,Not Listed,1,1,1,0,1,1,1,1,0,0,0,1
+Pennsylvania,Private,392,383,337,23,362,381,311,266,10,34,60,277
+Pennsylvania,Public Utility,2,2,2,0,2,2,2,2,0,0,0,2
+Pennsylvania,State,94,94,90,4,93,94,73,69,0,4,21,69
+Puerto Rico,Local Government,3,3,0,3,3,3,0,0,3,0,0,0
+Puerto Rico,Private,3,3,0,1,3,3,3,0,0,3,0,0
+Puerto Rico,Public Utility,22,22,0,12,22,22,16,0,6,16,0,0
+Puerto Rico,State,8,8,0,1,8,8,5,0,3,5,0,0
+Rhode Island,Local Government,33,2,0,2,10,32,22,0,1,0,0,0
+Rhode Island,Not Listed,7,3,1,2,3,7,1,1,2,0,0,1
+Rhode Island,Private,45,2,0,2,27,42,26,0,1,0,0,0
+Rhode Island,Public Utility,1,0,0,0,0,1,1,0,0,0,0,0
+Rhode Island,State,9,0,0,0,9,9,7,0,0,0,0,0
+South Carolina,Federal,8,7,5,2,8,1,0,0,0,0,1,0
+South Carolina,Local Government,39,39,5,1,35,37,32,4,5,28,0,4
+South Carolina,Not Listed,7,0,0,0,0,7,5,0,0,0,0,0
+South Carolina,Private,544,544,89,15,391,525,385,25,100,347,40,38
+South Carolina,Public Utility,18,18,15,0,18,18,18,15,0,3,0,15
+South Carolina,State,36,36,9,0,26,34,20,2,9,18,5,2
+South Dakota,Federal,40,39,16,7,38,19,11,4,3,7,4,4
+South Dakota,Local Government,10,10,2,1,9,10,8,0,1,7,1,1
+South Dakota,Private,14,14,7,2,13,14,6,4,5,2,3,4
+South Dakota,State,22,22,10,0,20,22,17,6,2,10,3,7
+Tennessee,Federal,33,33,33,0,33,0,0,0,0,0,0,0
+Tennessee,Local Government,49,49,30,6,49,48,48,29,0,19,0,29
+Tennessee,Private,139,139,123,4,72,71,66,52,0,13,5,53
+Tennessee,Public Utility,7,7,6,0,7,7,7,6,0,1,0,6
+Tennessee,State,22,22,15,2,22,22,22,15,0,7,0,15
+Texas,Federal,48,47,36,3,45,12,4,3,7,1,1,3
+Texas,Local Government,1048,1025,762,30,881,720,622,445,69,75,29,541
+Texas,Not Listed,15,13,8,2,8,11,5,2,5,0,1,5
+Texas,Private,479,462,360,30,328,379,279,202,80,8,19,267
+Texas,Public Utility,1,1,1,0,1,1,0,0,0,0,1,0
+Texas,State,50,50,41,2,47,44,40,36,3,2,1,38
+Utah,Federal,47,44,25,0,44,3,0,0,0,0,3,0
+Utah,Local Government,71,71,71,0,71,71,70,70,0,0,1,70
+Utah,Private,148,145,143,0,143,145,137,133,0,2,8,135
+Utah,Public Utility,1,1,1,0,1,1,1,1,0,0,0,1
+Utah,State,2,2,2,0,2,2,2,2,0,0,0,2
+Vermont,Federal,6,6,6,0,6,0,0,0,0,0,0,0
+Vermont,Local Government,22,22,5,15,20,21,13,1,4,12,4,1
+Vermont,Private,24,24,6,13,15,24,16,5,7,11,1,5
+Vermont,Public Utility,6,6,3,3,3,3,3,3,0,0,0,3
+Vermont,State,10,9,3,6,9,10,6,1,2,4,2,1
+Virginia,Federal,19,17,12,0,18,4,0,0,2,0,2,0
+Virginia,Local Government,185,183,104,58,182,183,164,93,8,71,11,93
+Virginia,Not Listed,8,7,6,1,6,8,7,5,0,1,0,6
+Virginia,Private,157,129,57,52,127,130,105,47,16,52,8,49
+Virginia,Public Utility,39,39,24,4,38,39,31,21,5,10,3,21
+Virginia,State,37,34,6,9,37,35,27,4,6,22,2,4
+Washington,Federal,29,28,21,0,28,2,0,0,1,0,1,0
+Washington,Local Government,114,112,59,8,109,112,99,48,4,48,9,50
+Washington,Private,167,155,87,9,142,156,133,65,9,59,14,72
+Washington,Public Utility,73,72,66,0,72,73,64,60,4,2,5,61
+Washington,State,13,13,7,0,13,13,11,5,0,6,2,5
+West Virginia,Federal,11,11,9,0,10,0,0,0,0,0,0,0
+West Virginia,Local Government,187,186,133,15,186,187,178,130,5,48,3,130
+West Virginia,Not Listed,3,0,0,0,0,0,0,0,0,0,0,0
+West Virginia,Private,197,60,35,17,89,63,40,24,10,13,10,24
+West Virginia,Public Utility,11,10,8,1,10,10,10,8,0,2,0,8
+West Virginia,State,36,34,30,2,34,34,26,24,2,2,6,24
+Wisconsin,Federal,5,5,5,0,5,1,0,0,0,0,1,0
+Wisconsin,Local Government,97,97,1,95,93,96,92,1,4,91,0,1
+Wisconsin,Not Listed,4,4,4,0,4,4,4,4,0,0,0,4
+Wisconsin,Private,33,33,9,24,28,31,30,8,0,22,1,8
+Wisconsin,Public Utility,33,33,33,0,33,33,33,33,0,0,0,33
+Wisconsin,State,10,10,0,9,10,10,10,0,0,10,0,0
+Wyoming,Federal,28,28,8,9,28,8,4,1,4,3,0,1
+Wyoming,Local Government,19,19,19,0,19,17,15,15,0,0,2,15
+Wyoming,Private,43,43,43,0,35,40,33,27,0,0,7,33
+Wyoming,Public Utility,2,2,2,0,2,2,2,2,0,0,0,2
+Wyoming,State,2,2,2,0,2,1,1,1,0,0,0,1
